@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bibliotheca — Gerenciador de Biblioteca Pessoal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar (Desktop & Tablet) -->
+    <aside class="sidebar" aria-label="Navegação principal">
+      <div class="sidebar-brand">
+        <div class="brand-logo" id="brand-logo-icon"></div>
+        <div class="brand-text">
+          <span class="brand-name">Bibliotheca</span>
+          <span class="brand-sub">Acervo & Estante Visual</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-add-main" id="btn-add-book-sidebar">
+        <span class="btn-icon" data-icon="plus"></span>
+        <span>Adicionar Livro</span>
+      </button>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button type="button" class="nav-item active" data-tab="home">
+          <span class="nav-icon" data-icon="library"></span>
+          <span class="nav-label">Início (Estante)</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="catalog">
+          <span class="nav-icon" data-icon="table"></span>
+          <span class="nav-label">Catálogo Completo</span>
+          <span class="nav-badge" id="badge-catalog">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="wishlist">
+          <span class="nav-icon" data-icon="heart"></span>
+          <span class="nav-label">Desejos & Desapego</span>
+          <span class="nav-badge" id="badge-wishlist">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="upcoming">
+          <span class="nav-icon" data-icon="bell"></span>
+          <span class="nav-label">Lançamentos (Radar)</span>
+          <span class="nav-badge" id="badge-upcoming">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="raffle">
+          <span class="nav-icon" data-icon="shuffle"></span>
+          <span class="nav-label">Sorteio da Estante</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="series">
+          <span class="nav-icon" data-icon="layers"></span>
+          <span class="nav-label">Sagas & Coleções</span>
+          <span class="nav-badge" id="badge-series">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="authors">
+          <span class="nav-icon" data-icon="users"></span>
+          <span class="nav-label">Galeria de Autores</span>
+          <span class="nav-badge" id="badge-authors">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="challenges">
+          <span class="nav-icon" data-icon="trophy"></span>
+          <span class="nav-label">Desafios & Metas</span>
+          <span class="nav-badge" id="badge-challenges">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="stats">
+          <span class="nav-icon" data-icon="barChart"></span>
+          <span class="nav-label">Estatísticas</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="Alternar tema claro ou escuro">
+          <span class="theme-icon" id="theme-icon-desktop"></span>
+          <span id="theme-label-desktop">Modo Escuro</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrapper">
+      <!-- Mobile Top Header -->
+      <header class="mobile-header">
+        <div class="mobile-brand">
+          <span class="brand-logo-sm" id="brand-logo-mobile"></span>
+          <span class="brand-name">Bibliotheca</span>
+        </div>
+        <div class="mobile-header-actions">
+          <button type="button" class="icon-btn" id="btn-theme-toggle-mobile" aria-label="Alternar tema"></button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-add-book-mobile">
+            <span data-icon="plus"></span>
+            <span>Adicionar</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Active View Container -->
+      <main class="main-content" id="main-content" tabindex="-1"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation (horizontal scrollable for all 8 tabs) -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Menu inferior">
+      <button type="button" class="mobile-nav-item active" data-tab="home">
+        <span data-icon="library"></span>
+        <span>Estante</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="catalog">
+        <span data-icon="table"></span>
+        <span>Catálogo</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="wishlist">
+        <span data-icon="heart"></span>
+        <span>Desejos</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="upcoming">
+        <span data-icon="bell"></span>
+        <span>Radar</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="raffle">
+        <span data-icon="shuffle"></span>
+        <span>Sorteio</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="series">
+        <span data-icon="layers"></span>
+        <span>Sagas</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="authors">
+        <span data-icon="users"></span>
+        <span>Autores</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="challenges">
+        <span data-icon="trophy"></span>
+        <span>Desafios</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="stats">
+        <span data-icon="barChart"></span>
+        <span>Dados</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal Root -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-dialog"></div>
+  </div>
+
+  <!-- Chart Tooltip (Floating) -->
+  <div class="chart-tooltip hidden" id="chart-tooltip"></div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Cartographic Libraries (d3-geo + topojson-client + world-atlas/countries-110m) -->
+  <script src="vendor/d3-array.min.js"></script>
+  <script src="vendor/d3-geo.min.js"></script>
+  <script src="vendor/topojson-client.min.js"></script>
+  <script src="vendor/countries-110m.js"></script>
+
+  <!-- Application Scripts -->
+  <script src="js/icons.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/world-map.js"></script>
+  <script src="js/views-home.js"></script>
+  <script src="js/views-catalog.js"></script>
+  <script src="js/views-tools.js"></script>
+  <script src="js/views-authors.js"></script>
+  <script src="js/views-challenges.js"></script>
+  <script src="js/views-stats.js"></script>
+  <script src="js/modal-book.js"></script>
+  <script src="js/modal-author.js"></script>
+  <script src="js/modal-challenge.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

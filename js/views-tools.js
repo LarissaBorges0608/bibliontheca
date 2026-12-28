@@ -1,0 +1,1440 @@
+/* ============================================================
+   BIBLIOTHECA — Desejos, Encalhados, Desapego, Histórico ("Já foram meus"),
+   Próximos Lançamentos (Pré-venda/Radar), Sorteio Inteligente e Sagas/Universos/Coleções
+   ============================================================ */
+window.LibApp = window.LibApp || {};
+
+window.LibApp.ViewTools = (function () {
+  const { icon } = window.LibApp.Icons;
+  const M = window.LibApp.Models;
+
+  // Local view states
+  let wishlistSubTab = 'wishlist'; // 'wishlist' | 'stale' | 'declutter' | 'former'
+  let wishlistPriorityFilter = 'all';
+  let formerReasonFilter = 'all';
+
+  let upcomingFilter = 'all'; // 'all' | 'preordered' | 'watching'
+  let showUpcomingForm = false;
+
+  let seriesSubTab = 'series'; // 'series' | 'universes' | 'authors' | 'collections'
+  const seriesOrderMap = {}; // seriesKey -> 'reading' | 'publication' | 'recommended'
+  let editingSeriesMetaKey = null;
+  let seriesReadingModeFilter = 'all'; // 'all' | 'individual' | 'shared'
+  let seriesPartnerFilter = 'all';
+
+  const raffleFilters = {
+    onlyStale: false,
+    format: 'all',
+    genre: 'all',
+    color: 'all'
+  };
+  let lastWinnerId = null;
+  let isSpinning = false;
+
+  // ==========================================================
+  // 1. DESEJOS, ENCALHADOS, DESAPEGO E HISTÓRICO ("JÁ FORAM MEUS")
+  // ==========================================================
+  function renderWishlistAndStale(container, state, actions) {
+    const staleMonths = state.prefs.staleMonths || 12;
+    const wishlistBooks = state.books.filter(b => b.status === 'wishlist');
+    const staleBooks = state.books
+      .filter(b => M.isBookStale(b, staleMonths))
+      .sort((a, b) => (a.acquisitionDate || '').localeCompare(b.acquisitionDate || ''));
+    const declutterBooks = state.books.filter(b => M.isOwned(b) && b.forDeclutter);
+    const formerBooks = state.books
+      .filter(M.isFormer)
+      .sort((a, b) => (b.formerDate || '').localeCompare(a.formerDate || ''));
+
+    const filteredWish = wishlistPriorityFilter === 'all'
+      ? wishlistBooks
+      : wishlistBooks.filter(b => b.wishlistPriority === wishlistPriorityFilter);
+
+    const filteredFormer = formerReasonFilter === 'all'
+      ? formerBooks
+      : formerBooks.filter(b => b.status === formerReasonFilter);
+
+    const totalDeclutterValue = declutterBooks.reduce((s, b) => s + (Number(b.declutterPrice) || 0), 0);
+    const totalReservedTrade = declutterBooks.filter(b => b.declutterReservedTrade).length;
+
+    container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Desejos, Desapego & Histórico</h1>
+          <p class="page-subtitle">Gerencie sua wishlist, livros encalhados, itens para venda/troca e o arquivo de livros que já passaram pela estante.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="wl-add-wish">
+            ${icon('plus', 16)} ${wishlistSubTab === 'former' ? 'Registrar Livro Antigo' : 'Adicionar à Wishlist'}
+          </button>
+        </div>
+      </div>
+
+      <div class="subtabs" role="tablist" style="flex-wrap:wrap">
+        <button type="button" class="subtab-btn ${wishlistSubTab === 'wishlist' ? 'active' : ''}" data-wl-tab="wishlist">
+          ${icon('heart', 15)} Lista de Desejos (${wishlistBooks.length})
+        </button>
+        <button type="button" class="subtab-btn ${wishlistSubTab === 'stale' ? 'active' : ''}" data-wl-tab="stale">
+          ${icon('clock', 15)} Encalhados (${staleBooks.length})
+        </button>
+        <button type="button" class="subtab-btn ${wishlistSubTab === 'declutter' ? 'active' : ''}" data-wl-tab="declutter">
+          ${icon('tag', 15)} Desapego / Venda / Troca (${declutterBooks.length})
+        </button>
+        <button type="button" class="subtab-btn ${wishlistSubTab === 'former' ? 'active' : ''}" data-wl-tab="former">
+          ${icon('archive', 15)} Já foram meus (${formerBooks.length})
+        </button>
+      </div>
+
+      ${wishlistSubTab === 'wishlist' ? `
+        <div class="shelf-toolbar" style="margin-bottom:18px">
+          <div class="segmented-group">
+            <button type="button" class="seg-btn ${wishlistPriorityFilter === 'all' ? 'active' : ''}" data-wl-prio="all">
+              Todos (${wishlistBooks.length})
+            </button>
+            ${M.WISHLIST_PRIORITIES.map(p => {
+              const count = wishlistBooks.filter(b => b.wishlistPriority === p.id).length;
+              return `<button type="button" class="seg-btn ${wishlistPriorityFilter === p.id ? 'active' : ''}" data-wl-prio="${p.id}">${p.label} (${count})</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        ${filteredWish.length === 0 ? `
+          <div class="empty-state">
+            ${icon('heart', 36)}
+            <h3>Nenhum livro nesta lista de desejos</h3>
+            <p>Adicione livros que você planeja comprar para acompanhar prioridade, formato desejado e orçamento.</p>
+            <button type="button" class="btn btn-primary" id="wl-empty-add">${icon('plus', 15)} Novo Livro Desejado</button>
+          </div>
+        ` : `
+          <div class="wishlist-grid">
+            ${filteredWish.map(b => {
+              const prio = M.getPriorityMeta(b.wishlistPriority);
+              const fmt = M.getFormatMeta(b.wishlistDesiredFormat);
+              const fg = M.getContrastText(b.spineColor);
+              return `
+                <article class="wish-card">
+                  <div class="wish-card-top">
+                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                      <span class="badge" style="background:${prio.color}1a;color:${prio.color};margin-bottom:6px">${prio.label}</span>
+                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                      <div class="card-author">${M.escapeHtml(b.author)}</div>
+                      <div class="table-meta" style="margin-top:5px">Desejado em: <strong>${fmt.label}</strong></div>
+                      ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
+                      ${b.price ? `<div class="table-meta">Ref.: ${M.formatCurrencyBRL(b.price)} ${b.purchaseLocation ? `(${M.escapeHtml(b.purchaseLocation)})` : ''}</div>` : ''}
+                    </div>
+                  </div>
+                  ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
+                  <div class="wish-card-footer">
+                    <button type="button" class="btn btn-ghost btn-sm" data-open-book="${b.id}">Ver ficha</button>
+                    <button type="button" class="btn btn-success btn-sm" data-acquire-id="${b.id}">
+                      ${icon('check', 15)} Já adquiri!
+                    </button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      ` : ''}
+
+      ${wishlistSubTab === 'stale' ? `
+        <div class="shelf-toolbar" style="margin-bottom:18px">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+            <span style="font-weight:600;font-size:0.88rem">${icon('clock', 15)} Considerar encalhado se não lido após:</span>
+            <div class="segmented-group">
+              <button type="button" class="seg-btn ${staleMonths === 6 ? 'active' : ''}" data-stale-m="6">6 meses</button>
+              <button type="button" class="seg-btn ${staleMonths === 12 ? 'active' : ''}" data-stale-m="12">1 ano</button>
+              <button type="button" class="seg-btn ${staleMonths === 24 ? 'active' : ''}" data-stale-m="24">2 anos</button>
+            </div>
+          </div>
+          ${staleBooks.length > 0 ? `
+            <button type="button" class="btn btn-primary btn-sm" id="btn-raffle-stale">
+              ${icon('shuffle', 15)} Sortear entre encalhados
+            </button>
+          ` : ''}
+        </div>
+
+        ${staleBooks.length === 0 ? `
+          <div class="empty-state">
+            ${icon('checkCircle', 36)}
+            <h3>Nenhum livro encalhado neste prazo!</h3>
+            <p>Não há livros não lidos no seu acervo adquiridos há mais de ${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`}.</p>
+          </div>
+        ` : `
+          <div class="stale-grid">
+            ${staleBooks.map(b => {
+              const fg = M.getContrastText(b.spineColor);
+              return `
+                <article class="stale-card">
+                  <div class="wish-card-top">
+                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                      <span class="badge badge-stale" style="margin-bottom:6px">${icon('clock', 12)} Parado há ${M.formatTimeStale(b.acquisitionDate)}</span>
+                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                      <div class="card-author">${M.escapeHtml(b.author)}</div>
+                      <div class="table-meta" style="margin-top:5px">Adquirido em ${M.formatDateBR(b.acquisitionDate)}</div>
+                      <div class="table-meta">${icon('mapPin', 11)} ${M.escapeHtml(b.location || 'Localização não inf.')}</div>
+                    </div>
+                  </div>
+                  <div class="wish-card-footer">
+                    <div style="display:flex;flex-wrap:wrap;gap:4px">
+                      ${(b.formats || []).map(f => `<span class="format-pill">${M.getFormatMeta(f).badge}</span>`).join('')}
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-open-book="${b.id}">Abrir ficha</button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      ` : ''}
+
+      ${wishlistSubTab === 'declutter' ? `
+        <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:18px">
+          <div class="kpi-card">
+            <span class="kpi-label">Separados p/ Desapego</span>
+            <div class="kpi-value">${declutterBooks.length}</div>
+            <div class="kpi-detail">títulos marcados para venda ou troca</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Valor Estimado de Venda</span>
+            <div class="kpi-value" style="font-size:1.55rem">${totalDeclutterValue > 0 ? M.formatCurrencyBRL(totalDeclutterValue) : '—'}</div>
+            <div class="kpi-detail">soma dos valores desejados</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Reservados p/ Troca</span>
+            <div class="kpi-value">${totalReservedTrade}</div>
+            <div class="kpi-detail">prontos para escambo / sebo</div>
+          </div>
+        </section>
+
+        ${declutterBooks.length === 0 ? `
+          <div class="empty-state">
+            ${icon('tag', 36)}
+            <h3>Nenhum livro na lista de desapego</h3>
+            <p>Abra a ficha de qualquer livro do seu acervo e clique em <strong>Desapegar</strong> (ou edite a ficha) para definir preço de venda ou reserva para troca.</p>
+          </div>
+        ` : `
+          <div class="wishlist-grid">
+            ${declutterBooks.map(b => {
+              const fg = M.getContrastText(b.spineColor);
+              const typeMap = { sale: 'À venda', trade: 'Para troca', both: 'Venda ou troca' };
+              return `
+                <article class="wish-card" style="border-left:4px solid #b45309">
+                  <div class="wish-card-top">
+                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
+                        <span class="badge badge-declutter">${icon('tag', 11)} ${typeMap[b.declutterType] || 'Desapego'}</span>
+                        ${b.declutterReservedTrade ? `<span class="badge badge-loaned">Reservado p/ Troca</span>` : ''}
+                      </div>
+                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                      <div class="card-author">${M.escapeHtml(b.author)}</div>
+                      <div style="margin-top:6px;font-weight:700;color:var(--accent);font-size:0.95rem">
+                        ${b.declutterPrice ? `Valor desejado: ${M.formatCurrencyBRL(b.declutterPrice)}` : 'Sem valor de venda definido'}
+                      </div>
+                      <div class="table-meta">${(b.formats || []).map(f => M.getFormatMeta(f).shortLabel).join(' • ')}</div>
+                    </div>
+                  </div>
+                  <div class="wish-card-footer">
+                    <div style="display:flex;flex-wrap:wrap;gap:6px">
+                      <button type="button" class="btn btn-secondary btn-xs" data-toggle-trade="${b.id}">
+                        ${b.declutterReservedTrade ? 'Desmarcar reserva' : 'Reservar p/ troca'}
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-xs" data-remove-declutter="${b.id}">Manter na estante</button>
+                    </div>
+                    <div style="display:flex;gap:5px">
+                      <button type="button" class="btn btn-success btn-xs" data-archive-as="${b.id}|former_sold" title="Mover para histórico como Vendido">Vendido</button>
+                      <button type="button" class="btn btn-secondary btn-xs" data-archive-as="${b.id}|former_donated" title="Mover para histórico como Doado">Doado</button>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      ` : ''}
+
+      ${wishlistSubTab === 'former' ? `
+        <div class="info-callout info-amber" style="margin-bottom:16px">
+          <span>${icon('archive', 15)} <strong>Memória do Acervo:</strong> Livros vendidos, doados ou perdidos ficam salvos aqui para consulta histórica e <strong>não entram</strong> na contagem nem nos gráficos do acervo atual.</span>
+        </div>
+
+        <div class="shelf-toolbar" style="margin-bottom:18px">
+          <div class="segmented-group">
+            <button type="button" class="seg-btn ${formerReasonFilter === 'all' ? 'active' : ''}" data-former-flt="all">Todos (${formerBooks.length})</button>
+            <button type="button" class="seg-btn ${formerReasonFilter === 'former_sold' ? 'active' : ''}" data-former-flt="former_sold">Vendidos (${formerBooks.filter(b => b.status === 'former_sold').length})</button>
+            <button type="button" class="seg-btn ${formerReasonFilter === 'former_donated' ? 'active' : ''}" data-former-flt="former_donated">Doados (${formerBooks.filter(b => b.status === 'former_donated').length})</button>
+            <button type="button" class="seg-btn ${formerReasonFilter === 'former_lost' ? 'active' : ''}" data-former-flt="former_lost">Perdidos (${formerBooks.filter(b => b.status === 'former_lost').length})</button>
+          </div>
+        </div>
+
+        ${filteredFormer.length === 0 ? `
+          <div class="empty-state">
+            ${icon('archive', 36)}
+            <h3>Nenhum livro neste histórico</h3>
+            <p>Quando vender, doar ou perder um livro, ele pode ser movido para cá preservando suas notas e avaliações.</p>
+          </div>
+        ` : `
+          <div class="wishlist-grid">
+            ${filteredFormer.map(b => {
+              const st = M.getStatusMeta(b.status);
+              const fg = M.getContrastText(b.spineColor);
+              return `
+                <article class="wish-card" style="opacity:0.92">
+                  <div class="wish-card-top">
+                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};filter:saturate(0.7);cursor:pointer" data-open-book="${b.id}">
+                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                      <span class="badge badge-${b.status}" style="margin-bottom:6px">${st.shortLabel}</span>
+                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                      <div class="card-author">${M.escapeHtml(b.author)}</div>
+                      ${b.formerDate ? `<div class="table-meta" style="margin-top:4px">Saiu em: ${M.formatDateBR(b.formerDate)}</div>` : ''}
+                      ${b.rating ? `<div style="color:#c9a227;font-size:0.82rem;margin-top:3px">${'★'.repeat(b.rating)}</div>` : ''}
+                    </div>
+                  </div>
+                  ${b.formerNote ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.formerNote)}</p>` : ''}
+                  <div class="wish-card-footer">
+                    <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
+                    <button type="button" class="btn btn-secondary btn-xs" data-restore-book="${b.id}">
+                      ${icon('rotateCcw', 13)} Readquirir / Voltar ao acervo
+                    </button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      ` : ''}
+    `;
+
+    // Bindings
+    container.querySelector('#wl-add-wish').addEventListener('click', () => {
+      if (wishlistSubTab === 'former') {
+        actions.openAddBook({ status: 'former_donated', formerDate: new Date().toISOString().slice(0, 10) });
+      } else {
+        actions.openAddBook({ status: 'wishlist', acquisitionDate: '' });
+      }
+    });
+    const emptyAdd = container.querySelector('#wl-empty-add');
+    if (emptyAdd) emptyAdd.addEventListener('click', () => actions.openAddBook({ status: 'wishlist', acquisitionDate: '' }));
+
+    container.querySelectorAll('[data-wl-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        wishlistSubTab = btn.dataset.wlTab;
+        renderWishlistAndStale(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-wl-prio]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        wishlistPriorityFilter = btn.dataset.wlPrio;
+        renderWishlistAndStale(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-former-flt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        formerReasonFilter = btn.dataset.formerFlt;
+        renderWishlistAndStale(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-stale-m]').forEach(btn => {
+      btn.addEventListener('click', () => actions.updatePrefs({ staleMonths: Number(btn.dataset.staleM) }));
+    });
+
+    container.querySelectorAll('[data-acquire-id]').forEach(btn => {
+      btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
+    });
+
+    container.querySelectorAll('[data-toggle-trade]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const b = state.books.find(x => x.id === btn.dataset.toggleTrade);
+        if (b) actions.updateBook(b.id, { declutterReservedTrade: !b.declutterReservedTrade }, false);
+      });
+    });
+
+    container.querySelectorAll('[data-remove-declutter]').forEach(btn => {
+      btn.addEventListener('click', () => actions.updateBook(btn.dataset.removeDeclutter, { forDeclutter: false, declutterReservedTrade: false }, false));
+    });
+
+    container.querySelectorAll('[data-archive-as]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [id, status] = btn.dataset.archiveAs.split('|');
+        actions.updateBook(id, {
+          status,
+          forDeclutter: false,
+          declutterReservedTrade: false,
+          formerDate: new Date().toISOString().slice(0, 10)
+        }, false);
+      });
+    });
+
+    container.querySelectorAll('[data-restore-book]').forEach(btn => {
+      btn.addEventListener('click', () => actions.updateBook(btn.dataset.restoreBook, { status: 'unread', formerDate: '', formerNote: '' }, false));
+    });
+
+    container.querySelectorAll('[data-open-book]').forEach(el => {
+      el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
+    });
+
+    const raffleStaleBtn = container.querySelector('#btn-raffle-stale');
+    if (raffleStaleBtn) {
+      raffleStaleBtn.addEventListener('click', () => {
+        raffleFilters.onlyStale = true;
+        raffleFilters.format = 'all';
+        raffleFilters.genre = 'all';
+        raffleFilters.color = 'all';
+        lastWinnerId = null;
+        actions.navigate('raffle');
+      });
+    }
+  }
+
+  // ==========================================================
+  // 2. CONTROLE DE PRÓXIMOS LANÇAMENTOS (PRÉ-VENDA / RADAR)
+  // ==========================================================
+  function renderUpcoming(container, state, actions) {
+    const all = [...(state.upcomingReleases || [])].sort((a, b) => (a.expectedDate || '9999').localeCompare(b.expectedDate || '9999'));
+    const preOrderedCount = all.filter(r => r.preOrdered).length;
+    const filtered = upcomingFilter === 'preordered'
+      ? all.filter(r => r.preOrdered)
+      : (upcomingFilter === 'watching' ? all.filter(r => !r.preOrdered) : all);
+    const registeredAuthors = M.getRegisteredAuthors(state.books, state.authorsMeta);
+
+    container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Próximos Lançamentos (Radar & Pré-venda)</h1>
+          <p class="page-subtitle">Acompanhe livros anunciados, continuações de sagas e controle o que você já garantiu na pré-venda.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="btn-toggle-upcoming-form">
+            ${icon(showUpcomingForm ? 'x' : 'plus', 16)} ${showUpcomingForm ? 'Fechar Formulário' : 'Novo Lançamento no Radar'}
+          </button>
+        </div>
+      </div>
+
+      ${showUpcomingForm ? `
+        <form class="panel" id="upcoming-form" style="margin-bottom:20px">
+          <h2 class="panel-title" style="margin-bottom:14px">${icon('bell', 17)} Cadastrar Próximo Lançamento</h2>
+          <div class="form-grid form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="up-title">Título anunciado *</label>
+              <input class="form-input" id="up-title" name="title" required placeholder="Ex.: Continuação da Saga" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="up-author">Autor(a) *</label>
+              <select class="form-select" id="up-author" name="author" required>
+                <option value="">Selecione um autor cadastrado...</option>
+                ${registeredAuthors.map(a => `<option value="${M.escapeHtml(a.name)}">${M.escapeHtml(a.name)}</option>`).join('')}
+                <option value="__new__">+ Cadastrar novo autor...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="up-date">Data prevista de lançamento *</label>
+              <input class="form-input" type="date" id="up-date" name="expectedDate" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="up-publisher">Editora</label>
+              <input class="form-input" id="up-publisher" name="publisher" placeholder="Ex.: Morro Branco" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="up-series">Saga / Série (opcional)</label>
+              <input class="form-input" id="up-series" name="seriesName" placeholder="Ex.: A Terra Partida" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="up-format">Formato pretendido</label>
+              <select class="form-select" id="up-format" name="desiredFormat">
+                ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}">${f.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="up-store">Loja da pré-venda (se houver)</label>
+              <input class="form-input" id="up-store" name="store" placeholder="Ex.: Amazon, Livraria da Travessa" />
+            </div>
+            <div class="form-group" style="justify-content:center">
+              <label class="format-check-pill" style="margin-top:16px">
+                <input type="checkbox" name="preOrdered" />
+                ${icon('checkCircle', 15)} Já comprado na pré-venda!
+              </label>
+            </div>
+            <div class="form-group" style="grid-column:1 / -1">
+              <label class="form-label" for="up-notes">Observações</label>
+              <input class="form-input" id="up-notes" name="notes" placeholder="Brindes, edição limitada, previsão de entrega..." />
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-upcoming">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">${icon('check', 15)} Salvar no Radar</button>
+          </div>
+        </form>
+      ` : ''}
+
+      <div class="shelf-toolbar" style="margin-bottom:18px">
+        <div class="segmented-group">
+          <button type="button" class="seg-btn ${upcomingFilter === 'all' ? 'active' : ''}" data-up-flt="all">Todos (${all.length})</button>
+          <button type="button" class="seg-btn ${upcomingFilter === 'preordered' ? 'active' : ''}" data-up-flt="preordered">
+            ${icon('checkCircle', 14)} Comprados na Pré-venda (${preOrderedCount})
+          </button>
+          <button type="button" class="seg-btn ${upcomingFilter === 'watching' ? 'active' : ''}" data-up-flt="watching">
+            ${icon('bell', 14)} No Radar (${all.length - preOrderedCount})
+          </button>
+        </div>
+      </div>
+
+      ${filtered.length === 0 ? `
+        <div class="empty-state">
+          ${icon('bell', 36)}
+          <h3>Nenhum lançamento neste filtro</h3>
+          <p>Cadastre livros anunciados de autores favoritos ou continuações de sagas para acompanhar datas e pré-vendas.</p>
+        </div>
+      ` : `
+        <div class="wishlist-grid">
+          ${filtered.map(rel => {
+            const days = M.getDaysUntil(rel.expectedDate);
+            let countdownLabel = 'Data a confirmar';
+            if (days !== null) {
+              if (days > 1) countdownLabel = `Lança em ${days} dias`;
+              else if (days === 1) countdownLabel = 'Lança amanhã!';
+              else if (days === 0) countdownLabel = 'Lançamento hoje!';
+              else countdownLabel = `Lançado há ${Math.abs(days)} dias`;
+            }
+            const fmtMeta = M.getFormatMeta(rel.desiredFormat);
+            return `
+              <article class="wish-card ${rel.preOrdered ? 'preorder-card' : ''}">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <span class="badge ${days !== null && days <= 0 ? 'badge-read' : 'badge-unread'}">${icon('calendar', 12)} ${M.formatDateBR(rel.expectedDate)} • ${countdownLabel}</span>
+                  ${rel.preOrdered ? `<span class="badge badge-preorder">${icon('sparkles', 12)} Comprado na Pré-venda</span>` : `<span class="badge" style="background:var(--bg-hover);color:var(--text-secondary)">No Radar</span>`}
+                </div>
+                <div>
+                  <h3 style="font-size:1.12rem;line-height:1.25">${M.escapeHtml(rel.title)}</h3>
+                  <div class="card-author">${M.escapeHtml(rel.author)}${rel.publisher ? ` • ${M.escapeHtml(rel.publisher)}` : ''}</div>
+                  ${rel.seriesName ? `<div class="table-meta" style="margin-top:4px">${icon('layers', 11)} ${M.escapeHtml(rel.seriesName)}${rel.volumeNumber ? ` #${rel.volumeNumber}` : ''}</div>` : ''}
+                  <div class="table-meta" style="margin-top:4px">Formato: <strong>${fmtMeta.label}</strong>${rel.store ? ` • ${M.escapeHtml(rel.store)}` : ''}</div>
+                </div>
+                ${rel.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(rel.notes)}</p>` : ''}
+                <div class="wish-card-footer">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-xs" data-toggle-preorder="${rel.id}">
+                      ${rel.preOrdered ? 'Desmarcar pré-venda' : 'Marcar Pré-venda'}
+                    </button>
+                    <button type="button" class="btn btn-danger btn-xs" data-delete-upcoming="${rel.id}" title="Remover do radar">${icon('trash', 13)}</button>
+                  </div>
+                  <button type="button" class="btn btn-success btn-xs" data-promote-upcoming="${rel.id}">
+                    ${icon('check', 13)} Chegou! Mover ao Acervo
+                  </button>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+
+    container.querySelector('#btn-toggle-upcoming-form').addEventListener('click', () => {
+      showUpcomingForm = !showUpcomingForm;
+      renderUpcoming(container, state, actions);
+    });
+
+    const cancelUp = container.querySelector('#btn-cancel-upcoming');
+    if (cancelUp) {
+      cancelUp.addEventListener('click', () => {
+        showUpcomingForm = false;
+        renderUpcoming(container, state, actions);
+      });
+    }
+
+    const form = container.querySelector('#upcoming-form');
+    if (form) {
+      const upAuthSel = form.querySelector('#up-author');
+      upAuthSel.addEventListener('change', () => {
+        if (upAuthSel.value === '__new__') {
+          const newName = window.prompt('Nome do(a) novo(a) autor(a):');
+          if (newName && newName.trim()) {
+            const created = actions.quickRegisterAuthor(newName.trim(), '');
+            if (created) {
+              const opt = document.createElement('option');
+              opt.value = created.name;
+              opt.textContent = created.name;
+              upAuthSel.insertBefore(opt, upAuthSel.lastElementChild);
+              upAuthSel.value = created.name;
+            }
+          } else {
+            upAuthSel.value = '';
+          }
+        }
+      });
+
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        actions.addUpcomingRelease({
+          id: M.generateId('rel_'),
+          title: String(fd.get('title') || '').trim(),
+          author: String(fd.get('author') || '').trim(),
+          publisher: String(fd.get('publisher') || '').trim(),
+          seriesName: String(fd.get('seriesName') || '').trim(),
+          volumeNumber: null,
+          expectedDate: String(fd.get('expectedDate') || ''),
+          preOrdered: fd.get('preOrdered') === 'on',
+          store: String(fd.get('store') || '').trim(),
+          desiredFormat: String(fd.get('desiredFormat') || 'physical_hardcover'),
+          notes: String(fd.get('notes') || '').trim()
+        });
+        showUpcomingForm = false;
+      });
+    }
+
+    container.querySelectorAll('[data-up-flt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        upcomingFilter = btn.dataset.upFlt;
+        renderUpcoming(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-toggle-preorder]').forEach(btn => {
+      btn.addEventListener('click', () => actions.toggleUpcomingPreorder(btn.dataset.togglePreorder));
+    });
+
+    container.querySelectorAll('[data-delete-upcoming]').forEach(btn => {
+      btn.addEventListener('click', () => actions.deleteUpcomingRelease(btn.dataset.deleteUpcoming));
+    });
+
+    container.querySelectorAll('[data-promote-upcoming]').forEach(btn => {
+      btn.addEventListener('click', () => actions.promoteUpcomingToLibrary(btn.dataset.promoteUpcoming));
+    });
+  }
+
+  // ==========================================================
+  // 3. SORTEIO INTELIGENTE DA ESTANTE
+  // ==========================================================
+  function applyRaffleQuickFilters(eligibleBooks, staleMonths) {
+    return eligibleBooks.filter(b => {
+      if (raffleFilters.onlyStale && !M.isBookStale(b, staleMonths)) return false;
+      if (raffleFilters.format !== 'all') {
+        if (raffleFilters.format === 'group_physical' && !M.hasFormatGroup(b, 'physical')) return false;
+        else if (raffleFilters.format === 'group_digital' && !M.hasFormatGroup(b, 'digital')) return false;
+        else if (raffleFilters.format === 'group_audio' && !M.hasFormatGroup(b, 'audio')) return false;
+        else if (!raffleFilters.format.startsWith('group_') && !(b.formats || []).includes(raffleFilters.format)) return false;
+      }
+      if (raffleFilters.genre !== 'all' && b.genre !== raffleFilters.genre) return false;
+      if (raffleFilters.color !== 'all' && M.getColorFamily(b.spineColor) !== raffleFilters.color) return false;
+      return true;
+    });
+  }
+
+  function renderRaffleWinnerMarkup(book, isSpinningState) {
+    if (!book) {
+      return `
+        <div style="color:var(--text-muted)">
+          ${icon('shuffle', 34)}
+          <p style="margin:10px 0 0;font-weight:600">Clique em "Sortear da Estante" para escolher seu próximo livro do acervo!</p>
+        </div>
+      `;
+    }
+    const fg = M.getContrastText(book.spineColor);
+    return `
+      <div class="raffle-winner-card">
+        <div class="card-cover-thumb" style="width:86px;height:128px;background:${book.spineColor};color:${fg}">
+          ${book.coverUrl ? `<img src="${M.escapeHtml(book.coverUrl)}" alt="" />` : M.escapeHtml(book.title)}
+        </div>
+        <div style="flex:1;min-width:0">
+          ${!isSpinningState ? `<span class="badge badge-read" style="margin-bottom:6px">${icon('sparkles', 12)} Livro sorteado!</span>` : '<span class="badge badge-unread" style="margin-bottom:6px">Embaralhando estante...</span>'}
+          <h3 style="font-size:1.35rem;line-height:1.2">${M.escapeHtml(book.title)}</h3>
+          <div style="color:var(--text-secondary);font-weight:500;margin:3px 0 8px">${M.escapeHtml(book.author)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">
+            ${(book.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 11)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
+            ${book.pages ? `<span class="format-pill">${book.pages} págs.</span>` : ''}
+          </div>
+          ${book.location ? `<div class="table-meta" style="color:var(--text-secondary)">${icon('mapPin', 12)} Onde está: <strong>${M.escapeHtml(book.location)}</strong></div>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRaffle(container, state, actions) {
+    const staleMonths = state.prefs.staleMonths || 12;
+    const { unreadBooks, eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books);
+    const pool = applyRaffleQuickFilters(baseEligible, staleMonths);
+
+    const genres = [...new Set(baseEligible.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const winnerBook = lastWinnerId ? pool.find(b => b.id === lastWinnerId) || state.books.find(b => b.id === lastWinnerId) : null;
+
+    container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Sorteio Inteligente da Estante</h1>
+          <p class="page-subtitle">Indeciso sobre o que pegar no acervo? Deixe a estante escolher — respeitando automaticamente a ordem das suas sagas.</p>
+        </div>
+      </div>
+
+      <div class="raffle-layout">
+        <aside class="panel">
+          <div class="panel-header" style="margin-bottom:12px">
+            <h2 class="panel-title">${icon('filter', 17)} Filtros do Sorteio</h2>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <label class="format-check-pill">
+              <input type="checkbox" id="raf-only-stale" ${raffleFilters.onlyStale ? 'checked' : ''} />
+              ${icon('clock', 15)}
+              <span>Apenas encalhados (+${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`})</span>
+            </label>
+
+            <div class="form-group">
+              <label class="form-label" for="raf-format">Formato / Tipo de arquivo</label>
+              <select class="form-select" id="raf-format">
+                <option value="all">Qualquer formato</option>
+                <option value="group_physical" ${raffleFilters.format === 'group_physical' ? 'selected' : ''}>Apenas Físicos</option>
+                <option value="group_digital" ${raffleFilters.format === 'group_digital' ? 'selected' : ''}>Apenas Digitais (PDF/EPUB/Kindle)</option>
+                <option value="group_audio" ${raffleFilters.format === 'group_audio' ? 'selected' : ''}>Apenas Audiolivros</option>
+                ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${raffleFilters.format === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="raf-genre">Gênero</label>
+              <select class="form-select" id="raf-genre">
+                <option value="all">Qualquer gênero</option>
+                ${genres.map(g => `<option value="${M.escapeHtml(g)}" ${raffleFilters.genre === g ? 'selected' : ''}>${M.escapeHtml(g)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="raf-color">Cor da lombada / capa</label>
+              <select class="form-select" id="raf-color">
+                <option value="all">Qualquer cor</option>
+                ${M.COLOR_FAMILIES.map(c => `<option value="${c.id}" ${raffleFilters.color === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+            </div>
+
+            <button type="button" class="btn btn-ghost btn-sm" id="raf-reset-filters">
+              ${icon('rotateCcw', 14)} Limpar filtros do sorteio
+            </button>
+          </div>
+
+          <div class="raffle-excluded-box">
+            <div style="display:flex;align-items:center;gap:7px;font-weight:700;font-size:0.84rem">
+              ${icon('lock', 15)} Proteção de Sagas (${excluded.length} ignorado${excluded.length === 1 ? '' : 's'})
+            </div>
+            <p style="margin:5px 0 0;font-size:0.78rem;color:var(--text-muted)">
+              Continuações cujos volumes anteriores ainda não foram marcados como <strong>Lido</strong> ficam automaticamente fora do sorteio.
+            </p>
+            ${excluded.length > 0 ? `
+              <ul class="excluded-list">
+                ${excluded.map(ex => `
+                  <li class="excluded-item">
+                    <span style="color:var(--warning);flex-shrink:0;margin-top:2px">${icon('lock', 13)}</span>
+                    <div>
+                      <strong>${M.escapeHtml(ex.book.title)}</strong>
+                      <div style="font-size:0.75rem;color:var(--text-muted)">Aguardando: ${M.escapeHtml(ex.reason)}</div>
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>
+            ` : ''}
+          </div>
+        </aside>
+
+        <section class="raffle-stage">
+          <div class="raffle-counter-pill tabular">
+            ${icon('sparkles', 16)}
+            <span><strong>${pool.length} elegíveis</strong> de ${unreadBooks.length} não lidos no acervo</span>
+          </div>
+
+          <div class="raffle-reel ${winnerBook ? 'winner' : ''}" id="raffle-reel">
+            ${pool.length === 0 ? `
+              <div style="color:var(--text-muted)">
+                ${icon('alertTriangle', 32)}
+                <p style="margin:10px 0 0;font-weight:600">Nenhum livro elegível com os filtros atuais.</p>
+                <p style="margin:4px 0 0;font-size:0.84rem">Experimente flexibilizar os filtros ao lado.</p>
+              </div>
+            ` : renderRaffleWinnerMarkup(winnerBook, false)}
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">
+            <button type="button" class="btn btn-primary" id="btn-run-raffle" ${pool.length === 0 ? 'disabled' : ''} style="padding:12px 24px;font-size:0.96rem">
+              ${icon('shuffle', 18)} ${winnerBook ? 'Sortear Outro Livro' : 'Sortear da Estante'}
+            </button>
+            ${winnerBook ? `
+              <button type="button" class="btn btn-secondary" id="btn-winner-detail">
+                ${icon('eye', 16)} Ver Ficha Completa
+              </button>
+            ` : ''}
+          </div>
+        </section>
+      </div>
+    `;
+
+    container.querySelector('#raf-only-stale').addEventListener('change', e => { raffleFilters.onlyStale = e.target.checked; lastWinnerId = null; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-format').addEventListener('change', e => { raffleFilters.format = e.target.value; lastWinnerId = null; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-genre').addEventListener('change', e => { raffleFilters.genre = e.target.value; lastWinnerId = null; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-color').addEventListener('change', e => { raffleFilters.color = e.target.value; lastWinnerId = null; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-reset-filters').addEventListener('click', () => {
+      raffleFilters.onlyStale = false; raffleFilters.format = 'all'; raffleFilters.genre = 'all'; raffleFilters.color = 'all'; lastWinnerId = null;
+      renderRaffle(container, state, actions);
+    });
+
+    const detailBtn = container.querySelector('#btn-winner-detail');
+    if (detailBtn && winnerBook) detailBtn.addEventListener('click', () => actions.openBookDetail(winnerBook.id));
+
+    const spinBtn = container.querySelector('#btn-run-raffle');
+    if (spinBtn && pool.length > 0) {
+      spinBtn.addEventListener('click', () => {
+        if (isSpinning) return;
+        isSpinning = true;
+        spinBtn.disabled = true;
+        const reel = container.querySelector('#raffle-reel');
+        reel.classList.remove('winner');
+        reel.classList.add('spinning');
+        const candidates = pool.length > 1 ? pool.filter(b => b.id !== lastWinnerId) : pool;
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        let ticks = 0;
+        const timer = setInterval(() => {
+          const preview = pool[Math.floor(Math.random() * pool.length)];
+          reel.innerHTML = renderRaffleWinnerMarkup(preview, true);
+          ticks++;
+          if (ticks >= 12) {
+            clearInterval(timer);
+            isSpinning = false;
+            lastWinnerId = chosen.id;
+            renderRaffle(container, state, actions);
+          }
+        }, 70);
+      });
+    }
+  }
+
+  // ==========================================================
+  // 4. SAGAS, UNIVERSOS E COLEÇÕES PERSONALIZADAS
+  // ==========================================================
+  function renderSeries(container, state, actions) {
+    const rawGroups = M.groupSeries(state.books, state.seriesMeta, 'reading');
+    const allPartners = [...new Set([
+      ...(state.readingPartners || []),
+      ...state.books.flatMap(b => b.readingPartners || []),
+      ...Object.values(state.seriesMeta || {}).flatMap(m => (m && m.readingPartners) || [])
+    ])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    function matchesReadingFilterForSeries(g) {
+      const meta = (state.seriesMeta && state.seriesMeta[g.key]) || {};
+      const seriesIsShared = meta.readingMode === 'shared' || g.books.some(b => b.readingMode === 'shared');
+      const seriesPartners = new Set([...(meta.readingPartners || []), ...g.books.flatMap(b => b.readingPartners || [])]);
+      if (seriesReadingModeFilter === 'shared' && !seriesIsShared) return false;
+      if (seriesReadingModeFilter === 'individual' && seriesIsShared) return false;
+      if (seriesPartnerFilter !== 'all' && !seriesPartners.has(seriesPartnerFilter)) return false;
+      return true;
+    }
+
+    const groups = rawGroups.filter(matchesReadingFilterForSeries);
+    const rawUniverses = M.groupUniverses(state.books);
+    const universes = rawUniverses.filter(u => {
+      const hasShared = u.books.some(b => b.readingMode === 'shared');
+      const uPartners = new Set(u.books.flatMap(b => b.readingPartners || []));
+      if (seriesReadingModeFilter === 'shared' && !hasShared) return false;
+      if (seriesReadingModeFilter === 'individual' && hasShared) return false;
+      if (seriesPartnerFilter !== 'all' && !uPartners.has(seriesPartnerFilter)) return false;
+      return true;
+    });
+    const authors = M.groupAuthors(state.books);
+    const collections = [...new Set([...(state.collections || []), ...state.books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Sagas, Universos & Coleções</h1>
+          <p class="page-subtitle">Ordem de leitura vs. publicação, extras decimais, leitura individual ou conjunta, universos compartilhados e coleções.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="series-add-book">
+            ${icon('plus', 16)} Adicionar Volume
+          </button>
+        </div>
+      </div>
+
+      <div class="subtabs" role="tablist" style="flex-wrap:wrap">
+        <button type="button" class="subtab-btn ${seriesSubTab === 'series' ? 'active' : ''}" data-ser-tab="series">
+          ${icon('layers', 15)} Sagas e Séries (${groups.length})
+        </button>
+        <button type="button" class="subtab-btn ${seriesSubTab === 'universes' ? 'active' : ''}" data-ser-tab="universes">
+          ${icon('sparkles', 15)} Universos (${universes.length})
+        </button>
+        <button type="button" class="subtab-btn ${seriesSubTab === 'collections' ? 'active' : ''}" data-ser-tab="collections">
+          ${icon('folder', 15)} Coleções Personalizadas (${collections.length})
+        </button>
+        <button type="button" class="subtab-btn ${seriesSubTab === 'authors' ? 'active' : ''}" data-ser-tab="authors">
+          ${icon('users', 15)} Por Autor (${authors.length})
+        </button>
+      </div>
+
+      ${(seriesSubTab === 'series' || seriesSubTab === 'universes') ? `
+        <div class="shelf-toolbar" style="margin-bottom:18px">
+          <div class="segmented-group">
+            <button type="button" class="seg-btn ${seriesReadingModeFilter === 'all' ? 'active' : ''}" data-srm-flt="all">Todas as leituras</button>
+            <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
+            <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Leituras Conjuntas</button>
+          </div>
+          <label class="select-inline">
+            <span>Parceiro(a):</span>
+            <select class="form-select" id="flt-series-partner">
+              <option value="all">Todas as pessoas</option>
+              ${allPartners.map(p => `<option value="${M.escapeHtml(p)}" ${seriesPartnerFilter === p ? 'selected' : ''}>${M.escapeHtml(p)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+      ` : ''}
+
+      ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners) : ''}
+      ${seriesSubTab === 'universes' ? renderUniversesTab(universes) : ''}
+      ${seriesSubTab === 'collections' ? renderCollectionsTab(state, collections) : ''}
+      ${seriesSubTab === 'authors' ? renderSeriesAuthorsTab(authors) : ''}
+    `;
+
+    // Bind Subtabs & Reading Mode/Partner Filters
+    container.querySelectorAll('[data-ser-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        seriesSubTab = btn.dataset.serTab;
+        renderSeries(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-srm-flt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        seriesReadingModeFilter = btn.dataset.srmFlt;
+        renderSeries(container, state, actions);
+      });
+    });
+
+    const spSel = container.querySelector('#flt-series-partner');
+    if (spSel) {
+      spSel.addEventListener('change', () => {
+        seriesPartnerFilter = spSel.value;
+        renderSeries(container, state, actions);
+      });
+    }
+
+    container.querySelector('#series-add-book').addEventListener('click', () => {
+      actions.openAddBook({ seriesType: 'trilogy' });
+    });
+
+    // Order Mode Toggle per Series
+    container.querySelectorAll('[data-order-series]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [key, mode] = btn.dataset.orderSeries.split('|');
+        seriesOrderMap[key] = mode;
+        renderSeries(container, state, actions);
+      });
+    });
+
+    // Edit Series Release Status Meta
+    container.querySelectorAll('[data-edit-smeta]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.editSmeta;
+        editingSeriesMetaKey = editingSeriesMetaKey === key ? null : key;
+        renderSeries(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-save-smeta-form]').forEach(form => {
+      const modeSel = form.querySelector('select[name="readingMode"]');
+      const partnerArea = form.querySelector('.smeta-partners-area');
+      if (modeSel && partnerArea) {
+        modeSel.addEventListener('change', () => {
+          partnerArea.classList.toggle('hidden', modeSel.value !== 'shared');
+        });
+      }
+
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const key = form.dataset.saveSmetaForm;
+        const fd = new FormData(form);
+        const readingMode = fd.get('readingMode') === 'shared' ? 'shared' : 'individual';
+        const checkedP = fd.getAll('smetaPartnersCheck');
+        const newP = String(fd.get('smetaNewPartners') || '').split(',').map(s => s.trim()).filter(Boolean);
+        const mergedP = readingMode === 'shared' ? [...new Set([...checkedP, ...newP])] : [];
+        const applyToVolumes = fd.get('applyToVolumes') === 'on';
+
+        actions.updateSeriesMeta(key, {
+          releaseStatus: fd.get('releaseStatus'),
+          nextVolumeYear: String(fd.get('nextVolumeYear') || '').trim(),
+          readingMode,
+          readingPartners: mergedP
+        }, applyToVolumes, newP);
+        editingSeriesMetaKey = null;
+      });
+    });
+
+    // Collection Creation & Deletion
+    const newColForm = container.querySelector('#new-collection-form');
+    if (newColForm) {
+      newColForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const inp = newColForm.querySelector('#inp-new-collection');
+        const name = inp.value.trim();
+        if (!name) return;
+        actions.addCustomCollection(name);
+        inp.value = '';
+      });
+    }
+
+    container.querySelectorAll('[data-del-col]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.delCol;
+        if (window.confirm(`Remover a coleção "${name}"? Os livros continuam intactos no seu acervo.`)) {
+          actions.deleteCustomCollection(name);
+        }
+      });
+    });
+
+    // Quick add book to collection
+    container.querySelectorAll('[data-add-book-to-col]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const bookId = sel.value;
+        const colName = sel.dataset.addBookToCol;
+        if (!bookId) return;
+        actions.toggleBookInCollection(bookId, colName, true);
+      });
+    });
+
+    container.querySelectorAll('[data-remove-book-col]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const [bookId, colName] = btn.dataset.removeBookCol.split('||');
+        actions.toggleBookInCollection(bookId, colName, false);
+      });
+    });
+
+    const goAuthorsGallery = container.querySelector('#btn-go-authors-gallery');
+    if (goAuthorsGallery) goAuthorsGallery.addEventListener('click', () => actions.navigate('authors'));
+
+    // Bidirectional Universe Reorder in Sagas & Universos
+    container.querySelectorAll('[data-ser-move]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const [bookId, dir, groupIdsRaw] = btn.dataset.serMove.split('||');
+        const ids = groupIdsRaw.split(',').filter(Boolean);
+        const idx = ids.indexOf(bookId);
+        const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+        if (idx < 0 || swapIdx < 0 || swapIdx >= ids.length) return;
+        const copy = [...ids];
+        [copy[idx], copy[swapIdx]] = [copy[swapIdx], copy[idx]];
+        actions.reorderUniverseBooks(copy, null);
+      });
+    });
+
+    container.querySelectorAll('[data-ser-open-author]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.openAuthorProfile(btn.dataset.serOpenAuthor, false);
+      });
+    });
+
+    // Card & Slot Clicks
+    container.querySelectorAll('[data-open-book]').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]')) return;
+        actions.openBookDetail(el.dataset.openBook);
+      });
+    });
+
+    container.querySelectorAll('[data-series-acquire]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.acquireWishlistBook(btn.dataset.seriesAcquire);
+      });
+    });
+
+    container.querySelectorAll('[data-add-missing-series]').forEach(el => {
+      el.addEventListener('click', () => {
+        const serName = el.dataset.addMissingSeries;
+        const smeta = (state.seriesMeta && state.seriesMeta[serName.toLowerCase()]) || {};
+        actions.openAddBook({
+          seriesName: serName,
+          seriesType: el.dataset.addMissingType,
+          author: el.dataset.addMissingAuthor,
+          genre: el.dataset.addMissingGenre,
+          universe: el.dataset.addMissingUniverse || '',
+          volumeNumber: Number(el.dataset.addMissingVol),
+          seriesTotalVolumes: Number(el.dataset.addMissingTotal),
+          readingMode: smeta.readingMode || 'individual',
+          readingPartners: smeta.readingPartners || []
+        });
+      });
+    });
+  }
+
+  function renderSeriesTab(state, baseGroups, allPartners) {
+    if (baseGroups.length === 0) {
+      return `
+        <div class="empty-state">
+          ${icon('layers', 36)}
+          <h3>Nenhuma saga ou série encontrada neste filtro</h3>
+          <p>Ajuste o filtro de leitura acima ou cadastre um livro vinculado a uma Duologia, Trilogia ou Saga.</p>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="series-list">
+        ${baseGroups.map(base => {
+          const orderMode = seriesOrderMap[base.key] || 'reading';
+          const g = M.groupSeries(state.books, state.seriesMeta, orderMode).find(x => x.key === base.key) || base;
+          const typeLabel = (M.SERIES_TYPES.find(t => t.id === g.type) || { label: 'Série' }).label;
+          const relMeta = M.getSeriesReleaseMeta(g.releaseStatus);
+          const smeta = (state.seriesMeta && state.seriesMeta[g.key]) || {};
+          const seriesReadingMode = smeta.readingMode || (g.books.some(b => b.readingMode === 'shared') ? 'shared' : 'individual');
+          const seriesPartners = smeta.readingPartners && smeta.readingPartners.length > 0
+            ? smeta.readingPartners
+            : [...new Set(g.books.flatMap(b => b.readingPartners || []))];
+          const seriesSharedBadge = M.formatReadingBadgeText(seriesReadingMode, seriesPartners, g.readCount > 0);
+          const isEditingMeta = editingSeriesMetaKey === g.key;
+
+          return `
+            <article class="series-card">
+              <div class="series-header">
+                <div>
+                  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:5px">
+                    <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${typeLabel}</span>
+                    <span class="badge" style="background:${relMeta.color}1c;color:${relMeta.color}">
+                      ${relMeta.label}${g.releaseStatus === 'ongoing' && g.nextVolumeYear ? ` • Próx. vol.: ${M.escapeHtml(g.nextVolumeYear)}` : ''}
+                    </span>
+                    ${seriesSharedBadge ? `<span class="badge badge-shared" title="Participantes: ${M.escapeHtml(seriesPartners.join(', '))}">${icon('users', 11)} ${M.escapeHtml(seriesSharedBadge)}</span>` : ''}
+                    ${g.universe ? `<span class="badge" style="background:var(--bg-hover);color:var(--text-secondary)">${icon('sparkles', 11)} Universo: ${M.escapeHtml(g.universe)}</span>` : ''}
+                  </div>
+                  <h2 style="font-size:1.35rem">${M.escapeHtml(g.name)}</h2>
+                  <div class="text-secondary" style="font-size:0.88rem">
+                    ${g.author ? `<button type="button" class="link-inline-btn" data-ser-open-author="${M.escapeHtml(g.author)}">${M.escapeHtml(g.author)}</button>` : ''}
+                    ${g.genre ? ` • ${M.escapeHtml(g.genre)}` : ''}${g.extrasCount ? ` • +${g.extrasCount} extra(s)/novela(s)` : ''}
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    ${g.missingCount === 0
+                      ? `<span class="badge badge-read">${icon('checkCircle', 13)} Volumes Principais Completos!</span>`
+                      : `<span class="badge badge-unread">Falta${g.missingCount === 1 ? '' : 'm'} ${g.missingCount} vol. principal</span>`}
+                    <button type="button" class="btn btn-secondary btn-xs" data-edit-smeta="${M.escapeHtml(g.key)}">
+                      ${icon('edit', 12)} Status & Leitura Conjunta
+                    </button>
+                  </div>
+                  <div class="segmented-group" style="padding:2px">
+                    <button type="button" class="seg-btn ${orderMode === 'reading' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|reading">Leitura</button>
+                    <button type="button" class="seg-btn ${orderMode === 'publication' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|publication">Publicação</button>
+                    <button type="button" class="seg-btn ${orderMode === 'recommended' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|recommended">Recomendada</button>
+                  </div>
+                </div>
+              </div>
+
+              ${isEditingMeta ? `
+                <form class="series-meta-editor" data-save-smeta-form="${M.escapeHtml(g.key)}" style="grid-template-columns:1fr 1fr">
+                  <div class="form-group">
+                    <label class="form-label">Status de lançamento da série</label>
+                    <select class="form-select" name="releaseStatus">
+                      ${M.SERIES_RELEASE_STATUSES.map(st => `<option value="${st.id}" ${g.releaseStatus === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Ano previsto do próximo vol. (se em andamento)</label>
+                    <input class="form-input" name="nextVolumeYear" placeholder="Ex.: 2027" value="${M.escapeHtml(g.nextVolumeYear)}" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Tipo de leitura da saga</label>
+                    <select class="form-select" name="readingMode">
+                      ${M.READING_MODES.map(rm => `<option value="${rm.id}" ${seriesReadingMode === rm.id ? 'selected' : ''}>${rm.label}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group" style="justify-content:center">
+                    <label class="format-check-pill" style="margin-top:16px">
+                      <input type="checkbox" name="applyToVolumes" checked />
+                      <span>Aplicar como padrão a todos os volumes desta saga</span>
+                    </label>
+                  </div>
+                  <div class="form-group span-2 smeta-partners-area ${seriesReadingMode === 'shared' ? '' : 'hidden'}">
+                    <label class="form-label">Participantes da Leitura Conjunta</label>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                      ${(allPartners || []).map(p => `
+                        <label class="format-check-pill" style="padding:4px 9px;font-size:0.78rem">
+                          <input type="checkbox" name="smetaPartnersCheck" value="${M.escapeHtml(p)}" ${seriesPartners.includes(p) ? 'checked' : ''} />
+                          ${icon('user', 12)} <span>${M.escapeHtml(p)}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                    <input class="form-input" name="smetaNewPartners" placeholder="Ou adicione novos nomes separados por vírgula (ex.: José, Clube de Leitura)..." />
+                  </div>
+                  <div class="form-group span-2" style="align-items:flex-end">
+                    <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar Configurações da Saga</button>
+                  </div>
+                </form>
+              ` : ''}
+
+              <div class="series-progress-row">
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:600">
+                    <span>Volumes principais no acervo</span>
+                    <span class="tabular">${g.ownedMainCount} de ${g.expectedTotal} (${g.ownedPct}%)</span>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" style="width:${g.ownedPct}%"></div></div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:600">
+                    <span>Total lido (incl. extras)</span>
+                    <span class="tabular">${g.readCount} de ${g.totalDenominator} (${g.readPct}%)</span>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill green" style="width:${g.readPct}%"></div></div>
+                </div>
+              </div>
+
+              <div class="series-slots">
+                ${(() => {
+                  const existingSlotIds = g.slots.filter(s => s.book).map(s => s.book.id);
+                  return g.slots.map((slot, idx) => {
+                  if (slot.state === 'missing') {
+                    return `
+                      <div class="volume-slot missing"
+                           data-add-missing-series="${M.escapeHtml(g.name)}"
+                           data-add-missing-type="${g.type}"
+                           data-add-missing-author="${M.escapeHtml(g.author || '')}"
+                           data-add-missing-genre="${M.escapeHtml(g.genre || '')}"
+                           data-add-missing-universe="${M.escapeHtml(g.universe || '')}"
+                           data-add-missing-vol="${slot.volume}"
+                           data-add-missing-total="${g.expectedTotal}">
+                        <div>
+                          <span class="badge" style="background:var(--bg-hover);color:var(--text-muted)">Vol. ${slot.volume}</span>
+                          <div style="font-weight:700;margin-top:6px;color:var(--text-secondary)">Faltando na coleção</div>
+                          <div class="table-meta">Ainda não cadastrado no acervo</div>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-xs" style="margin-top:8px">
+                          ${icon('plus', 12)} Cadastrar Vol. ${slot.volume}
+                        </button>
+                      </div>
+                    `;
+                  }
+
+                  const b = slot.book;
+                  const st = M.getStatusMeta(b.status);
+                  const isWish = slot.state === 'wishlist';
+                  const exIdx = existingSlotIds.indexOf(b.id);
+                  return `
+                    <div class="volume-slot ${isWish ? 'wishlist-slot' : ''}" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap">
+                        <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted)">
+                          #${idx + 1} • Vol. ${slot.volume !== null ? slot.volume : '?'}
+                          ${slot.isExtra ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-size:0.65rem;padding:1px 6px;margin-left:3px">${M.escapeHtml(slot.extraLabel)}</span>` : ''}
+                        </span>
+                        <span class="badge badge-${b.status}">${st.shortLabel}</span>
+                      </div>
+                      <div style="font-family:var(--font-serif);font-weight:700;font-size:0.96rem;line-height:1.2">${M.escapeHtml(b.title)}</div>
+                      <div class="table-meta" style="font-size:0.73rem">
+                        ${b.year ? `Publ. ${b.year}` : ''}${orderMode === 'publication' && b.publicationOrder ? ` • Ordem #${b.publicationOrder}` : ''}${orderMode === 'reading' && b.readingOrder !== null ? ` • Leitura #${b.readingOrder}` : ''}
+                      </div>
+                      ${(() => {
+                        const volShared = M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read');
+                        if (volShared) return `<span class="badge badge-shared" style="align-self:flex-start;font-size:0.68rem;padding:2px 7px" title="${M.escapeHtml((b.readingPartners || []).join(', '))}">${icon('users', 10)} ${M.escapeHtml(volShared)}</span>`;
+                        if (seriesReadingMode === 'shared') return `<span class="table-meta" style="font-size:0.7rem">${icon('user', 10)} Individual neste volume</span>`;
+                        return '';
+                      })()}
+                      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:auto">
+                        ${isWish
+                          ? `<span class="format-pill">Desejado: ${M.getFormatMeta(b.wishlistDesiredFormat).shortLabel}</span>`
+                          : (b.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 11)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
+                      </div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px">
+                        ${isWish ? `
+                          <button type="button" class="btn btn-success btn-xs" data-series-acquire="${b.id}">
+                            ${icon('check', 12)} Já adquiri!
+                          </button>
+                        ` : '<span></span>'}
+                        ${orderMode === 'reading' && existingSlotIds.length > 1 ? `
+                          <div style="display:inline-flex;gap:3px" title="Reordenar ordem de leitura (sincroniza com o perfil do autor)">
+                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${existingSlotIds.join(',')}" ${exIdx === 0 ? 'disabled' : ''}>${icon('arrowUp', 12)}</button>
+                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${existingSlotIds.join(',')}" ${exIdx === existingSlotIds.length - 1 ? 'disabled' : ''}>${icon('arrowDown', 12)}</button>
+                          </div>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('');
+                })()}
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderUniversesTab(universes) {
+    if (universes.length === 0) {
+      return `
+        <div class="empty-state">
+          ${icon('sparkles', 36)}
+          <h3>Nenhum universo compartilhado cadastrado</h3>
+          <p>Preencha o campo <strong>Universo compartilhado</strong> (ex.: <em>Grishaverse</em>, <em>Cosmere</em>) nos livros para agrupá-los aqui.</p>
+        </div>
+      `;
+    }
+    return `
+      <div class="series-list">
+        ${universes.map(u => {
+          const orderedBooks = [...u.books].sort((a, b) => {
+            const oa = a.readingOrder !== null && a.readingOrder !== undefined ? Number(a.readingOrder) : (Number(a.volumeNumber) || 999);
+            const ob = b.readingOrder !== null && b.readingOrder !== undefined ? Number(b.readingOrder) : (Number(b.volumeNumber) || 999);
+            return oa - ob || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          });
+          const uIds = orderedBooks.map(b => b.id);
+          return `
+          <article class="series-card">
+            <div class="series-header">
+              <div>
+                <span class="badge" style="background:var(--accent-soft);color:var(--accent);margin-bottom:5px">${icon('sparkles', 12)} Universo Compartilhado • Ordem de Leitura Sincronizada</span>
+                <h2 style="font-size:1.35rem">${M.escapeHtml(u.name)}</h2>
+                <div class="text-secondary" style="font-size:0.86rem">
+                  ${u.ownedCount} no acervo • ${u.readCount} lido(s)
+                  ${u.series.length > 0 ? ` • Séries: ${u.series.map(M.escapeHtml).join(', ')}` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="series-slots">
+              ${orderedBooks.map((b, idx) => {
+                const st = M.getStatusMeta(b.status);
+                const ordLabel = b.readingOrder !== null && b.readingOrder !== undefined ? b.readingOrder : (b.volumeNumber !== null ? b.volumeNumber : idx + 1);
+                return `
+                  <div class="volume-slot" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
+                    <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                      <span class="table-meta"><strong>#${ordLabel}</strong> • ${M.escapeHtml(b.seriesName || 'Independente')}${b.isSeriesExtra ? ` (${M.escapeHtml(b.extraLabel || 'Extra')})` : ''}</span>
+                      <span class="badge badge-${b.status}">${st.shortLabel}</span>
+                    </div>
+                    <div style="font-family:var(--font-serif);font-weight:700;font-size:0.95rem">${M.escapeHtml(b.title)}</div>
+                    <div class="table-meta">
+                      <button type="button" class="link-inline-btn" data-ser-open-author="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</button>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:auto">
+                      ${b.status === 'wishlist'
+                        ? `<span class="format-pill">Wishlist</span>`
+                        : (b.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 10)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
+                    </div>
+                    ${uIds.length > 1 ? `
+                      <div style="display:flex;justify-content:flex-end;gap:3px;margin-top:5px" title="Reordenar ordem de leitura do universo">
+                        <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${uIds.join(',')}" ${idx === 0 ? 'disabled' : ''}>${icon('arrowUp', 12)}</button>
+                        <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${uIds.join(',')}" ${idx === uIds.length - 1 ? 'disabled' : ''}>${icon('arrowDown', 12)}</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </article>
+        `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderCollectionsTab(state, collections) {
+    const owned = state.books.filter(M.isOwned);
+    return `
+      <form class="shelf-toolbar" id="new-collection-form" style="margin-bottom:18px">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:240px">
+          ${icon('folder', 18)}
+          <input class="form-input" style="flex:1" id="inp-new-collection" placeholder="Criar nova coleção personalizada (ex.: Livros de Outono, Clássicos para Reler)..." />
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">${icon('plus', 15)} Criar Coleção</button>
+      </form>
+
+      ${collections.length === 0 ? `
+        <div class="empty-state">
+          ${icon('folder', 36)}
+          <h3>Nenhuma coleção personalizada ainda</h3>
+          <p>Crie listas temáticas para agrupar livros por estação, edição de colecionador ou releitura.</p>
+        </div>
+      ` : `
+        <div class="series-list">
+          ${collections.map(colName => {
+            const members = state.books.filter(b => !M.isFormer(b) && (b.collections || []).includes(colName));
+            const availableToAdd = owned.filter(b => !(b.collections || []).includes(colName));
+            return `
+              <article class="series-card">
+                <div class="series-header">
+                  <div>
+                    <h2 style="font-size:1.25rem;display:flex;align-items:center;gap:8px">${icon('folder', 18)} ${M.escapeHtml(colName)}</h2>
+                    <div class="text-secondary" style="font-size:0.84rem">${members.length} ${members.length === 1 ? 'livro' : 'livros'} nesta coleção</div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    ${availableToAdd.length > 0 ? `
+                      <select class="form-select" style="font-size:0.82rem;padding:6px 9px" data-add-book-to-col="${M.escapeHtml(colName)}">
+                        <option value="">+ Adicionar livro...</option>
+                        ${availableToAdd.map(b => `<option value="${b.id}">${M.escapeHtml(b.title)}</option>`).join('')}
+                      </select>
+                    ` : ''}
+                    <button type="button" class="btn btn-danger btn-xs" data-del-col="${M.escapeHtml(colName)}" title="Excluir coleção">${icon('trash', 13)}</button>
+                  </div>
+                </div>
+                ${members.length === 0 ? `<p class="text-muted" style="margin:0;font-size:0.85rem">Nenhum livro adicionado a esta coleção ainda. Use o seletor acima para incluir livros.</p>` : `
+                  <div class="series-slots">
+                    ${members.map(b => `
+                      <div class="volume-slot" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                          <span class="badge badge-${b.status}">${M.getStatusMeta(b.status).shortLabel}</span>
+                          <button type="button" class="icon-btn" style="width:24px;height:24px" title="Remover desta coleção" data-remove-book-col="${b.id}||${M.escapeHtml(colName)}">${icon('x', 12)}</button>
+                        </div>
+                        <div style="font-family:var(--font-serif);font-weight:700;font-size:0.95rem">${M.escapeHtml(b.title)}</div>
+                        <div class="table-meta">${M.escapeHtml(b.author)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+  }
+
+  function renderSeriesAuthorsTab(authors) {
+    return `
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-go-authors-gallery">
+          ${icon('users', 15)} Abrir Galeria Completa de Autores ${icon('arrowRight', 14)}
+        </button>
+      </div>
+      <div class="series-list">
+        ${authors.map(a => `
+          <article class="series-card">
+            <div class="series-header" style="margin-bottom:10px">
+              <div>
+                <h2 style="font-size:1.2rem">${M.escapeHtml(a.name)}</h2>
+                <div class="text-secondary" style="font-size:0.84rem">${a.total} no acervo • ${a.read} lido(s) • ${a.unread} falta(m) ler</div>
+              </div>
+              <span class="badge badge-read">${a.readPct}% lido</span>
+            </div>
+            <div class="series-slots">
+              ${a.books.map(b => `
+                <div class="volume-slot" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
+                  <span class="badge badge-${b.status}" style="align-self:flex-start">${M.getStatusMeta(b.status).shortLabel}</span>
+                  <div style="font-family:var(--font-serif);font-weight:700;font-size:0.95rem">${M.escapeHtml(b.title)}</div>
+                  <div class="table-meta">${M.escapeHtml(b.genre)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  return {
+    renderWishlistAndStale,
+    renderUpcoming,
+    renderRaffle,
+    renderSeries
+  };
+})();

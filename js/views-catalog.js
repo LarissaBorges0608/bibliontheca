@@ -1,0 +1,515 @@
+/* ============================================================
+   BIBLIOTHECA — Catálogo Completo (Busca, Filtros Avançados & Backup CSV/JSON)
+   ============================================================ */
+window.LibApp = window.LibApp || {};
+
+window.LibApp.ViewCatalog = (function () {
+  const { icon } = window.LibApp.Icons;
+  const M = window.LibApp.Models;
+
+  const filters = {
+    query: '',
+    status: 'all',
+    author: 'all',
+    format: 'all',
+    genre: 'all',
+    color: 'all',
+    language: 'all',
+    origin: 'all',
+    series: 'all',
+    acqSource: 'all',
+    collection: 'all',
+    readingMode: 'all',
+    partner: 'all',
+    onlySpecial: false,
+    onlyFavorites: false,
+    onlyDeclutter: false
+  };
+
+  function resetFilters() {
+    filters.query = '';
+    filters.status = 'all';
+    filters.author = 'all';
+    filters.format = 'all';
+    filters.genre = 'all';
+    filters.color = 'all';
+    filters.language = 'all';
+    filters.origin = 'all';
+    filters.series = 'all';
+    filters.acqSource = 'all';
+    filters.collection = 'all';
+    filters.readingMode = 'all';
+    filters.partner = 'all';
+    filters.onlySpecial = false;
+    filters.onlyFavorites = false;
+    filters.onlyDeclutter = false;
+  }
+
+  function applyFilters(books) {
+    const q = filters.query.trim().toLowerCase();
+    return books.filter(b => {
+      if (q) {
+        const hay = [
+          b.title, b.author, b.publisher, b.location, b.isbn,
+          b.seriesName, b.genre, ...(b.tags || [])
+        ].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filters.status !== 'all' && b.status !== filters.status) return false;
+      if (filters.author !== 'all' && (b.author || '').trim().toLowerCase() !== filters.author) return false;
+      if (filters.format !== 'all') {
+        if (filters.format === 'group_physical' && !M.hasFormatGroup(b, 'physical')) return false;
+        else if (filters.format === 'group_digital' && !M.hasFormatGroup(b, 'digital')) return false;
+        else if (filters.format === 'group_audio' && !M.hasFormatGroup(b, 'audio')) return false;
+        else if (!filters.format.startsWith('group_') && !(b.formats || []).includes(filters.format)) return false;
+      }
+      if (filters.genre !== 'all' && b.genre !== filters.genre) return false;
+      if (filters.color !== 'all' && M.getColorFamily(b.spineColor) !== filters.color) return false;
+      if (filters.language !== 'all' && b.language !== filters.language) return false;
+      if (filters.origin !== 'all' && b.origin !== filters.origin) return false;
+      if (filters.series !== 'all') {
+        if (filters.series === '__standalone__' && b.seriesName) return false;
+        if (filters.series !== '__standalone__' && b.seriesName !== filters.series) return false;
+      }
+      if (filters.acqSource !== 'all' && b.acquisitionSource !== filters.acqSource) return false;
+      if (filters.collection !== 'all' && !(b.collections || []).includes(filters.collection)) return false;
+      if (filters.readingMode !== 'all' && (b.readingMode || 'individual') !== filters.readingMode) return false;
+      if (filters.partner !== 'all' && !(b.readingPartners || []).includes(filters.partner)) return false;
+      if (filters.onlySpecial && !b.specialEdition) return false;
+      if (filters.onlyFavorites && !b.favorite) return false;
+      if (filters.onlyDeclutter && !(b.forDeclutter && M.isOwned(b))) return false;
+      return true;
+    });
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderBookFormats(book) {
+    return (book.formats || []).map(fId => {
+      const meta = M.getFormatMeta(fId);
+      const label = fId === 'other' && book.customFormat ? book.customFormat : meta.badge;
+      return `<span class="format-pill">${icon(meta.icon, 11)} ${M.escapeHtml(label)}</span>`;
+    }).join('');
+  }
+
+  function render(container, state, actions) {
+    const books = state.books;
+    const registeredAuthors = M.getRegisteredAuthors(books, state.authorsMeta);
+    const genres = [...new Set(books.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const languages = [...new Set(books.map(b => b.language).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const seriesNames = [...new Set(books.map(b => b.seriesName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const collectionNames = [...new Set([...(state.collections || []), ...books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const partnerNames = [...new Set([...(state.readingPartners || []), ...books.flatMap(b => b.readingPartners || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const viewMode = state.prefs.catalogViewMode || 'table';
+    const filtered = applyFilters(books);
+
+    const activeFilterCount = [
+      filters.query, filters.status !== 'all', filters.author !== 'all', filters.format !== 'all', filters.genre !== 'all',
+      filters.color !== 'all', filters.language !== 'all', filters.origin !== 'all',
+      filters.series !== 'all', filters.acqSource !== 'all', filters.collection !== 'all',
+      filters.readingMode !== 'all', filters.partner !== 'all',
+      filters.onlySpecial, filters.onlyFavorites, filters.onlyDeclutter
+    ].filter(Boolean).length;
+
+    container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Catálogo Completo</h1>
+          <p class="page-subtitle">Busca instantânea e filtros combináveis em toda a coleção (${books.length} registros).</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">${icon('download', 15)} Exportar CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">${icon('download', 15)} Exportar JSON</button>
+          <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer">
+            ${icon('upload', 15)} Importar
+            <input type="file" id="inp-import-file" accept=".json,.csv" class="hidden" />
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-demo" title="Restaurar livros de demonstração">
+            ${icon('rotateCcw', 14)} Restaurar Demo
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Busca e Filtros -->
+      <section class="filter-bar">
+        <div class="search-row">
+          <div class="search-input-wrap">
+            <span class="search-icon">${icon('search', 16)}</span>
+            <input type="search" class="form-input" id="cat-search" placeholder="Buscar por título, autor(a), editora, ISBN, tag ou localização do arquivo..." value="${M.escapeHtml(filters.query)}" />
+          </div>
+          <div class="segmented-group" role="group" aria-label="Visualização do catálogo">
+            <button type="button" class="seg-btn ${viewMode === 'table' ? 'active' : ''}" data-cat-view="table">
+              ${icon('table', 15)} Tabela
+            </button>
+            <button type="button" class="seg-btn ${viewMode === 'grid' ? 'active' : ''}" data-cat-view="grid">
+              ${icon('grid', 15)} Grade
+            </button>
+          </div>
+        </div>
+
+        <div class="filters-grid">
+          <select class="form-select" id="flt-status" aria-label="Filtrar por status">
+            <option value="all">Status: Todos</option>
+            ${M.STATUS_OPTIONS.map(s => `<option value="${s.id}" ${filters.status === s.id ? 'selected' : ''}>${s.shortLabel}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-author" aria-label="Filtrar por autor">
+            <option value="all">Autor(a): Todos</option>
+            ${registeredAuthors.map(a => `<option value="${M.escapeHtml(a.key)}" ${filters.author === a.key ? 'selected' : ''}>${M.escapeHtml(a.name)}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-format" aria-label="Filtrar por formato">
+            <option value="all">Formato: Todos</option>
+            <option value="group_physical" ${filters.format === 'group_physical' ? 'selected' : ''}>Qualquer Físico</option>
+            <option value="group_digital" ${filters.format === 'group_digital' ? 'selected' : ''}>Qualquer Digital</option>
+            <option value="group_audio" ${filters.format === 'group_audio' ? 'selected' : ''}>Audiolivro</option>
+            ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${filters.format === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-genre" aria-label="Filtrar por gênero">
+            <option value="all">Gênero: Todos</option>
+            ${genres.map(g => `<option value="${M.escapeHtml(g)}" ${filters.genre === g ? 'selected' : ''}>${M.escapeHtml(g)}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-color" aria-label="Filtrar por cor">
+            <option value="all">Cor: Todas</option>
+            ${M.COLOR_FAMILIES.map(c => `<option value="${c.id}" ${filters.color === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-language" aria-label="Filtrar por idioma">
+            <option value="all">Idioma: Todos</option>
+            ${languages.map(l => `<option value="${M.escapeHtml(l)}" ${filters.language === l ? 'selected' : ''}>${M.escapeHtml(l)}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-origin" aria-label="Filtrar por origem">
+            <option value="all">Origem: Todas</option>
+            <option value="national" ${filters.origin === 'national' ? 'selected' : ''}>Nacional (Brasil)</option>
+            <option value="international" ${filters.origin === 'international' ? 'selected' : ''}>Internacional</option>
+          </select>
+
+          <select class="form-select" id="flt-series" aria-label="Filtrar por saga">
+            <option value="all">Saga: Todas</option>
+            <option value="__standalone__" ${filters.series === '__standalone__' ? 'selected' : ''}>Volume único</option>
+            ${seriesNames.map(s => `<option value="${M.escapeHtml(s)}" ${filters.series === s ? 'selected' : ''}>${M.escapeHtml(s)}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-acq" aria-label="Filtrar por origem da aquisição">
+            <option value="all">Aquisição: Todas</option>
+            ${M.ACQUISITION_SOURCES.map(a => `<option value="${a.id}" ${filters.acqSource === a.id ? 'selected' : ''}>${a.label}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-collection" aria-label="Filtrar por coleção personalizada">
+            <option value="all">Coleção: Todas</option>
+            ${collectionNames.map(c => `<option value="${M.escapeHtml(c)}" ${filters.collection === c ? 'selected' : ''}>${M.escapeHtml(c)}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-reading-mode" aria-label="Filtrar por tipo de leitura">
+            <option value="all">Leitura: Todas</option>
+            <option value="individual" ${filters.readingMode === 'individual' ? 'selected' : ''}>Individual</option>
+            <option value="shared" ${filters.readingMode === 'shared' ? 'selected' : ''}>Leitura Conjunta</option>
+          </select>
+
+          <select class="form-select" id="flt-partner" aria-label="Filtrar por parceiro de leitura">
+            <option value="all">Parceiro(a): Todos</option>
+            ${partnerNames.map(p => `<option value="${M.escapeHtml(p)}" ${filters.partner === p ? 'selected' : ''}>Com ${M.escapeHtml(p)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="filter-toggles">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <button type="button" class="toggle-chip fav-filter-chip ${filters.onlyFavorites ? 'active' : ''}" id="flt-fav">
+              ${icon(filters.onlyFavorites ? 'heartFilled' : 'heart', 13)} Apenas Favoritados
+            </button>
+            <button type="button" class="toggle-chip ${filters.onlySpecial ? 'active' : ''}" id="flt-special">
+              ${icon('sparkles', 13)} Edição Especial
+            </button>
+            <button type="button" class="toggle-chip ${filters.onlyDeclutter ? 'active' : ''}" id="flt-declutter">
+              ${icon('tag', 13)} Desapego / Venda / Troca
+            </button>
+            ${activeFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="flt-clear">${icon('x', 13)} Limpar filtros (${activeFilterCount})</button>` : ''}
+          </div>
+          <span class="text-muted" id="cat-result-count" style="font-size:0.83rem">
+            Mostrando <strong>${filtered.length}</strong> de ${books.length} ${books.length === 1 ? 'livro' : 'livros'}
+          </span>
+        </div>
+      </section>
+
+      <!-- Resultados -->
+      <div id="catalog-results">
+        ${renderResults(filtered, viewMode)}
+      </div>
+    `;
+
+    // Bind Search (without losing focus!)
+    const searchInp = container.querySelector('#cat-search');
+    searchInp.addEventListener('input', () => {
+      filters.query = searchInp.value;
+      const res = applyFilters(state.books);
+      container.querySelector('#catalog-results').innerHTML = renderResults(res, state.prefs.catalogViewMode || 'table');
+      const countEl = container.querySelector('#cat-result-count');
+      if (countEl) {
+        countEl.innerHTML = `Mostrando <strong>${res.length}</strong> de ${state.books.length} ${state.books.length === 1 ? 'livro' : 'livros'}`;
+      }
+      bindRowClicks(container, state, actions);
+    });
+
+    // Bind Selects & Toggles
+    const bindSelect = (id, key) => {
+      container.querySelector(id).addEventListener('change', e => {
+        filters[key] = e.target.value;
+        render(container, state, actions);
+      });
+    };
+    bindSelect('#flt-status', 'status');
+    bindSelect('#flt-author', 'author');
+    bindSelect('#flt-format', 'format');
+    bindSelect('#flt-genre', 'genre');
+    bindSelect('#flt-color', 'color');
+    bindSelect('#flt-language', 'language');
+    bindSelect('#flt-origin', 'origin');
+    bindSelect('#flt-series', 'series');
+    bindSelect('#flt-acq', 'acqSource');
+    bindSelect('#flt-collection', 'collection');
+    bindSelect('#flt-reading-mode', 'readingMode');
+    bindSelect('#flt-partner', 'partner');
+
+    container.querySelector('#flt-fav').addEventListener('click', () => {
+      filters.onlyFavorites = !filters.onlyFavorites;
+      render(container, state, actions);
+    });
+    container.querySelector('#flt-special').addEventListener('click', () => {
+      filters.onlySpecial = !filters.onlySpecial;
+      render(container, state, actions);
+    });
+    container.querySelector('#flt-declutter').addEventListener('click', () => {
+      filters.onlyDeclutter = !filters.onlyDeclutter;
+      render(container, state, actions);
+    });
+    const clearBtn = container.querySelector('#flt-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        resetFilters();
+        render(container, state, actions);
+      });
+    }
+
+    container.querySelectorAll('[data-cat-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        actions.updatePrefs({ catalogViewMode: btn.dataset.catView });
+      });
+    });
+
+    // Export / Import / Reset Demo
+    container.querySelector('#btn-export-json').addEventListener('click', () => {
+      const json = M.exportToJSON(state.books, {
+        seriesMeta: state.seriesMeta,
+        collections: state.collections,
+        upcomingReleases: state.upcomingReleases,
+        authorsMeta: state.authorsMeta,
+        goals: state.goals,
+        challenges: state.challenges,
+        readingPartners: state.readingPartners
+      });
+      downloadFile(json, `bibliotheca-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8');
+      actions.showToast('Backup JSON completo exportado!');
+    });
+
+    container.querySelector('#btn-export-csv').addEventListener('click', () => {
+      const csv = M.exportToCSV(state.books);
+      downloadFile(csv, `bibliotheca-acervo-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
+      actions.showToast('Planilha CSV exportada!');
+    });
+
+    container.querySelector('#inp-import-file').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const text = String(ev.target.result || '');
+          let imported = [];
+          if (file.name.toLowerCase().endsWith('.json')) {
+            const parsed = JSON.parse(text);
+            const arr = Array.isArray(parsed) ? parsed : parsed.books;
+            if (!Array.isArray(arr)) throw new Error('JSON não contém uma lista de livros.');
+            imported = arr.map(M.normalizeBook);
+          } else {
+            imported = M.importFromCSV(text);
+          }
+          if (imported.length === 0) throw new Error('Nenhum livro válido encontrado no arquivo.');
+          const replace = window.confirm(
+            `Encontrados ${imported.length} livros em "${file.name}".\n\nClique OK para SUBSTITUIR o acervo atual, ou Cancelar para MESCLAR (adicionar aos livros existentes).`
+          );
+          actions.importBooks(imported, replace);
+        } catch (err) {
+          actions.showToast(`Erro na importação: ${err.message}`);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    container.querySelector('#btn-reset-demo').addEventListener('click', () => {
+      if (window.confirm('Restaurar os 16 livros fictícios de demonstração? Isso substituirá os dados atuais salvos localmente.')) {
+        actions.resetDemoData();
+      }
+    });
+
+    bindRowClicks(container, state, actions);
+  }
+
+  function renderResults(filtered, viewMode) {
+    if (filtered.length === 0) {
+      return `
+        <div class="empty-state">
+          ${icon('search', 34)}
+          <h3>Nenhum livro encontrado</h3>
+          <p>Tente ajustar os termos da busca ou limpar os filtros ativos.</p>
+        </div>
+      `;
+    }
+
+    if (viewMode === 'grid') {
+      return `
+        <div class="catalog-grid">
+          ${filtered.map(b => {
+            const st = M.getStatusMeta(b.status);
+            const fg = M.getContrastText(b.spineColor);
+            return `
+              <article class="book-card" data-open-book="${b.id}">
+                <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg}">
+                  ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 26))}
+                </div>
+                <div class="card-body">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <span class="badge badge-${b.status}">${st.shortLabel}</span>
+                    <div style="display:flex;align-items:center;gap:5px">
+                      ${b.specialEdition ? `<span style="color:var(--accent)" title="Edição Especial">${icon('sparkles', 13)}</span>` : ''}
+                      <button type="button" class="fav-heart-btn ${b.favorite ? 'active' : ''}" data-cat-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
+                        ${icon(b.favorite ? 'heartFilled' : 'heart', 15)}
+                      </button>
+                    </div>
+                  </div>
+                  <div class="card-title">${M.escapeHtml(b.title)}</div>
+                  <div class="card-author">${M.escapeHtml(b.author)}</div>
+                  <div class="table-meta">
+                    ${M.escapeHtml(b.genre)}${b.pages ? ` • ${b.pages} págs.` : ''}${b.rating ? ` • <span style="color:#c9a227;font-weight:700">${M.formatRating(b.rating)} ★</span>` : ''}
+                  </div>
+                  ${b.location ? `<div class="table-meta" style="display:flex;align-items:center;gap:4px">${icon('mapPin', 11)} ${M.escapeHtml(b.location)}</div>` : ''}
+                  <div class="card-formats">
+                    ${M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read') ? `<span class="badge badge-shared" style="font-size:0.68rem;padding:2px 6px">${icon('users', 10)} ${M.escapeHtml(M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read'))}</span>` : ''}
+                    ${renderBookFormats(b)}
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // Table view
+    return `
+      <div class="table-wrap">
+        <table class="catalog-table">
+          <thead>
+            <tr>
+              <th>Livro</th>
+              <th>Status</th>
+              <th>Formatos / Arquivos</th>
+              <th>Gênero & Saga</th>
+              <th>Localização</th>
+              <th>Cor / Págs.</th>
+              <th>Nota (★)</th>
+              <th style="text-align:center">Fav.</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map(b => {
+              const st = M.getStatusMeta(b.status);
+              const fg = M.getContrastText(b.spineColor);
+              return `
+                <tr data-open-book="${b.id}">
+                  <td>
+                    <div class="table-book-cell">
+                      <div class="mini-book-thumb" style="background:${b.spineColor};color:${fg}">
+                        ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml((b.title || '?')[0].toUpperCase())}
+                      </div>
+                      <div>
+                        <div class="table-title">
+                          ${M.escapeHtml(b.title)}
+                          ${b.specialEdition ? `<span style="color:var(--accent);margin-left:3px" title="Edição Especial">${icon('sparkles', 12)}</span>` : ''}
+                          ${M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read') ? `<span class="badge badge-shared" style="margin-left:4px;font-size:0.68rem;padding:1px 6px" title="${M.escapeHtml((b.readingPartners || []).join(', '))}">${icon('users', 10)} ${M.escapeHtml(M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read'))}</span>` : ''}
+                        </div>
+                        <div class="table-meta">${M.escapeHtml(b.author)} • ${M.escapeHtml(b.publisher || 'Editora não inf.')} ${b.year ? `(${b.year})` : ''}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge badge-${b.status}">${st.shortLabel}</span>
+                    ${b.status === 'loaned' && b.loanedTo ? `<div class="table-meta" style="margin-top:3px">p/ ${M.escapeHtml(b.loanedTo)}</div>` : ''}
+                  </td>
+                  <td>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px">${renderBookFormats(b)}</div>
+                  </td>
+                  <td>
+                    <div>${M.escapeHtml(b.genre || '—')}</div>
+                    <div class="table-meta">
+                      ${b.seriesName ? `${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}` : 'Volume único'} • ${b.origin === 'national' ? 'Nacional' : M.escapeHtml(b.country || 'Internacional')}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="table-meta" style="color:var(--text-secondary)">${M.escapeHtml(b.location || '—')}</div>
+                  </td>
+                  <td class="tabular">
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <span class="color-dot" style="background:${b.spineColor}" title="${M.getColorFamilyMeta(M.getColorFamily(b.spineColor)).label}"></span>
+                      <span>${b.pages ? `${b.pages} p.` : '—'}</span>
+                    </div>
+                  </td>
+                  <td class="tabular">
+                    ${b.rating ? `<span style="color:#c9a227;font-weight:700;white-space:nowrap">${M.formatRating(b.rating)} ★</span>` : '<span class="text-muted">—</span>'}
+                  </td>
+                  <td style="text-align:center">
+                    <button type="button" class="fav-heart-btn ${b.favorite ? 'active' : ''}" data-cat-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
+                      ${icon(b.favorite ? 'heartFilled' : 'heart', 16)}
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function bindRowClicks(container, state, actions) {
+    container.querySelectorAll('[data-cat-toggle-fav]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const id = btn.dataset.catToggleFav;
+        const target = state.books.find(b => b.id === id);
+        if (target) actions.updateBook(id, { favorite: !target.favorite }, false);
+      });
+    });
+
+    container.querySelectorAll('[data-open-book]').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('[data-cat-toggle-fav]')) return;
+        actions.openBookDetail(el.dataset.openBook);
+      });
+    });
+  }
+
+  return { render };
+})();

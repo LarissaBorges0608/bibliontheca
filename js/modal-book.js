@@ -1,0 +1,1207 @@
+/* ============================================================
+   BIBLIOTHECA — Modais de Ficha Completa e Cadastro/Edição de Livro
+   Inclui extração automática de cor da capa (Canvas API), alerta de
+   duplicidade, origem da aquisição, desapego, histórico e coleções.
+   ============================================================ */
+window.LibApp = window.LibApp || {};
+
+window.LibApp.ModalBook = (function () {
+  const { icon } = window.LibApp.Icons;
+  const M = window.LibApp.Models;
+
+  function renderStars(rating) {
+    return M.renderStarsHtml(rating, 15);
+  }
+
+  function renderDetail(dialogEl, book, actions) {
+    const statusMeta = M.getStatusMeta(book.status);
+    const acqMeta = M.getAcquisitionSourceMeta(book.acquisitionSource);
+    const bg = book.spineColor || '#92400e';
+    const fg = M.getContrastText(bg);
+    const fmtBadges = (book.formats || []).map(fId => {
+      const meta = M.getFormatMeta(fId);
+      const label = fId === 'other' && book.customFormat ? book.customFormat : meta.label;
+      return `<span class="format-pill">${icon(meta.icon, 13)} ${M.escapeHtml(label)}</span>`;
+    }).join('');
+
+    const seriesText = book.seriesName && book.seriesType !== 'standalone'
+      ? `${M.escapeHtml(book.seriesName)}${book.volumeNumber !== null ? ` — Vol. ${book.volumeNumber}` : ''}${book.isSeriesExtra ? ` (${M.escapeHtml(book.extraLabel || 'Extra')})` : ''}`
+      : 'Volume único';
+
+    const quickStatuses = M.STATUS_OPTIONS.filter(s => !s.former);
+    const sharedBadgeText = M.formatReadingBadgeText(book.readingMode, book.readingPartners, book.status === 'read');
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="badge badge-${book.status}">${statusMeta.label}</span>
+          ${book.favorite ? `<span class="badge badge-favorite">${icon('heartFilled', 12)} Favoritado</span>` : ''}
+          ${sharedBadgeText ? `<span class="badge badge-shared" title="Leitura conjunta: ${M.escapeHtml((book.readingPartners || []).join(', '))}">${icon('users', 12)} ${M.escapeHtml(sharedBadgeText)}</span>` : ''}
+          ${book.specialEdition ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('sparkles', 12)} Edição Especial</span>` : ''}
+          ${book.forDeclutter && M.isOwned(book) ? `<span class="badge badge-declutter">${icon('tag', 12)} Para Desapego${book.declutterPrice ? ` • ${M.formatCurrencyBRL(book.declutterPrice)}` : ''}${book.declutterReservedTrade ? ' • Reservado p/ Troca' : ''}</span>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" class="btn btn-xs fav-toggle-btn ${book.favorite ? 'active' : ''}" id="detail-toggle-fav" title="${book.favorite ? 'Remover dos favoritos' : 'Marcar como favoritado (independente das estrelas)'}">
+            ${icon(book.favorite ? 'heartFilled' : 'heart', 14)}
+            <span>${book.favorite ? 'Favoritado' : 'Favoritar'}</span>
+          </button>
+          <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="detail-hero">
+          <div class="detail-cover-box" style="background:${bg};color:${fg}">
+            ${book.coverUrl
+              ? `<img src="${M.escapeHtml(book.coverUrl)}" alt="Capa de ${M.escapeHtml(book.title)}" />`
+              : `<div class="cover-frame"></div>
+                 <div style="font-family:var(--font-serif);font-weight:700;font-size:1rem;line-height:1.25">${M.escapeHtml(book.title)}</div>
+                 <div style="font-size:0.75rem;opacity:0.85;margin-top:8px">${M.escapeHtml(book.author)}</div>`}
+          </div>
+
+          <div style="flex:1;min-width:0">
+            <h2 style="font-size:1.55rem;line-height:1.2">${M.escapeHtml(book.title)}</h2>
+            <p style="margin:4px 0 10px;font-size:1rem;color:var(--text-secondary);font-weight:500">${M.escapeHtml(book.author)}</p>
+
+            <div style="margin-bottom:10px">${renderStars(book.rating)}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${fmtBadges}</div>
+
+            ${book.status === 'loaned' ? `
+              <div class="info-callout info-blue">
+                ${icon('user', 14)} Emprestado para <strong>${M.escapeHtml(book.loanedTo || 'Não informado')}</strong>
+                ${book.loanedDate ? ` em ${M.formatDateBR(book.loanedDate)}` : ''}
+              </div>
+            ` : ''}
+
+            ${M.isFormer(book) ? `
+              <div class="info-callout info-amber">
+                <span>${icon('archive', 14)} <strong>Arquivo Histórico (${statusMeta.shortLabel})</strong>${book.formerDate ? ` em ${M.formatDateBR(book.formerDate)}` : ''}${book.formerNote ? ` — ${M.escapeHtml(book.formerNote)}` : ''}</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="detail-restore-owned">Voltar ao acervo</button>
+              </div>
+            ` : ''}
+
+            ${book.status === 'wishlist' ? `
+              <div class="info-callout info-rose">
+                <span>${icon('shoppingBag', 14)} Prioridade: ${M.getPriorityMeta(book.wishlistPriority).label} • Desejado: ${M.getFormatMeta(book.wishlistDesiredFormat).shortLabel}</span>
+                <button type="button" class="btn btn-success btn-sm" id="detail-acquire-btn">${icon('check', 14)} Já adquiri!</button>
+              </div>
+            ` : ''}
+
+            ${book.acquisitionSource === 'gift' ? `
+              <div class="info-callout info-green">
+                ${icon('gift', 14)} <span><strong>Presente especial</strong>${book.giftFrom ? ` — presenteado por <strong>${M.escapeHtml(book.giftFrom)}</strong>` : ''}</span>
+              </div>
+            ` : ''}
+
+            <div>
+              <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:5px">Alterar status rapidamente</div>
+              <div class="quick-status-row">
+                ${quickStatuses.map(s => `
+                  <button type="button" class="btn btn-xs ${book.status === s.id ? 'btn-primary' : 'btn-secondary'}" data-quick-status="${s.id}">
+                    ${s.shortLabel}
+                  </button>
+                `).join('')}
+                ${M.isOwned(book) ? `
+                  <button type="button" class="btn btn-xs ${book.forDeclutter ? 'btn-primary' : 'btn-secondary'}" id="detail-toggle-declutter">
+                    ${icon('tag', 12)} ${book.forDeclutter ? 'No Desapego' : 'Desapegar'}
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-info-grid">
+          <div class="detail-field">
+            <div class="detail-field-label">Gênero</div>
+            <div class="detail-field-val">${M.escapeHtml(book.genre || '—')}</div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Série / Coleção</div>
+            <div class="detail-field-val">${seriesText}</div>
+          </div>
+          ${book.universe ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Universo Compartilhado</div>
+              <div class="detail-field-val">${icon('sparkles', 12)} ${M.escapeHtml(book.universe)}</div>
+            </div>
+          ` : ''}
+          <div class="detail-field">
+            <div class="detail-field-label">Páginas</div>
+            <div class="detail-field-val tabular">${book.pages ? `${book.pages} págs.` : '—'}</div>
+          </div>
+          ${book.audioDuration ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Duração (Áudio)</div>
+              <div class="detail-field-val">${icon('headphones', 13)} ${M.escapeHtml(book.audioDuration)}</div>
+            </div>
+          ` : ''}
+          <div class="detail-field">
+            <div class="detail-field-label">Localização / Arquivo</div>
+            <div class="detail-field-val">${icon('mapPin', 13)} ${M.escapeHtml(book.location || 'Não informada')}</div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Editora & Ano</div>
+            <div class="detail-field-val">${M.escapeHtml(book.publisher || '—')}${book.year ? ` (${book.year})` : ''}</div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Idioma & Origem</div>
+            <div class="detail-field-val">${M.escapeHtml(book.language || '—')} • ${book.origin === 'national' ? 'Nacional' : 'Internacional'}${book.country ? ` (${M.escapeHtml(book.country)})` : ''}</div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Tipo de Leitura</div>
+            <div class="detail-field-val">
+              ${book.readingMode === 'shared'
+                ? `${icon('users', 13)} Conjunta${book.readingPartners && book.readingPartners.length ? `: ${M.escapeHtml(book.readingPartners.join(', '))}` : ''}`
+                : `${icon('user', 13)} Individual`}
+            </div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Origem da Aquisição</div>
+            <div class="detail-field-val">${icon(acqMeta.icon, 13)} ${acqMeta.label}${book.acquisitionSource === 'gift' && book.giftFrom ? ` (${M.escapeHtml(book.giftFrom)})` : ''}</div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Cor da Lombada</div>
+            <div class="detail-field-val" style="display:flex;align-items:center;gap:6px">
+              <span class="color-dot" style="background:${bg}"></span>
+              ${M.getColorFamilyMeta(M.getColorFamily(bg)).label}
+            </div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Aquisição & Valor</div>
+            <div class="detail-field-val">${M.formatDateBR(book.acquisitionDate)} • ${M.formatCurrencyBRL(book.price)}</div>
+          </div>
+          ${book.isbn ? `
+            <div class="detail-field">
+              <div class="detail-field-label">ISBN</div>
+              <div class="detail-field-val tabular">${M.escapeHtml(book.isbn)}</div>
+            </div>
+          ` : ''}
+        </div>
+
+        ${book.collections && book.collections.length > 0 ? `
+          <div style="margin-top:14px">
+            <div class="detail-field-label" style="margin-bottom:6px">Coleções Personalizadas</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${book.collections.map(c => `<span class="split-pill">${icon('folder', 12)} ${M.escapeHtml(c)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${book.tags && book.tags.length > 0 ? `
+          <div style="margin-top:14px">
+            <div class="detail-field-label" style="margin-bottom:6px">Tags secundárias</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${book.tags.map(t => `<span class="split-pill">#${M.escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${book.notes ? `
+          <div style="margin-top:14px;padding:13px 15px;border-radius:10px;background:var(--bg-surface-alt);border:1px solid var(--border)">
+            <div class="detail-field-label" style="margin-bottom:4px">Notas e Observações</div>
+            <p style="margin:0;font-size:0.9rem;white-space:pre-wrap;color:var(--text-secondary)">${M.escapeHtml(book.notes)}</p>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="modal-footer">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-danger btn-sm" id="detail-delete-btn">
+            ${icon('trash', 15)} Excluir
+          </button>
+          ${M.isOwned(book) ? `
+            <button type="button" class="btn btn-secondary btn-sm" id="detail-archive-btn" title="Mover para histórico de livros que já foram seus">
+              ${icon('archive', 14)} Já foi meu
+            </button>
+          ` : ''}
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn btn-secondary" id="detail-close-footer">Fechar</button>
+          <button type="button" class="btn btn-primary" id="detail-edit-btn">
+            ${icon('edit', 15)} Editar Ficha
+          </button>
+        </div>
+      </div>
+    `;
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#detail-close-footer').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#detail-edit-btn').addEventListener('click', () => actions.openEditBook(book.id));
+    dialogEl.querySelector('#detail-toggle-fav').addEventListener('click', () => {
+      actions.updateBook(book.id, { favorite: !book.favorite }, true);
+    });
+
+    const toggleDeclutter = dialogEl.querySelector('#detail-toggle-declutter');
+    if (toggleDeclutter) {
+      toggleDeclutter.addEventListener('click', () => {
+        actions.updateBook(book.id, { forDeclutter: !book.forDeclutter }, true);
+      });
+    }
+
+    const archiveBtn = dialogEl.querySelector('#detail-archive-btn');
+    if (archiveBtn) {
+      archiveBtn.addEventListener('click', () => {
+        actions.openEditBook(book.id, {
+          status: 'former_sold',
+          forDeclutter: false,
+          formerDate: new Date().toISOString().slice(0, 10)
+        });
+      });
+    }
+
+    const restoreBtn = dialogEl.querySelector('#detail-restore-owned');
+    if (restoreBtn) {
+      restoreBtn.addEventListener('click', () => {
+        actions.updateBook(book.id, { status: 'unread', formerDate: '', formerNote: '' }, true);
+      });
+    }
+
+    const acqBtn = dialogEl.querySelector('#detail-acquire-btn');
+    if (acqBtn) {
+      acqBtn.addEventListener('click', () => {
+        actions.acquireWishlistBook(book.id);
+        actions.closeModal();
+      });
+    }
+
+    dialogEl.querySelectorAll('[data-quick-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextStatus = btn.dataset.quickStatus;
+        if (nextStatus === book.status) return;
+        if (nextStatus === 'loaned' && !book.loanedTo) {
+          actions.openEditBook(book.id, { status: 'loaned' });
+          return;
+        }
+        const patch = { status: nextStatus };
+        if (nextStatus !== 'loaned' && book.status === 'loaned') {
+          patch.loanedTo = '';
+          patch.loanedDate = '';
+        }
+        if (book.status === 'wishlist' && nextStatus !== 'wishlist' && !book.acquisitionDate) {
+          patch.acquisitionDate = new Date().toISOString().slice(0, 10);
+        }
+        actions.updateBook(book.id, patch, true);
+      });
+    });
+
+    dialogEl.querySelector('#detail-delete-btn').addEventListener('click', () => {
+      if (window.confirm(`Deseja realmente excluir "${book.title}" da sua biblioteca?`)) {
+        actions.deleteBook(book.id);
+        actions.closeModal();
+      }
+    });
+  }
+
+  function compressImageFile(file, callback) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 360;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderForm(dialogEl, initialData, allBooks, allCollections, authorsMeta, readingPartnersList, actions) {
+    const isEdit = Boolean(initialData && initialData.id);
+    const defaults = {
+      status: 'unread',
+      formats: ['physical_paperback'],
+      spineColor: '#92400e',
+      origin: 'national',
+      country: 'Brasil',
+      language: 'Português',
+      acquisitionSource: 'bought',
+      readingMode: 'individual',
+      readingPartners: [],
+      acquisitionDate: new Date().toISOString().slice(0, 10)
+    };
+    const data = M.normalizeBook(isEdit ? initialData : { ...defaults, ...(initialData || {}) });
+
+    const existingSeries = [...new Set(allBooks.map(b => b.seriesName).filter(Boolean))].sort();
+    const existingUniverses = [...new Set(allBooks.map(b => b.universe).filter(Boolean))].sort();
+    const existingGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...allBooks.map(b => b.genre).filter(Boolean)])].sort();
+    const existingPublishers = [...new Set(allBooks.map(b => b.publisher).filter(Boolean))].sort();
+    const knownCollections = [...new Set([...(allCollections || []), ...(data.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const knownPartners = [...new Set([...(readingPartnersList || []), ...allBooks.flatMap(b => b.readingPartners || []), ...(data.readingPartners || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    let registeredAuthors = M.getRegisteredAuthors(allBooks, authorsMeta);
+    const worldCountries = window.LibApp.WorldMap ? window.LibApp.WorldMap.getAllCountryNames() : ['Brasil', 'Estados Unidos', 'Reino Unido', 'Japão'];
+
+    let currentRating = data.rating || 0;
+    let currentColor = data.spineColor || '#92400e';
+    const isFormerStatus = M.isFormer(data);
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <h2 style="font-size:1.35rem">${isEdit ? 'Editar Ficha do Livro' : 'Adicionar Livro à Biblioteca'}</h2>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+      </div>
+
+      <form id="book-form" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div class="modal-body">
+
+          <!-- 1. Posse / Status -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('bookmark', 16)} Posse e Status na Estante</div>
+            <div class="form-grid">
+              <div class="form-group span-2">
+                <label class="form-label" for="f-status">Status *</label>
+                <select class="form-select" id="f-status" name="status" required>
+                  ${M.STATUS_OPTIONS.map(s => `<option value="${s.id}" ${data.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="form-group ${data.status === 'read' ? '' : 'hidden'}" id="group-read-date">
+                <label class="form-label" for="f-readDate">Data de conclusão / leitura (para Metas por Ano)</label>
+                <input class="form-input" type="date" id="f-readDate" name="readDate" value="${M.escapeHtml(data.readDate)}" />
+              </div>
+
+              <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-to">
+                <label class="form-label" for="f-loanedTo">Emprestado para quem?</label>
+                <input class="form-input" id="f-loanedTo" name="loanedTo" placeholder="Ex.: Mariana Silva" value="${M.escapeHtml(data.loanedTo)}" />
+              </div>
+              <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-date">
+                <label class="form-label" for="f-loanedDate">Data do empréstimo</label>
+                <input class="form-input" type="date" id="f-loanedDate" name="loanedDate" value="${M.escapeHtml(data.loanedDate)}" />
+              </div>
+
+              <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-priority">
+                <label class="form-label" for="f-wishlistPriority">Prioridade / Prazo de compra</label>
+                <select class="form-select" id="f-wishlistPriority" name="wishlistPriority">
+                  ${M.WISHLIST_PRIORITIES.map(p => `<option value="${p.id}" ${data.wishlistPriority === p.id ? 'selected' : ''}>${p.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-format">
+                <label class="form-label" for="f-wishlistDesiredFormat">Formato que deseja adquirir</label>
+                <select class="form-select" id="f-wishlistDesiredFormat" name="wishlistDesiredFormat">
+                  ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${data.wishlistDesiredFormat === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="form-group ${isFormerStatus ? '' : 'hidden'}" id="group-former-date">
+                <label class="form-label" for="f-formerDate">Data em que saiu da estante</label>
+                <input class="form-input" type="date" id="f-formerDate" name="formerDate" value="${M.escapeHtml(data.formerDate)}" />
+              </div>
+              <div class="form-group ${isFormerStatus ? '' : 'hidden'}" id="group-former-note">
+                <label class="form-label" for="f-formerNote">Destino / Memória (opcional)</label>
+                <input class="form-input" id="f-formerNote" name="formerNote" placeholder="Ex.: Doado para biblioteca do bairro, vendido no sebo..." value="${M.escapeHtml(data.formerNote)}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Identificação + Alerta de Duplicidade -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('book', 16)} Identificação</div>
+            <div class="form-grid">
+              <div class="form-group span-2">
+                <label class="form-label" for="f-title">Título do livro *</label>
+                <input class="form-input" id="f-title" name="title" required placeholder="Ex.: A Quinta Estação" value="${M.escapeHtml(data.title)}" autocomplete="off" />
+                <!-- Alerta inteligente de duplicidade -->
+                <div id="duplicate-alert-box" class="hidden"></div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-author-search">Autor(a) * <span class="text-muted">(lista dinâmica da aba Autores)</span></label>
+                <div class="author-combobox" id="author-combobox">
+                  <input type="hidden" id="f-author" name="author" value="${M.escapeHtml(data.author)}" />
+                  <div class="combobox-input-wrap">
+                    <input type="text"
+                           class="form-input"
+                           id="f-author-search"
+                           placeholder="Buscar ou selecionar autor cadastrado..."
+                           value="${M.escapeHtml(data.author)}"
+                           autocomplete="off"
+                           required />
+                    <button type="button" class="combobox-chevron" id="btn-toggle-author-dd" aria-label="Abrir lista de autores">
+                      ${icon('chevronDown', 15)}
+                    </button>
+                  </div>
+                  <div class="combobox-dropdown hidden" id="f-author-dropdown"></div>
+                </div>
+                <!-- Cadastro rápido de novo autor sem sair da tela do livro -->
+                <div class="quick-author-box hidden" id="quick-new-author-box">
+                  <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
+                    <span>${icon('user', 13)} Cadastrar novo autor na biblioteca</span>
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-quick-author">${icon('x', 13)}</button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                    <input type="text" class="form-input" id="qa-name" placeholder="Nome completo *" />
+                    <input type="text" class="form-input" id="qa-country" list="dl-qa-countries" placeholder="País (ex.: Brasil)" />
+                    <datalist id="dl-qa-countries">${worldCountries.map(c => `<option value="${M.escapeHtml(c)}"></option>`).join('')}</datalist>
+                  </div>
+                  <div style="margin-top:7px;display:flex;justify-content:flex-end">
+                    <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-author">${icon('check', 13)} Salvar e selecionar</button>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-publisher">Editora</label>
+                <input class="form-input" id="f-publisher" name="publisher" list="dl-publishers" placeholder="Ex.: Todavia, Aleph..." value="${M.escapeHtml(data.publisher)}" />
+                <datalist id="dl-publishers">${existingPublishers.map(p => `<option value="${M.escapeHtml(p)}"></option>`).join('')}</datalist>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-year">Ano de publicação / Edição</label>
+                <input class="form-input" type="number" id="f-year" name="year" min="1400" max="2100" placeholder="Ex.: 2021" value="${data.year || ''}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-isbn">ISBN (opcional)</label>
+                <input class="form-input" id="f-isbn" name="isbn" placeholder="Ex.: 978-6580309313" value="${M.escapeHtml(data.isbn)}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Formatos e Tipos de Arquivo -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('layers', 16)} Formatos e Tipos de Arquivo <span style="font-family:var(--font-sans);font-size:0.76rem;color:var(--text-muted);font-weight:500">(marque todos que você possui)</span></div>
+            <div class="format-checkbox-grid">
+              ${M.FORMAT_OPTIONS.map(f => `
+                <label class="format-check-pill">
+                  <input type="checkbox" name="formats" value="${f.id}" ${data.formats.includes(f.id) ? 'checked' : ''} />
+                  ${icon(f.icon, 15)}
+                  <span>${f.label}</span>
+                </label>
+              `).join('')}
+            </div>
+
+            <div class="form-grid" style="margin-top:12px">
+              <div class="form-group ${data.formats.includes('other') ? '' : 'hidden'}" id="group-custom-format">
+                <label class="form-label" for="f-customFormat">Qual outro formato?</label>
+                <input class="form-input" id="f-customFormat" name="customFormat" placeholder="Ex.: Edição de Bolso, Zine, CBZ..." value="${M.escapeHtml(data.customFormat)}" />
+              </div>
+              <div class="form-group ${data.formats.includes('audiobook') ? '' : 'hidden'}" id="group-audio-duration">
+                <label class="form-label" for="f-audioDuration">Duração do Audiolivro</label>
+                <input class="form-input" id="f-audioDuration" name="audioDuration" placeholder="Ex.: 12h 30min" value="${M.escapeHtml(data.audioDuration)}" />
+              </div>
+              <div class="form-group span-2">
+                <label class="form-label" for="f-location">Localização / Onde está guardado</label>
+                <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala — Prateleira 2, Google Drive, Kindle, PC — Pasta Livros..." value="${M.escapeHtml(data.location)}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Visual na Estante (Capa + Extração Automática de Cor + Ajuste Manual) -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('palette', 16)} Capa, Cor da Lombada e Tamanho</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="f-pages">Quantidade de páginas <span class="text-muted">(define a largura real da lombada)</span></label>
+                <input class="form-input" type="number" id="f-pages" name="pages" min="0" max="9999" placeholder="Ex.: 352" value="${data.pages || ''}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-coverUrl">Capa (URL ou upload — extrai a cor automaticamente)</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <input class="form-input" style="flex:1;min-width:140px" id="f-coverUrl" name="coverUrl" placeholder="https://..." value="${M.escapeHtml(data.coverUrl)}" />
+                  <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer" title="Enviar imagem do computador">
+                    ${icon('upload', 14)} Upload
+                    <input type="file" id="f-coverFile" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-extract-cover-color" title="Extrair cor predominante da capa">
+                    ${icon('wand', 14)} Extrair cor
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group span-2">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+                  <label class="form-label" style="margin:0">Cor da lombada (automática da capa + ajuste manual)</label>
+                  <span id="color-auto-status" style="font-size:0.76rem;color:var(--accent);font-weight:600"></span>
+                </div>
+                <div class="cover-color-preview-row">
+                  <div class="spine-mini-preview" id="spine-color-preview" style="background:${currentColor};color:${M.getContrastText(currentColor)}">
+                    <span>Lombada</span>
+                  </div>
+                  <div class="color-swatches" id="color-swatches" style="flex:1">
+                    ${M.COLOR_PRESETS.map(c => `
+                      <button type="button" class="color-swatch-btn ${currentColor.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''}"
+                              data-color-hex="${c.hex}"
+                              style="background:${c.hex}"
+                              title="${c.name}"></button>
+                    `).join('')}
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin-left:4px;font-size:0.8rem;color:var(--text-secondary);font-weight:600">
+                      <span>Manual:</span>
+                      <input type="color" id="f-spineColor" name="spineColor" value="${currentColor}" style="width:34px;height:28px;border:none;background:none;cursor:pointer" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. Classificação -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('globe', 16)} Classificação</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="f-genre">Gênero principal</label>
+                <input class="form-input" id="f-genre" name="genre" list="dl-genres" placeholder="Ex.: Fantasia" value="${M.escapeHtml(data.genre)}" />
+                <datalist id="dl-genres">${existingGenres.map(g => `<option value="${M.escapeHtml(g)}"></option>`).join('')}</datalist>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-tags">Tags secundárias (separadas por vírgula)</label>
+                <input class="form-input" id="f-tags" name="tags" placeholder="Ex.: Mitologia, Prêmio Jabuti, Releitura" value="${M.escapeHtml((data.tags || []).join(', '))}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-language">Idioma</label>
+                <input class="form-input" id="f-language" name="language" list="dl-languages" value="${M.escapeHtml(data.language)}" />
+                <datalist id="dl-languages">${M.LANGUAGE_SUGGESTIONS.map(l => `<option value="${l}"></option>`).join('')}</datalist>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-origin">Origem do(a) autor(a)</label>
+                <select class="form-select" id="f-origin" name="origin">
+                  <option value="national" ${data.origin === 'national' ? 'selected' : ''}>Nacional (Brasil)</option>
+                  <option value="international" ${data.origin === 'international' ? 'selected' : ''}>Internacional</option>
+                </select>
+              </div>
+              <div class="form-group span-2">
+                <label class="form-label" for="f-country">País de origem</label>
+                <input class="form-input" id="f-country" name="country" placeholder="Ex.: Brasil, Estados Unidos, Japão..." value="${M.escapeHtml(data.country)}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Sagas, Universos e Coleções -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('layers', 16)} Sagas, Universos e Coleções Personalizadas</div>
+            <div class="form-grid form-grid-3">
+              <div class="form-group">
+                <label class="form-label" for="f-seriesType">Tipo de série</label>
+                <select class="form-select" id="f-seriesType" name="seriesType">
+                  ${M.SERIES_TYPES.map(t => `<option value="${t.id}" ${data.seriesType === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-name">
+                <label class="form-label" for="f-seriesName">Nome da Saga / Série</label>
+                <input class="form-input" id="f-seriesName" name="seriesName" list="dl-series" placeholder="Ex.: A Terra Partida" value="${M.escapeHtml(data.seriesName)}" />
+                <datalist id="dl-series">${existingSeries.map(s => `<option value="${M.escapeHtml(s)}"></option>`).join('')}</datalist>
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-vol">
+                <label class="form-label" for="f-volumeNumber">Volume (aceita decimal ex: 0.5, 1.5)</label>
+                <div style="display:flex;gap:6px">
+                  <input class="form-input" style="width:52%" type="number" step="0.1" min="0" id="f-volumeNumber" name="volumeNumber" placeholder="Vol." value="${data.volumeNumber !== null ? data.volumeNumber : ''}" />
+                  <input class="form-input" style="width:48%" type="number" min="1" id="f-seriesTotalVolumes" name="seriesTotalVolumes" placeholder="Total" value="${data.seriesTotalVolumes || ''}" />
+                </div>
+              </div>
+
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-read">
+                <label class="form-label" for="f-readingOrder">Ordem de leitura / cronológica</label>
+                <input class="form-input" type="number" step="0.1" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-pub">
+                <label class="form-label" for="f-publicationOrder">Ordem de publicação</label>
+                <input class="form-input" type="number" step="0.1" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-rec">
+                <label class="form-label" for="f-recommendedOrder">Ordem recomendada (opc.)</label>
+                <input class="form-input" type="number" step="0.1" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
+              </div>
+
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-flag">
+                <label class="format-check-pill" style="margin-top:4px">
+                  <input type="checkbox" name="isSeriesExtra" ${data.isSeriesExtra ? 'checked' : ''} />
+                  <span>Novela / Conto / Spin-off</span>
+                </label>
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-label">
+                <label class="form-label" for="f-extraLabel">Rótulo do extra (ex.: Novela)</label>
+                <input class="form-input" id="f-extraLabel" name="extraLabel" placeholder="Novela, Conto, Spin-off..." value="${M.escapeHtml(data.extraLabel)}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-universe">Universo compartilhado</label>
+                <input class="form-input" id="f-universe" name="universe" list="dl-universes" placeholder="Ex.: Grishaverse, Cosmere..." value="${M.escapeHtml(data.universe)}" />
+                <datalist id="dl-universes">${existingUniverses.map(u => `<option value="${M.escapeHtml(u)}"></option>`).join('')}</datalist>
+              </div>
+
+              <div class="form-group" style="grid-column:1 / -1">
+                <label class="form-label">Coleções personalizadas</label>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                  ${knownCollections.map(col => `
+                    <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
+                      <input type="checkbox" name="collectionsCheck" value="${M.escapeHtml(col)}" ${(data.collections || []).includes(col) ? 'checked' : ''} />
+                      ${icon('folder', 13)} <span>${M.escapeHtml(col)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <input class="form-input" id="f-newCollections" name="newCollections" placeholder="Ou crie novas coleções separadas por vírgula (ex.: Favoritos de Inverno)" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. Origem da Aquisição, Desapego e Dados de Coleção -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('gift', 16)} Origem da Aquisição, Desapego e Coleção</div>
+            <div class="form-grid form-grid-3">
+              <div class="form-group">
+                <label class="form-label" for="f-acquisitionSource">Como entrou no acervo?</label>
+                <select class="form-select" id="f-acquisitionSource" name="acquisitionSource">
+                  ${M.ACQUISITION_SOURCES.map(src => `<option value="${src.id}" ${data.acquisitionSource === src.id ? 'selected' : ''}>${src.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group ${data.acquisitionSource === 'gift' ? '' : 'hidden'}" id="group-gift-from">
+                <label class="form-label" for="f-giftFrom">Quem presenteou? (memória afetiva)</label>
+                <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara (aniversário)..." value="${M.escapeHtml(data.giftFrom)}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
+                <input class="form-input" type="date" id="f-acquisitionDate" name="acquisitionDate" value="${M.escapeHtml(data.acquisitionDate)}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-price">Preço pago (R$)</label>
+                <input class="form-input" type="number" step="0.01" min="0" id="f-price" name="price" placeholder="Ex.: 59.90" value="${data.price !== null && data.price !== undefined ? data.price : ''}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="f-purchaseLocation">Local / Clube / Troca</label>
+                <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Amazon, TAG, Sebo..." value="${M.escapeHtml(data.purchaseLocation)}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Nota / Avaliação técnica (0 a 5, independente de favorito)</label>
+                <div class="star-rating-input" id="form-star-rating" style="flex-wrap:wrap">
+                  ${[1, 2, 3, 4, 5].map(n => `
+                    <button type="button" class="star-btn ${currentRating >= n - 0.5 ? 'active' : ''}" data-star="${n}" aria-label="${n} estrelas">
+                      ${icon(currentRating >= n ? 'starFilled' : (currentRating >= n - 0.5 ? 'starHalf' : 'star'), 20)}
+                    </button>
+                  `).join('')}
+                  <select class="form-select" id="f-rating-exact" style="padding:4px 7px;font-size:0.8rem;margin-left:4px" aria-label="Nota exata com meia estrela">
+                    ${[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map(v => `<option value="${v}" ${currentRating === v ? 'selected' : ''}>${v === 0 ? 'Sem nota' : `${M.formatRating(v)} ★`}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" style="justify-content:center">
+                <label class="format-check-pill">
+                  <input type="checkbox" name="specialEdition" ${data.specialEdition ? 'checked' : ''} />
+                  ${icon('sparkles', 15)} Edição especial / autografada
+                </label>
+              </div>
+              <div class="form-group" style="justify-content:center">
+                <label class="format-check-pill fav-pill-check">
+                  <input type="checkbox" name="favorite" ${data.favorite ? 'checked' : ''} />
+                  ${icon('heartFilled', 15)} Favoritado da estante <span style="font-size:0.72rem;opacity:0.75">(selo próprio)</span>
+                </label>
+              </div>
+              <div class="form-group" style="justify-content:center">
+                <label class="format-check-pill">
+                  <input type="checkbox" id="f-forDeclutter" name="forDeclutter" ${data.forDeclutter ? 'checked' : ''} />
+                  ${icon('tag', 15)} Desapego / Venda / Troca
+                </label>
+              </div>
+
+              <!-- Campos condicionais de Desapego -->
+              <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-type">
+                <label class="form-label" for="f-declutterType">Objetivo do desapego</label>
+                <select class="form-select" id="f-declutterType" name="declutterType">
+                  <option value="sale" ${data.declutterType === 'sale' ? 'selected' : ''}>À venda</option>
+                  <option value="trade" ${data.declutterType === 'trade' ? 'selected' : ''}>Para troca</option>
+                  <option value="both" ${data.declutterType === 'both' ? 'selected' : ''}>Venda ou troca</option>
+                </select>
+              </div>
+              <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-price">
+                <label class="form-label" for="f-declutterPrice">Valor desejado p/ venda (R$)</label>
+                <input class="form-input" type="number" step="0.01" min="0" id="f-declutterPrice" name="declutterPrice" placeholder="Ex.: 45.00" value="${data.declutterPrice !== null && data.declutterPrice !== undefined ? data.declutterPrice : ''}" />
+              </div>
+              <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-res" style="justify-content:center">
+                <label class="format-check-pill" style="margin-top:16px">
+                  <input type="checkbox" name="declutterReservedTrade" ${data.declutterReservedTrade ? 'checked' : ''} />
+                  <span>Reservado para troca</span>
+                </label>
+              </div>
+
+              <div class="form-group" style="grid-column:1 / -1">
+                <label class="form-label" for="f-readingMode">Tipo de leitura (Individual ou Conjunta)</label>
+                <div class="form-grid" style="margin-top:2px">
+                  <div class="form-group">
+                    <select class="form-select" id="f-readingMode" name="readingMode">
+                      ${M.READING_MODES.map(rm => `<option value="${rm.id}" ${data.readingMode === rm.id ? 'selected' : ''}>${rm.label}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group ${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-input">
+                    <input class="form-input" id="f-newPartners" name="newPartners" placeholder="Adicionar novas pessoas (separadas por vírgula)..." />
+                  </div>
+                </div>
+                <div class="${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-chips" style="margin-top:8px">
+                  <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:5px">Parceiros de leitura salvos (clique para selecionar):</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px">
+                    ${knownPartners.map(p => `
+                      <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
+                        <input type="checkbox" name="partnersCheck" value="${M.escapeHtml(p)}" ${(data.readingPartners || []).includes(p) ? 'checked' : ''} />
+                        ${icon('user', 12)} <span>${M.escapeHtml(p)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group" style="grid-column:1 / -1">
+                <label class="form-label" for="f-notes">Notas e observações</label>
+                <textarea class="form-textarea" id="f-notes" name="notes" rows="3" placeholder="Detalhes da edição, dedicatória, impressões da coleção...">${M.escapeHtml(data.notes)}</textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="form-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary">
+            ${icon('check', 16)} ${isEdit ? 'Salvar Alterações' : 'Adicionar ao Acervo'}
+          </button>
+        </div>
+      </form>
+    `;
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#form-cancel-btn').addEventListener('click', actions.closeModal);
+
+    // ---- Duplicate Check (Live) ----
+    const titleInp = dialogEl.querySelector('#f-title');
+    const dupBox = dialogEl.querySelector('#duplicate-alert-box');
+
+    function updateDuplicateAlert() {
+      const matches = M.findPotentialDuplicates(titleInp.value, allBooks, isEdit ? data.id : null);
+      if (matches.length === 0) {
+        dupBox.classList.add('hidden');
+        dupBox.innerHTML = '';
+        return;
+      }
+      const match = matches[0];
+      const existingFormatsText = (match.formats || []).map(f => M.getFormatMeta(f).label).join(', ');
+      const locText = match.location ? ` em <strong>${M.escapeHtml(match.location)}</strong>` : '';
+      const checkedNow = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
+      const newOnes = checkedNow.filter(f => !(match.formats || []).includes(f));
+      const newLabel = newOnes.length > 0
+        ? newOnes.map(f => M.getFormatMeta(f).shortLabel).join(' + ')
+        : 'o novo formato';
+
+      dupBox.classList.remove('hidden');
+      dupBox.innerHTML = `
+        <div class="duplicate-alert">
+          <div style="display:flex;align-items:flex-start;gap:9px">
+            <span style="color:var(--warning);flex-shrink:0;margin-top:2px">${icon('alertTriangle', 17)}</span>
+            <div style="flex:1">
+              <div style="font-weight:700;font-size:0.86rem">Possível duplicidade detectada no acervo!</div>
+              <p style="margin:3px 0 8px;font-size:0.82rem;color:var(--text-secondary)">
+                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong> (${M.escapeHtml(match.author)}) em
+                <strong>${M.escapeHtml(existingFormatsText)}</strong>${locText}.
+                Deseja adicionar <strong>${M.escapeHtml(newLabel)}</strong> ao registro existente?
+              </p>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-merge-duplicate" data-match-id="${match.id}">
+                  ${icon('plus', 13)} Adicionar formato ao existente
+                </button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-open-duplicate" data-match-id="${match.id}">
+                  Abrir ficha existente
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      dupBox.querySelector('#btn-merge-duplicate').addEventListener('click', () => {
+        const currentChecked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
+        const newLoc = dialogEl.querySelector('#f-location').value.trim();
+        const newAudio = dialogEl.querySelector('#f-audioDuration').value.trim();
+        actions.mergeFormatsIntoBook(match.id, currentChecked, newLoc, newAudio);
+      });
+
+      dupBox.querySelector('#btn-open-duplicate').addEventListener('click', () => {
+        actions.openBookDetail(match.id);
+      });
+    }
+
+    titleInp.addEventListener('input', updateDuplicateAlert);
+    dialogEl.querySelectorAll('input[name="formats"]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const checked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
+        dialogEl.querySelector('#group-custom-format').classList.toggle('hidden', !checked.includes('other'));
+        dialogEl.querySelector('#group-audio-duration').classList.toggle('hidden', !checked.includes('audiobook'));
+        if (!dupBox.classList.contains('hidden')) updateDuplicateAlert();
+      });
+    });
+
+    // ---- Dynamic Author Combobox (busca + lista de autores cadastrados + cadastrar novo na hora) ----
+    const authorHidden = dialogEl.querySelector('#f-author');
+    const authorSearch = dialogEl.querySelector('#f-author-search');
+    const authorDropdown = dialogEl.querySelector('#f-author-dropdown');
+    const authorToggleBtn = dialogEl.querySelector('#btn-toggle-author-dd');
+    const quickAuthorBox = dialogEl.querySelector('#quick-new-author-box');
+    const qaNameInp = dialogEl.querySelector('#qa-name');
+    const qaCountryInp = dialogEl.querySelector('#qa-country');
+
+    function selectAuthorOption(authorObj) {
+      authorHidden.value = authorObj.name;
+      authorSearch.value = authorObj.name;
+      authorDropdown.classList.add('hidden');
+      quickAuthorBox.classList.add('hidden');
+      if (authorObj.country) {
+        const cInp = dialogEl.querySelector('#f-country');
+        const oSel = dialogEl.querySelector('#f-origin');
+        if (cInp) cInp.value = authorObj.country;
+        if (oSel) oSel.value = authorObj.country.toLowerCase() === 'brasil' ? 'national' : 'international';
+      }
+    }
+
+    function renderAuthorDropdown(filterText) {
+      const q = (filterText || '').trim().toLowerCase();
+      const matches = q
+        ? registeredAuthors.filter(a => a.name.toLowerCase().includes(q) || (a.country || '').toLowerCase().includes(q))
+        : registeredAuthors;
+
+      const exactExists = q && registeredAuthors.some(a => a.name.toLowerCase() === q);
+      const listHtml = matches.length > 0
+        ? matches.map(a => `
+            <button type="button" class="combobox-option ${authorHidden.value.toLowerCase() === a.key ? 'selected' : ''}" data-pick-author="${M.escapeHtml(a.name)}">
+              <span style="font-weight:600">${M.escapeHtml(a.name)}</span>
+              ${a.country ? `<span class="table-meta">${M.escapeHtml(a.country)}</span>` : ''}
+            </button>
+          `).join('')
+        : '<div class="combobox-empty">Nenhum autor encontrado com esse nome.</div>';
+
+      const addLabel = q && !exactExists ? `Cadastrar novo autor "${M.escapeHtml(filterText.trim())}"` : 'Cadastrar novo autor';
+      authorDropdown.innerHTML = `
+        <div class="combobox-options-scroll">${listHtml}</div>
+        <button type="button" class="combobox-add-btn" id="btn-open-quick-author">
+          ${icon('plus', 14)} <span>${addLabel}</span>
+        </button>
+      `;
+
+      authorDropdown.querySelectorAll('[data-pick-author]').forEach(btn => {
+        btn.addEventListener('mousedown', e => {
+          e.preventDefault();
+          const chosen = registeredAuthors.find(a => a.name === btn.dataset.pickAuthor);
+          if (chosen) selectAuthorOption(chosen);
+        });
+      });
+
+      authorDropdown.querySelector('#btn-open-quick-author').addEventListener('mousedown', e => {
+        e.preventDefault();
+        authorDropdown.classList.add('hidden');
+        quickAuthorBox.classList.remove('hidden');
+        qaNameInp.value = exactExists ? '' : authorSearch.value.trim();
+        qaCountryInp.value = '';
+        qaNameInp.focus();
+      });
+    }
+
+    authorSearch.addEventListener('focus', () => {
+      renderAuthorDropdown(authorSearch.value);
+      authorDropdown.classList.remove('hidden');
+    });
+
+    authorSearch.addEventListener('input', () => {
+      const val = authorSearch.value.trim();
+      const exact = registeredAuthors.find(a => a.name.toLowerCase() === val.toLowerCase());
+      authorHidden.value = exact ? exact.name : '';
+      renderAuthorDropdown(authorSearch.value);
+      authorDropdown.classList.remove('hidden');
+    });
+
+    authorSearch.addEventListener('blur', () => {
+      setTimeout(() => authorDropdown.classList.add('hidden'), 150);
+    });
+
+    authorToggleBtn.addEventListener('click', () => {
+      if (authorDropdown.classList.contains('hidden')) {
+        renderAuthorDropdown('');
+        authorDropdown.classList.remove('hidden');
+        authorSearch.focus();
+      } else {
+        authorDropdown.classList.add('hidden');
+      }
+    });
+
+    dialogEl.querySelector('#btn-cancel-quick-author').addEventListener('click', () => {
+      quickAuthorBox.classList.add('hidden');
+    });
+
+    dialogEl.querySelector('#btn-save-quick-author').addEventListener('click', () => {
+      const name = qaNameInp.value.trim();
+      const country = qaCountryInp.value.trim();
+      if (!name) {
+        actions.showToast('Informe o nome do novo autor.');
+        qaNameInp.focus();
+        return;
+      }
+      const created = actions.quickRegisterAuthor(name, country);
+      if (created) {
+        if (!registeredAuthors.some(a => a.key === created.key)) {
+          registeredAuthors = [...registeredAuthors, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        }
+        selectAuthorOption(created);
+      }
+    });
+
+    // ---- Conditional status fields ----
+    const statusSel = dialogEl.querySelector('#f-status');
+    statusSel.addEventListener('change', () => {
+      const val = statusSel.value;
+      const isF = val.startsWith('former_');
+      dialogEl.querySelector('#group-read-date').classList.toggle('hidden', val !== 'read');
+      if (val === 'read') {
+        const rdInp = dialogEl.querySelector('#f-readDate');
+        if (rdInp && !rdInp.value) rdInp.value = new Date().toISOString().slice(0, 10);
+      }
+      dialogEl.querySelector('#group-loaned-to').classList.toggle('hidden', val !== 'loaned');
+      dialogEl.querySelector('#group-loaned-date').classList.toggle('hidden', val !== 'loaned');
+      dialogEl.querySelector('#group-wish-priority').classList.toggle('hidden', val !== 'wishlist');
+      dialogEl.querySelector('#group-wish-format').classList.toggle('hidden', val !== 'wishlist');
+      dialogEl.querySelector('#group-former-date').classList.toggle('hidden', !isF);
+      dialogEl.querySelector('#group-former-note').classList.toggle('hidden', !isF);
+    });
+
+    // ---- Acquisition Source -> Gift From ----
+    const acqSel = dialogEl.querySelector('#f-acquisitionSource');
+    acqSel.addEventListener('change', () => {
+      dialogEl.querySelector('#group-gift-from').classList.toggle('hidden', acqSel.value !== 'gift');
+    });
+
+    // ---- Reading Mode (Individual vs Conjunta) ----
+    const rmSel = dialogEl.querySelector('#f-readingMode');
+    if (rmSel) {
+      rmSel.addEventListener('change', () => {
+        const isShared = rmSel.value === 'shared';
+        dialogEl.querySelector('#group-reading-partners-input').classList.toggle('hidden', !isShared);
+        dialogEl.querySelector('#group-reading-partners-chips').classList.toggle('hidden', !isShared);
+      });
+    }
+
+    // ---- Declutter conditional fields ----
+    const declutterCb = dialogEl.querySelector('#f-forDeclutter');
+    declutterCb.addEventListener('change', () => {
+      const show = declutterCb.checked;
+      dialogEl.querySelector('#group-declutter-type').classList.toggle('hidden', !show);
+      dialogEl.querySelector('#group-declutter-price').classList.toggle('hidden', !show);
+      dialogEl.querySelector('#group-declutter-res').classList.toggle('hidden', !show);
+    });
+
+    // ---- Conditional series fields ----
+    const seriesTypeSel = dialogEl.querySelector('#f-seriesType');
+    const seriesGroupIds = [
+      '#group-series-name', '#group-series-vol', '#group-order-read',
+      '#group-order-pub', '#group-order-rec', '#group-extra-flag', '#group-extra-label'
+    ];
+    seriesTypeSel.addEventListener('change', () => {
+      const isSingle = seriesTypeSel.value === 'standalone';
+      seriesGroupIds.forEach(id => dialogEl.querySelector(id).classList.toggle('hidden', isSingle));
+      const totalInp = dialogEl.querySelector('#f-seriesTotalVolumes');
+      if (seriesTypeSel.value === 'duology' && !totalInp.value) totalInp.value = 2;
+      if (seriesTypeSel.value === 'trilogy' && !totalInp.value) totalInp.value = 3;
+    });
+
+    // ---- Origin auto-fill country ----
+    const originSel = dialogEl.querySelector('#f-origin');
+    const countryInp = dialogEl.querySelector('#f-country');
+    originSel.addEventListener('change', () => {
+      if (originSel.value === 'national' && !countryInp.value) countryInp.value = 'Brasil';
+      else if (originSel.value === 'international' && countryInp.value === 'Brasil') countryInp.value = '';
+    });
+
+    // ---- Spine Color (Auto from Cover via Canvas API + Manual Picker/Swatches) ----
+    const colorPicker = dialogEl.querySelector('#f-spineColor');
+    const swatchBtns = dialogEl.querySelectorAll('[data-color-hex]');
+    const spinePreview = dialogEl.querySelector('#spine-color-preview');
+    const autoStatusEl = dialogEl.querySelector('#color-auto-status');
+
+    function applySelectedColor(hex, sourceNote) {
+      currentColor = hex;
+      colorPicker.value = hex;
+      spinePreview.style.background = hex;
+      spinePreview.style.color = M.getContrastText(hex);
+      swatchBtns.forEach(b => b.classList.toggle('active', b.dataset.colorHex.toLowerCase() === hex.toLowerCase()));
+      if (sourceNote !== undefined) autoStatusEl.textContent = sourceNote;
+    }
+
+    swatchBtns.forEach(btn => {
+      btn.addEventListener('click', () => applySelectedColor(btn.dataset.colorHex, 'Ajustado manualmente'));
+    });
+    colorPicker.addEventListener('input', () => applySelectedColor(colorPicker.value, 'Ajustado manualmente'));
+
+    const coverFileInp = dialogEl.querySelector('#f-coverFile');
+    const coverUrlInp = dialogEl.querySelector('#f-coverUrl');
+    const extractBtn = dialogEl.querySelector('#btn-extract-cover-color');
+
+    function runColorExtraction(src, silentFail) {
+      if (!src) return;
+      autoStatusEl.textContent = 'Extraindo cor da capa...';
+      M.extractDominantColorFromImage(src)
+        .then(hex => {
+          applySelectedColor(hex, `Extraída da capa (${hex})`);
+          actions.showToast(`Cor predominante da capa extraída: ${hex}`);
+        })
+        .catch(() => {
+          if (!silentFail) {
+            autoStatusEl.textContent = 'CORS bloqueou leitura da URL — ajuste a cor manualmente abaixo.';
+          } else {
+            autoStatusEl.textContent = '';
+          }
+        });
+    }
+
+    coverFileInp.addEventListener('change', () => {
+      const file = coverFileInp.files && coverFileInp.files[0];
+      if (!file) return;
+      compressImageFile(file, dataUrl => {
+        coverUrlInp.value = dataUrl;
+        runColorExtraction(dataUrl, false);
+      });
+    });
+
+    coverUrlInp.addEventListener('change', () => {
+      const url = coverUrlInp.value.trim();
+      if (url) runColorExtraction(url, false);
+    });
+
+    extractBtn.addEventListener('click', () => {
+      const url = coverUrlInp.value.trim();
+      if (!url) {
+        actions.showToast('Informe uma URL de capa ou faça upload de uma imagem primeiro.');
+        return;
+      }
+      runColorExtraction(url, false);
+    });
+
+    // ---- Interactive Star Rating (suporta 0,5 estrelas; 100% independente de Favoritado) ----
+    const exactRatingSel = dialogEl.querySelector('#f-rating-exact');
+    const renderFormStars = () => {
+      dialogEl.querySelectorAll('#form-star-rating .star-btn').forEach(btn => {
+        const n = Number(btn.dataset.star);
+        btn.classList.toggle('active', currentRating >= n - 0.5);
+        const icName = currentRating >= n ? 'starFilled' : (currentRating >= n - 0.5 ? 'starHalf' : 'star');
+        btn.innerHTML = icon(icName, 20);
+      });
+      if (exactRatingSel) exactRatingSel.value = String(currentRating);
+    };
+    dialogEl.querySelectorAll('#form-star-rating .star-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const n = Number(btn.dataset.star);
+        // Clicar novamente na estrela cheia alterna para meia estrela (ex: 5 -> 4.5)
+        currentRating = currentRating === n ? n - 0.5 : n;
+        renderFormStars();
+      });
+    });
+    if (exactRatingSel) {
+      exactRatingSel.addEventListener('change', () => {
+        currentRating = Number(exactRatingSel.value) || 0;
+        renderFormStars();
+      });
+    }
+
+    // ---- Submit ----
+    dialogEl.querySelector('#book-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const selectedFormats = fd.getAll('formats');
+      const status = fd.get('status');
+
+      let chosenAuthor = (authorHidden.value || '').trim();
+      if (!chosenAuthor) {
+        const typed = (authorSearch.value || '').trim();
+        const match = registeredAuthors.find(a => a.name.toLowerCase() === typed.toLowerCase());
+        if (match) {
+          chosenAuthor = match.name;
+        } else if (typed) {
+          actions.showToast('Selecione um autor da lista ou clique em "+ Cadastrar novo autor".');
+          authorSearch.focus();
+          renderAuthorDropdown(typed);
+          authorDropdown.classList.remove('hidden');
+          return;
+        } else {
+          actions.showToast('Selecione o(a) autor(a) do livro.');
+          authorSearch.focus();
+          return;
+        }
+      }
+
+      if (selectedFormats.length === 0 && status !== 'wishlist' && !status.startsWith('former_')) {
+        actions.showToast('Selecione pelo menos um formato/tipo de arquivo.');
+        return;
+      }
+
+      const checkedCols = fd.getAll('collectionsCheck');
+      const newCols = String(fd.get('newCollections') || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const mergedCollections = [...new Set([...checkedCols, ...newCols])];
+
+      const readingMode = fd.get('readingMode') === 'shared' ? 'shared' : 'individual';
+      const checkedPartners = fd.getAll('partnersCheck');
+      const newPartners = String(fd.get('newPartners') || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const mergedPartners = readingMode === 'shared' ? [...new Set([...checkedPartners, ...newPartners])] : [];
+
+      const isStandalone = fd.get('seriesType') === 'standalone';
+      const payload = M.normalizeBook({
+        id: isEdit ? data.id : M.generateId(),
+        manualOrder: isEdit ? data.manualOrder : allBooks.length,
+        createdAt: isEdit ? data.createdAt : new Date().toISOString(),
+        title: fd.get('title'),
+        author: chosenAuthor,
+        publisher: fd.get('publisher'),
+        year: fd.get('year'),
+        isbn: fd.get('isbn'),
+        status,
+        formats: selectedFormats.length > 0 ? selectedFormats : [fd.get('wishlistDesiredFormat') || 'physical_paperback'],
+        customFormat: fd.get('customFormat'),
+        location: fd.get('location'),
+        audioDuration: fd.get('audioDuration'),
+        pages: fd.get('pages'),
+        coverUrl: fd.get('coverUrl'),
+        spineColor: colorPicker.value || currentColor,
+        genre: fd.get('genre'),
+        tags: fd.get('tags'),
+        language: fd.get('language'),
+        origin: fd.get('origin'),
+        country: fd.get('country'),
+        seriesType: fd.get('seriesType'),
+        seriesName: isStandalone ? '' : fd.get('seriesName'),
+        volumeNumber: isStandalone ? null : fd.get('volumeNumber'),
+        seriesTotalVolumes: isStandalone ? null : fd.get('seriesTotalVolumes'),
+        readingOrder: isStandalone ? null : fd.get('readingOrder'),
+        publicationOrder: isStandalone ? null : fd.get('publicationOrder'),
+        recommendedOrder: isStandalone ? null : fd.get('recommendedOrder'),
+        isSeriesExtra: isStandalone ? false : fd.get('isSeriesExtra') === 'on',
+        extraLabel: isStandalone ? '' : fd.get('extraLabel'),
+        universe: fd.get('universe'),
+        collections: mergedCollections,
+        acquisitionSource: fd.get('acquisitionSource'),
+        giftFrom: fd.get('acquisitionSource') === 'gift' ? fd.get('giftFrom') : '',
+        acquisitionDate: fd.get('acquisitionDate'),
+        readDate: status === 'read' ? (fd.get('readDate') || data.readDate || new Date().toISOString().slice(0, 10)) : fd.get('readDate'),
+        readingMode,
+        readingPartners: mergedPartners,
+        price: fd.get('price'),
+        purchaseLocation: fd.get('purchaseLocation'),
+        specialEdition: fd.get('specialEdition') === 'on',
+        favorite: fd.get('favorite') === 'on',
+        rating: currentRating,
+        loanedTo: status === 'loaned' ? fd.get('loanedTo') : '',
+        loanedDate: status === 'loaned' ? fd.get('loanedDate') : '',
+        wishlistPriority: fd.get('wishlistPriority'),
+        wishlistDesiredFormat: fd.get('wishlistDesiredFormat'),
+        forDeclutter: fd.get('forDeclutter') === 'on',
+        declutterType: fd.get('declutterType'),
+        declutterPrice: fd.get('declutterPrice'),
+        declutterReservedTrade: fd.get('declutterReservedTrade') === 'on',
+        formerDate: status.startsWith('former_') ? fd.get('formerDate') : '',
+        formerNote: status.startsWith('former_') ? fd.get('formerNote') : '',
+        notes: fd.get('notes')
+      });
+
+      actions.saveBook(payload, isEdit, newCols, newPartners);
+      actions.closeModal();
+    });
+  }
+
+  return { renderDetail, renderForm };
+})();

@@ -1,0 +1,794 @@
+/* ============================================================
+   BIBLIOTHECA — Controlador Principal v2
+   ============================================================ */
+window.LibApp = window.LibApp || {};
+
+window.LibApp.App = (function () {
+  const { icon } = window.LibApp.Icons;
+  const M = window.LibApp.Models;
+  const Storage = window.LibApp.Storage;
+
+  const state = {
+    activeTab: 'home',
+    books: [],
+    prefs: {},
+    seriesMeta: {},
+    collections: [],
+    upcomingReleases: [],
+    authorsMeta: {},
+    goals: [],
+    challenges: { presetLinks: {}, presetConfig: {}, custom: [] },
+    readingPartners: [],
+    modalBookId: null,
+    modalAuthorName: null
+  };
+
+  let resizeTimer = null;
+
+  function showToast(message) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = `${icon('checkCircle', 16)} <span>${M.escapeHtml(message)}</span>`;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      el.style.transition = 'all 0.2s ease';
+      setTimeout(() => el.remove(), 220);
+    }, 3000);
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const deskIcon = document.getElementById('theme-icon-desktop');
+    const deskLabel = document.getElementById('theme-label-desktop');
+    const mobBtn = document.getElementById('btn-theme-toggle-mobile');
+
+    const nextIsLight = theme === 'dark';
+    const ic = icon(nextIsLight ? 'sun' : 'moon', 17);
+    if (deskIcon) deskIcon.innerHTML = ic;
+    if (deskLabel) deskLabel.textContent = nextIsLight ? 'Modo Claro' : 'Modo Escuro';
+    if (mobBtn) mobBtn.innerHTML = ic;
+  }
+
+  function updateSidebarBadges() {
+    const catalogBadge = document.getElementById('badge-catalog');
+    const wishBadge = document.getElementById('badge-wishlist');
+    const upBadge = document.getElementById('badge-upcoming');
+    const seriesBadge = document.getElementById('badge-series');
+    const authorsBadge = document.getElementById('badge-authors');
+    const chgBadge = document.getElementById('badge-challenges');
+
+    if (catalogBadge) catalogBadge.textContent = state.books.filter(b => !M.isFormer(b)).length;
+    if (wishBadge) wishBadge.textContent = state.books.filter(b => b.status === 'wishlist').length;
+    if (upBadge) upBadge.textContent = (state.upcomingReleases || []).length;
+    if (seriesBadge) seriesBadge.textContent = M.groupSeries(state.books, state.seriesMeta, 'reading').length;
+    if (authorsBadge) authorsBadge.textContent = M.getRegisteredAuthors(state.books, state.authorsMeta).length;
+    if (chgBadge) chgBadge.textContent = (state.goals || []).length + ((state.challenges && state.challenges.custom) || []).length;
+  }
+
+  function syncNavActive() {
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+    });
+  }
+
+  function renderActiveView() {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    const tip = document.getElementById('chart-tooltip');
+    if (tip) tip.classList.add('hidden');
+
+    syncNavActive();
+    updateSidebarBadges();
+
+    switch (state.activeTab) {
+      case 'home':
+        window.LibApp.ViewHome.render(main, state, actions);
+        break;
+      case 'catalog':
+        window.LibApp.ViewCatalog.render(main, state, actions);
+        break;
+      case 'wishlist':
+        window.LibApp.ViewTools.renderWishlistAndStale(main, state, actions);
+        break;
+      case 'upcoming':
+        window.LibApp.ViewTools.renderUpcoming(main, state, actions);
+        break;
+      case 'raffle':
+        window.LibApp.ViewTools.renderRaffle(main, state, actions);
+        break;
+      case 'series':
+        window.LibApp.ViewTools.renderSeries(main, state, actions);
+        break;
+      case 'authors':
+        window.LibApp.ViewAuthors.render(main, state, actions);
+        break;
+      case 'challenges':
+        window.LibApp.ViewChallenges.render(main, state, actions);
+        break;
+      case 'stats':
+        window.LibApp.ViewStats.render(main, state, actions);
+        break;
+      default:
+        window.LibApp.ViewHome.render(main, state, actions);
+    }
+  }
+
+  function openModal() {
+    const backdrop = document.getElementById('modal-backdrop');
+    backdrop.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    const backdrop = document.getElementById('modal-backdrop');
+    backdrop.classList.add('hidden');
+    document.body.style.overflow = '';
+    state.modalBookId = null;
+    state.modalAuthorName = null;
+  }
+
+  const actions = {
+    navigate(tab) {
+      state.activeTab = tab;
+      renderActiveView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    updatePrefs(patch) {
+      state.prefs = { ...state.prefs, ...patch };
+      Storage.savePrefs(state.prefs);
+      if (patch.theme) applyTheme(state.prefs.theme);
+      renderActiveView();
+    },
+
+    openBookDetail(bookId) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      state.modalBookId = bookId;
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalBook.renderDetail(dialog, book, actions);
+      openModal();
+    },
+
+    openAddBook(defaults) {
+      state.modalBookId = null;
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalBook.renderForm(dialog, defaults || null, state.books, state.collections, state.authorsMeta, state.readingPartners, actions);
+      openModal();
+    },
+
+    openEditBook(bookId, overrides) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      state.modalBookId = bookId;
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalBook.renderForm(dialog, { ...book, ...(overrides || {}) }, state.books, state.collections, state.authorsMeta, state.readingPartners, actions);
+      openModal();
+    },
+
+    quickRegisterAuthor(name, country) {
+      const cleanName = (name || '').trim();
+      if (!cleanName) return null;
+      const key = cleanName.toLowerCase();
+      const cleanCountry = (country || '').trim();
+      const existing = state.authorsMeta[key] || {};
+      const entry = {
+        name: existing.name || cleanName,
+        photoUrl: existing.photoUrl || '',
+        country: cleanCountry || existing.country || '',
+        bio: existing.bio || '',
+        links: existing.links || '',
+        favorite: Boolean(existing.favorite)
+      };
+      state.authorsMeta = { ...state.authorsMeta, [key]: entry };
+      Storage.saveAuthorsMeta(state.authorsMeta);
+      updateSidebarBadges();
+      showToast(`Autor "${entry.name}" cadastrado na biblioteca!`);
+      return {
+        key,
+        name: entry.name,
+        country: entry.country,
+        origin: entry.country.toLowerCase() === 'brasil' ? 'national' : 'international'
+      };
+    },
+
+    openAuthorProfile(authorName, startInEditMode) {
+      if (!authorName) return;
+      state.modalBookId = null;
+      state.modalAuthorName = authorName;
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalAuthor.renderProfile(dialog, authorName, state, actions, { editMode: Boolean(startInEditMode) });
+      openModal();
+    },
+
+    saveAuthorProfile(oldKey, profileData, oldAuthorName, keepModalOpen) {
+      const newName = (profileData.name || oldAuthorName || '').trim();
+      const newKey = newName.toLowerCase();
+      const nextMeta = { ...state.authorsMeta };
+      if (oldKey && oldKey !== newKey) delete nextMeta[oldKey];
+      nextMeta[newKey] = {
+        name: newName,
+        photoUrl: profileData.photoUrl || '',
+        country: profileData.country || '',
+        bio: profileData.bio || '',
+        links: profileData.links || '',
+        favorite: Boolean(profileData.favorite)
+      };
+      state.authorsMeta = nextMeta;
+      Storage.saveAuthorsMeta(state.authorsMeta);
+
+      // Sincroniza país/nacionalidade (e nome, se renomeado) nos livros deste autor para refletir no Mapa-Múndi e Estatísticas
+      const matchKeys = new Set([oldKey, newKey].filter(Boolean));
+      const newCountry = (profileData.country || '').trim();
+      let booksChanged = false;
+      state.books = state.books.map(b => {
+        const bkKey = (b.author || '').trim().toLowerCase();
+        if (!matchKeys.has(bkKey)) return b;
+        booksChanged = true;
+        const patch = { author: newName };
+        if (newCountry) {
+          patch.country = newCountry;
+          patch.origin = newCountry.toLowerCase() === 'brasil' ? 'national' : 'international';
+        }
+        return { ...b, ...patch };
+      });
+      if (booksChanged) Storage.saveBooks(state.books);
+
+      renderActiveView();
+      if (keepModalOpen) {
+        state.modalAuthorName = newName;
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalAuthor.renderProfile(dialog, newName, state, actions, { editMode: false });
+      }
+      showToast(`Perfil de "${newName}" salvo e sincronizado!`);
+    },
+
+    reorderUniverseBooks(orderedIds, keepAuthorModalName) {
+      // Preserva valores decimais existentes quando possível ou reatribui sequência limpa (1, 2, 3...)
+      const existingMap = new Map(state.books.map(b => [b.id, b]));
+      const assigned = new Map();
+      let cursor = 0;
+      orderedIds.forEach((id, idx) => {
+        const b = existingMap.get(id);
+        if (!b) return;
+        const nextVal = idx + 1;
+        // Se for novela/extra decimal, coloca .5 após o anterior quando conveniente, mas garante ordem estritamente crescente
+        if (b.isSeriesExtra && idx === 0) {
+          cursor = 0.5;
+        } else if (b.isSeriesExtra) {
+          cursor = Number((cursor + 0.5).toFixed(1));
+        } else {
+          cursor = Math.floor(cursor) + 1;
+        }
+        assigned.set(id, cursor > 0 ? cursor : nextVal);
+      });
+
+      state.books = state.books.map(b =>
+        assigned.has(b.id) ? { ...b, readingOrder: assigned.get(b.id) } : b
+      );
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (keepAuthorModalName) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalAuthor.renderProfile(dialog, keepAuthorModalName, state, actions);
+      }
+      showToast('Ordem de leitura do universo sincronizada!');
+    },
+
+    setBookReadingOrder(bookId, orderValue, keepAuthorModalName) {
+      state.books = state.books.map(b =>
+        b.id === bookId ? { ...b, readingOrder: orderValue } : b
+      );
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (keepAuthorModalName) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalAuthor.renderProfile(dialog, keepAuthorModalName, state, actions);
+      }
+      showToast('Posição na ordem de leitura atualizada!');
+    },
+
+    closeModal,
+
+    saveBook(bookPayload, isEdit, newlyCreatedCollections, newlyCreatedPartners) {
+      if (Array.isArray(newlyCreatedCollections) && newlyCreatedCollections.length > 0) {
+        const merged = [...new Set([...state.collections, ...newlyCreatedCollections])];
+        state.collections = merged;
+        Storage.saveCollections(merged);
+      }
+      const allPartnersInBook = [...(newlyCreatedPartners || []), ...(bookPayload.readingPartners || [])].filter(Boolean);
+      if (allPartnersInBook.length > 0) {
+        const mergedP = [...new Set([...state.readingPartners, ...allPartnersInBook])];
+        state.readingPartners = mergedP;
+        Storage.saveReadingPartners(mergedP);
+      }
+      if (isEdit) {
+        state.books = state.books.map(b => (b.id === bookPayload.id ? bookPayload : b));
+        showToast(`"${bookPayload.title}" atualizado!`);
+      } else {
+        state.books = [...state.books, bookPayload];
+        showToast(`"${bookPayload.title}" adicionado à biblioteca!`);
+      }
+      Storage.saveBooks(state.books);
+      renderActiveView();
+    },
+
+    mergeFormatsIntoBook(existingBookId, newFormats, extraLocation, extraAudioDuration) {
+      const target = state.books.find(b => b.id === existingBookId);
+      if (!target) return;
+      const mergedFormats = [...new Set([...(target.formats || []), ...(newFormats || [])])];
+      let nextLoc = target.location || '';
+      if (extraLocation && !nextLoc.toLowerCase().includes(extraLocation.toLowerCase())) {
+        nextLoc = nextLoc ? `${nextLoc} / ${extraLocation}` : extraLocation;
+      }
+      const patch = {
+        formats: mergedFormats,
+        location: nextLoc,
+        audioDuration: extraAudioDuration || target.audioDuration
+      };
+      if (target.status === 'wishlist') {
+        patch.status = 'unread';
+        patch.acquisitionDate = new Date().toISOString().slice(0, 10);
+      }
+      actions.updateBook(existingBookId, patch, false);
+      actions.openBookDetail(existingBookId);
+      showToast(`Novo formato adicionado a "${target.title}"!`);
+    },
+
+    updateBook(bookId, patch, keepDetailOpen) {
+      let updated = null;
+      state.books = state.books.map(b => {
+        if (b.id === bookId) {
+          updated = { ...b, ...patch };
+          return updated;
+        }
+        return b;
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (keepDetailOpen && updated) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalBook.renderDetail(dialog, updated, actions);
+      }
+      if (updated) showToast(`"${updated.title}" atualizado!`);
+    },
+
+    deleteBook(bookId) {
+      const target = state.books.find(b => b.id === bookId);
+      state.books = state.books.filter(b => b.id !== bookId);
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (target) showToast(`"${target.title}" removido da biblioteca.`);
+    },
+
+    acquireWishlistBook(bookId) {
+      const target = state.books.find(b => b.id === bookId);
+      if (!target) return;
+      const desired = target.wishlistDesiredFormat || 'physical_paperback';
+      const nextFormats = target.formats && target.formats.length > 0
+        ? [...new Set([...target.formats, desired])]
+        : [desired];
+      actions.updateBook(bookId, {
+        status: 'unread',
+        formats: nextFormats,
+        acquisitionDate: new Date().toISOString().slice(0, 10)
+      }, false);
+      showToast(`"${target.title}" movido para o seu acervo!`);
+    },
+
+    reorderBooksManual(visibleOrderedIds, sourceId, targetId, insertAfter) {
+      const ids = visibleOrderedIds.filter(id => id !== sourceId);
+      const targetIdx = ids.indexOf(targetId);
+      if (targetIdx === -1) return;
+      const insertIdx = insertAfter ? targetIdx + 1 : targetIdx;
+      ids.splice(insertIdx, 0, sourceId);
+
+      const remaining = state.books
+        .filter(b => !ids.includes(b.id))
+        .sort((a, b) => (a.manualOrder ?? 9999) - (b.manualOrder ?? 9999))
+        .map(b => b.id);
+      const fullOrder = [...ids, ...remaining];
+      const orderMap = new Map(fullOrder.map((id, idx) => [id, idx]));
+
+      state.books = state.books.map(b => ({
+        ...b,
+        manualOrder: orderMap.has(b.id) ? orderMap.get(b.id) : b.manualOrder
+      }));
+      state.prefs = { ...state.prefs, shelfSort: 'manual' };
+
+      Storage.saveBooks(state.books);
+      Storage.savePrefs(state.prefs);
+      renderActiveView();
+      showToast('Ordem manual da estante salva!');
+    },
+
+    // ---- Series Meta, Shared Reading Sync & Custom Collections ----
+    updateSeriesMeta(seriesKey, metaPatch, applyToVolumes, newlyCreatedPartners) {
+      state.seriesMeta = {
+        ...state.seriesMeta,
+        [seriesKey]: { ...(state.seriesMeta[seriesKey] || {}), ...metaPatch }
+      };
+      Storage.saveSeriesMeta(state.seriesMeta);
+
+      const allNewPartners = [...(newlyCreatedPartners || []), ...(metaPatch.readingPartners || [])].filter(Boolean);
+      if (allNewPartners.length > 0) {
+        state.readingPartners = [...new Set([...state.readingPartners, ...allNewPartners])];
+        Storage.saveReadingPartners(state.readingPartners);
+      }
+
+      if (applyToVolumes) {
+        state.books = state.books.map(b => {
+          if (!b.seriesName || b.seriesName.trim().toLowerCase() !== seriesKey) return b;
+          return {
+            ...b,
+            readingMode: metaPatch.readingMode === 'shared' ? 'shared' : 'individual',
+            readingPartners: metaPatch.readingMode === 'shared' ? [...(metaPatch.readingPartners || [])] : []
+          };
+        });
+        Storage.saveBooks(state.books);
+      }
+
+      renderActiveView();
+      showToast(applyToVolumes ? 'Configurações da saga aplicadas a todos os volumes!' : 'Configurações da saga salvas!');
+    },
+
+    addCustomCollection(name) {
+      if (state.collections.includes(name)) {
+        showToast('Essa coleção já existe.');
+        return;
+      }
+      state.collections = [...state.collections, name];
+      Storage.saveCollections(state.collections);
+      renderActiveView();
+      showToast(`Coleção "${name}" criada!`);
+    },
+
+    deleteCustomCollection(name) {
+      state.collections = state.collections.filter(c => c !== name);
+      state.books = state.books.map(b => ({
+        ...b,
+        collections: (b.collections || []).filter(c => c !== name)
+      }));
+      Storage.saveCollections(state.collections);
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(`Coleção "${name}" removida.`);
+    },
+
+    toggleBookInCollection(bookId, colName, add) {
+      state.books = state.books.map(b => {
+        if (b.id !== bookId) return b;
+        const current = b.collections || [];
+        const next = add ? [...new Set([...current, colName])] : current.filter(c => c !== colName);
+        return { ...b, collections: next };
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(add ? `Livro adicionado à coleção "${colName}"!` : `Livro removido de "${colName}".`);
+    },
+
+    // ---- Upcoming Releases (Radar / Pre-order) ----
+    addUpcomingRelease(rel) {
+      state.upcomingReleases = [...state.upcomingReleases, rel];
+      Storage.saveUpcoming(state.upcomingReleases);
+      renderActiveView();
+      showToast(`"${rel.title}" adicionado ao Radar de Lançamentos!`);
+    },
+
+    toggleUpcomingPreorder(relId) {
+      state.upcomingReleases = state.upcomingReleases.map(r =>
+        r.id === relId ? { ...r, preOrdered: !r.preOrdered } : r
+      );
+      Storage.saveUpcoming(state.upcomingReleases);
+      renderActiveView();
+      showToast('Status de pré-venda atualizado!');
+    },
+
+    deleteUpcomingRelease(relId) {
+      state.upcomingReleases = state.upcomingReleases.filter(r => r.id !== relId);
+      Storage.saveUpcoming(state.upcomingReleases);
+      renderActiveView();
+      showToast('Lançamento removido do radar.');
+    },
+
+    promoteUpcomingToLibrary(relId) {
+      const rel = state.upcomingReleases.find(r => r.id === relId);
+      if (!rel) return;
+      const newBook = M.normalizeBook({
+        id: M.generateId(),
+        title: rel.title,
+        author: rel.author,
+        publisher: rel.publisher,
+        year: rel.expectedDate ? Number(rel.expectedDate.slice(0, 4)) : new Date().getFullYear(),
+        status: 'unread',
+        formats: [rel.desiredFormat || 'physical_hardcover'],
+        seriesType: rel.seriesName ? 'saga' : 'standalone',
+        seriesName: rel.seriesName || '',
+        volumeNumber: rel.volumeNumber || null,
+        acquisitionDate: new Date().toISOString().slice(0, 10),
+        acquisitionSource: 'bought',
+        purchaseLocation: rel.store || (rel.preOrdered ? 'Pré-venda' : ''),
+        notes: rel.notes || '',
+        manualOrder: state.books.length
+      });
+      state.books = [...state.books, newBook];
+      state.upcomingReleases = state.upcomingReleases.filter(r => r.id !== relId);
+      Storage.saveBooks(state.books);
+      Storage.saveUpcoming(state.upcomingReleases);
+      renderActiveView();
+      showToast(`"${newBook.title}" chegou e foi movido para o seu acervo!`);
+    },
+
+    importBooks(importedBooks, replace) {
+      if (replace) {
+        state.books = importedBooks.map((b, idx) => ({ ...b, manualOrder: idx }));
+      } else {
+        const existingIds = new Set(state.books.map(b => b.id));
+        const toAdd = importedBooks.map((b, idx) => ({
+          ...b,
+          id: existingIds.has(b.id) ? M.generateId() : b.id,
+          manualOrder: state.books.length + idx
+        }));
+        state.books = [...state.books, ...toAdd];
+      }
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(`${importedBooks.length} livro(s) importado(s) com sucesso!`);
+    },
+
+    // ---- Desafios & Metas ----
+    openChallengeCreator(mode, existingItem) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderCreator(dialog, mode || 'goal', existingItem || null, state, actions);
+      openModal();
+    },
+
+    openGoalDetail(goalId, focusHistory) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderGoalDetail(dialog, goalId, state, actions, Boolean(focusHistory));
+      openModal();
+    },
+
+    openPresetChallengeDetail(presetId) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderPresetDetail(dialog, presetId, state, actions);
+      openModal();
+    },
+
+    openCustomChallengeDetail(chId) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderCustomDetail(dialog, chId, state, actions);
+      openModal();
+    },
+
+    saveGoal(goalObj, isEdit) {
+      if (isEdit) {
+        state.goals = state.goals.map(g => (g.id === goalObj.id ? goalObj : g));
+        showToast(`Meta "${goalObj.title}" atualizada!`);
+      } else {
+        state.goals = [...state.goals, goalObj];
+        showToast(`Meta "${goalObj.title}" criada!`);
+      }
+      Storage.saveGoals(state.goals);
+      renderActiveView();
+    },
+
+    deleteGoal(goalId) {
+      state.goals = state.goals.filter(g => g.id !== goalId);
+      Storage.saveGoals(state.goals);
+      renderActiveView();
+      showToast('Meta excluída.');
+    },
+
+    toggleGoalBook(goalId, bookId, add) {
+      state.goals = state.goals.map(g => {
+        if (g.id !== goalId) return g;
+        const cur = g.linkedBookIds || [];
+        const next = add ? [...new Set([...cur, bookId])] : cur.filter(id => id !== bookId);
+        return { ...g, linkedBookIds: next };
+      });
+      Storage.saveGoals(state.goals);
+      renderActiveView();
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderGoalDetail(dialog, goalId, state, actions);
+    },
+
+    updatePresetConfig(patch, reopenPresetId) {
+      state.challenges = {
+        ...state.challenges,
+        presetConfig: { ...(state.challenges.presetConfig || {}), ...patch }
+      };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      if (reopenPresetId) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalChallenge.renderPresetDetail(dialog, reopenPresetId, state, actions);
+      }
+    },
+
+    togglePresetBook(presetId, bookId, add) {
+      const curLinks = (state.challenges.presetLinks && state.challenges.presetLinks[presetId]) || [];
+      const nextLinks = add ? [...new Set([...curLinks, bookId])] : curLinks.filter(id => id !== bookId);
+      state.challenges = {
+        ...state.challenges,
+        presetLinks: { ...(state.challenges.presetLinks || {}), [presetId]: nextLinks }
+      };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderPresetDetail(dialog, presetId, state, actions);
+    },
+
+    saveCustomChallenge(chObj, isEdit) {
+      const list = (state.challenges && state.challenges.custom) || [];
+      const next = isEdit ? list.map(c => (c.id === chObj.id ? chObj : c)) : [...list, chObj];
+      state.challenges = { ...state.challenges, custom: next };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      showToast(isEdit ? `Desafio "${chObj.title}" atualizado!` : `Desafio "${chObj.title}" criado!`);
+    },
+
+    deleteCustomChallenge(chId) {
+      const list = (state.challenges && state.challenges.custom) || [];
+      state.challenges = { ...state.challenges, custom: list.filter(c => c.id !== chId) };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      showToast('Desafio personalizado excluído.');
+    },
+
+    toggleCustomChallengeBook(chId, bookId, add) {
+      const list = (state.challenges && state.challenges.custom) || [];
+      state.challenges = {
+        ...state.challenges,
+        custom: list.map(c => {
+          if (c.id !== chId) return c;
+          const cur = c.linkedBookIds || [];
+          return { ...c, linkedBookIds: add ? [...new Set([...cur, bookId])] : cur.filter(id => id !== bookId) };
+        })
+      };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderCustomDetail(dialog, chId, state, actions);
+    },
+
+    updateCustomChecklistItem(chId, itemId, patch) {
+      const list = (state.challenges && state.challenges.custom) || [];
+      state.challenges = {
+        ...state.challenges,
+        custom: list.map(c => {
+          if (c.id !== chId) return c;
+          return {
+            ...c,
+            checklist: (c.checklist || []).map(it => (it.id === itemId ? { ...it, ...patch } : it))
+          };
+        })
+      };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallenge.renderCustomDetail(dialog, chId, state, actions);
+    },
+
+    resetDemoData() {
+      const reset = Storage.resetToMockData();
+      state.books = reset.books;
+      state.seriesMeta = reset.seriesMeta;
+      state.collections = reset.collections;
+      state.upcomingReleases = reset.upcoming;
+      state.authorsMeta = reset.authorsMeta;
+      state.goals = reset.goals;
+      state.challenges = reset.challenges;
+      state.readingPartners = reset.readingPartners;
+      renderActiveView();
+      showToast('Dados de demonstração restaurados!');
+    },
+
+    showToast
+  };
+
+  function hydrateStaticIcons() {
+    const logoDesk = document.getElementById('brand-logo-icon');
+    const logoMob = document.getElementById('brand-logo-mobile');
+    if (logoDesk) logoDesk.innerHTML = icon('bookOpen', 21);
+    if (logoMob) logoMob.innerHTML = icon('bookOpen', 17);
+
+    document.querySelectorAll('[data-icon]').forEach(el => {
+      const name = el.dataset.icon;
+      const size = el.closest('.mobile-bottom-nav') ? 19 : 18;
+      el.innerHTML = icon(name, size);
+    });
+  }
+
+  function init() {
+    hydrateStaticIcons();
+    state.books = Storage.loadBooks();
+    state.prefs = Storage.loadPrefs();
+    state.seriesMeta = Storage.loadSeriesMeta();
+    state.collections = Storage.loadCollections();
+    state.upcomingReleases = Storage.loadUpcoming();
+    state.authorsMeta = Storage.loadAuthorsMeta();
+    state.goals = Storage.loadGoals();
+    state.challenges = Storage.loadChallenges();
+    state.readingPartners = Storage.loadReadingPartners();
+
+    // Verifica virada automática de ciclos em metas recorrentes (anual/mensal/semestral)
+    let goalsRolled = false;
+    state.goals = state.goals.map(g => {
+      const cycle = window.LibApp.ViewChallenges.resolveGoalCycle(g);
+      if (!cycle.isRecurring) return g;
+      if (!g.lastCycleKey) {
+        goalsRolled = true;
+        return { ...g, lastCycleKey: cycle.cycleKey, startDate: cycle.startDate, deadlineDate: cycle.deadlineDate };
+      }
+      if (g.lastCycleKey !== cycle.cycleKey) {
+        goalsRolled = true;
+        const prevEval = window.LibApp.ViewChallenges.evaluateGoal(g, state.books);
+        const history = Array.isArray(g.cycleHistory) ? [...g.cycleHistory] : [];
+        if (!history.some(h => h.periodKey === g.lastCycleKey)) {
+          history.unshift({
+            periodKey: g.lastCycleKey,
+            label: `Ciclo ${g.lastCycleKey}`,
+            booksCount: prevEval.booksCount,
+            targetBooks: prevEval.targetBooks,
+            pagesCount: prevEval.pagesCount,
+            targetPages: prevEval.targetPages,
+            completed: prevEval.booksCount >= prevEval.targetBooks
+          });
+        }
+        return {
+          ...g,
+          lastCycleKey: cycle.cycleKey,
+          startDate: cycle.startDate,
+          deadlineDate: cycle.deadlineDate,
+          linkedBookIds: [],
+          cycleHistory: history
+        };
+      }
+      return g;
+    });
+    if (goalsRolled) Storage.saveGoals(state.goals);
+
+    applyTheme(state.prefs.theme || 'light');
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => actions.navigate(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-add-book-sidebar').addEventListener('click', () => actions.openAddBook());
+    document.getElementById('btn-add-book-mobile').addEventListener('click', () => actions.openAddBook());
+
+    const toggleTheme = () => {
+      const next = state.prefs.theme === 'dark' ? 'light' : 'dark';
+      actions.updatePrefs({ theme: next });
+    };
+    document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+    document.getElementById('btn-theme-toggle-mobile').addEventListener('click', toggleTheme);
+
+    const backdrop = document.getElementById('modal-backdrop');
+    backdrop.addEventListener('click', e => {
+      if (e.target === backdrop) closeModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !backdrop.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.activeTab !== 'home') return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderActiveView(), 160);
+    });
+
+    renderActiveView();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+
+  return { state, actions };
+})();

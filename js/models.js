@@ -1,0 +1,953 @@
+/* ============================================================
+   BIBLIOTHECA — Modelo de Dados, Constantes e Lógica de Domínio
+   ============================================================ */
+window.LibApp = window.LibApp || {};
+
+window.LibApp.Models = (function () {
+  const STATUS_OPTIONS = [
+    { id: 'unread', label: 'No acervo — Não lido', shortLabel: 'Não lido', color: '#b45309', owned: true, former: false },
+    { id: 'read', label: 'No acervo — Lido', shortLabel: 'Lido', color: '#3f6212', owned: true, former: false },
+    { id: 'abandoned', label: 'Abandonado', shortLabel: 'Abandonado', color: '#78716c', owned: true, former: false },
+    { id: 'loaned', label: 'Emprestado', shortLabel: 'Emprestado', color: '#92400e', owned: true, former: false },
+    { id: 'wishlist', label: 'Lista de desejos (Ainda não possuo)', shortLabel: 'Desejado', color: '#881337', owned: false, former: false },
+    { id: 'former_sold', label: 'Já foi meu — Vendido', shortLabel: 'Vendido', color: '#854d0e', owned: false, former: true },
+    { id: 'former_donated', label: 'Já foi meu — Doado', shortLabel: 'Doado', color: '#4d7c0f', owned: false, former: true },
+    { id: 'former_lost', label: 'Já foi meu — Perdido', shortLabel: 'Perdido', color: '#7f1d1d', owned: false, former: true }
+  ];
+
+  const FORMAT_OPTIONS = [
+    { id: 'physical_paperback', label: 'Físico — Capa comum', shortLabel: 'Capa comum', group: 'physical', badge: 'Físico', icon: 'book' },
+    { id: 'physical_hardcover', label: 'Físico — Capa dura', shortLabel: 'Capa dura', group: 'physical', badge: 'Capa dura', icon: 'book' },
+    { id: 'physical_box', label: 'Físico — Box / Coleção', shortLabel: 'Box', group: 'physical', badge: 'Box', icon: 'box' },
+    { id: 'digital_pdf', label: 'Digital — PDF', shortLabel: 'PDF', group: 'digital', badge: 'PDF', icon: 'fileText' },
+    { id: 'digital_epub', label: 'Digital — EPUB', shortLabel: 'EPUB', group: 'digital', badge: 'EPUB', icon: 'tablet' },
+    { id: 'digital_kindle', label: 'Digital — MOBI / AZW3 / Kindle', shortLabel: 'Kindle', group: 'digital', badge: 'Kindle', icon: 'tablet' },
+    { id: 'audiobook', label: 'Audiolivro — MP3 / M4B / Áudio', shortLabel: 'Áudio', group: 'audio', badge: 'Áudio', icon: 'headphones' },
+    { id: 'other', label: 'Outro', shortLabel: 'Outro', group: 'other', badge: 'Outro', icon: 'bookmark' }
+  ];
+
+  const ACQUISITION_SOURCES = [
+    { id: 'bought', label: 'Comprado', icon: 'shoppingBag' },
+    { id: 'gift', label: 'Ganhado de presente', icon: 'heart' },
+    { id: 'traded', label: 'Trocado', icon: 'shuffle' },
+    { id: 'book_club_box', label: 'Recebido em box de clube do livro', icon: 'box' }
+  ];
+
+  const SERIES_TYPES = [
+    { id: 'standalone', label: 'Volume único', defaultTotal: 1 },
+    { id: 'duology', label: 'Duologia', defaultTotal: 2 },
+    { id: 'trilogy', label: 'Trilogia', defaultTotal: 3 },
+    { id: 'saga', label: 'Saga / Série', defaultTotal: null }
+  ];
+
+  const SERIES_RELEASE_STATUSES = [
+    { id: 'completed', label: 'Finalizada pelo autor', color: '#3f6212' },
+    { id: 'ongoing', label: 'Em andamento', color: '#b45309' },
+    { id: 'discontinued_br', label: 'Interrompida pela editora no Brasil', color: '#881337' }
+  ];
+
+  const WISHLIST_PRIORITIES = [
+    { id: 'this_month', label: 'Comprar neste mês', color: '#881337' },
+    { id: 'this_semester', label: 'Neste semestre', color: '#b45309' },
+    { id: 'this_year', label: 'Neste ano', color: '#92400e' },
+    { id: 'no_rush', label: 'Sem pressa', color: '#64748b' }
+  ];
+
+  const GENRE_SUGGESTIONS = [
+    'Ficção Literária', 'Fantasia', 'Ficção Científica', 'Romance',
+    'Suspense / Thriller', 'Clássicos', 'Realismo Mágico', 'Ficção Histórica',
+    'Não Ficção', 'Biografia / Memórias', 'Poesia', 'Terror / Horror',
+    'Contos / Crônicas', 'Filosofia / Sociologia', 'HQ / Mangá'
+  ];
+
+  const LANGUAGE_SUGGESTIONS = [
+    'Português', 'Inglês', 'Espanhol', 'Francês', 'Italiano', 'Alemão', 'Japonês', 'Coreano'
+  ];
+
+  const COLOR_PRESETS = [
+    { hex: '#7f1d1d', name: 'Bordô Escuro' },
+    { hex: '#b91c1c', name: 'Vermelho Carmesim' },
+    { hex: '#dc2626', name: 'Vermelho Vivo' },
+    { hex: '#e11d48', name: 'Rosa Coral' },
+    { hex: '#db2777', name: 'Magenta' },
+    { hex: '#ea580c', name: 'Laranja Queimado' },
+    { hex: '#b45309', name: 'Bronze' },
+    { hex: '#c9a227', name: 'Dourado Antigo' },
+    { hex: '#eab308', name: 'Amarelo' },
+    { hex: '#ca8a04', name: 'Ocre' },
+    { hex: '#4d7c0f', name: 'Verde Musgo' },
+    { hex: '#15803d', name: 'Verde Floresta' },
+    { hex: '#10b981', name: 'Verde Esmeralda' },
+    { hex: '#0d9488', name: 'Verde Petróleo' },
+    { hex: '#0284c7', name: 'Azul Turquesa' },
+    { hex: '#1d4ed8', name: 'Azul Marinho' },
+    { hex: '#4f46e5', name: 'Índigo' },
+    { hex: '#7c3aed', name: 'Roxo Violeta' },
+    { hex: '#78350f', name: 'Marrom Café' },
+    { hex: '#1e293b', name: 'Preto / Grafite' },
+    { hex: '#64748b', name: 'Cinza Ardósia' },
+    { hex: '#e7dcc8', name: 'Marfim / Creme' }
+  ];
+
+  const COLOR_FAMILIES = [
+    { id: 'red', label: 'Vermelho / Bordô', swatch: '#881337', order: 1 },
+    { id: 'orange', label: 'Laranja / Bronze', swatch: '#b45309', order: 2 },
+    { id: 'yellow', label: 'Amarelo / Dourado', swatch: '#c9a227', order: 3 },
+    { id: 'green', label: 'Verde / Musgo', swatch: '#3f6212', order: 4 },
+    { id: 'blue', label: 'Azul', swatch: '#1d4ed8', order: 5 },
+    { id: 'purple', label: 'Roxo / Índigo', swatch: '#6d28d9', order: 6 },
+    { id: 'pink', label: 'Rosa / Magenta', swatch: '#be185d', order: 7 },
+    { id: 'brown', label: 'Marrom / Terra', swatch: '#78350f', order: 8 },
+    { id: 'dark', label: 'Preto / Cinza', swatch: '#334155', order: 9 },
+    { id: 'light', label: 'Marfim / Branco', swatch: '#e7dcc8', order: 10 }
+  ];
+
+  const GOAL_DURATION_TYPES = [
+    { id: 'recurring_annual', label: 'Meta Anual Recorrente (reinicia 1º jan)', shortLabel: 'Recorrente anual', recurring: true },
+    { id: 'recurring_monthly', label: 'Meta Mensal Recorrente (reinicia todo mês)', shortLabel: 'Recorrente mensal', recurring: true },
+    { id: 'recurring_semestral', label: 'Meta Semestral Recorrente (reinicia jan/jul)', shortLabel: 'Recorrente semestral', recurring: true },
+    { id: 'specific_dates', label: 'Data Única / Prazo Específico (início e fim)', shortLabel: 'Prazo específico', recurring: false },
+    { id: 'duration_count', label: 'Contagem por Dias ou Meses', shortLabel: 'Duração personalizada', recurring: false },
+    { id: 'continuous', label: 'Sem prazo (Contínua)', shortLabel: 'Sem prazo (Contínua)', recurring: false }
+  ];
+
+  const READING_MODES = [
+    { id: 'individual', label: 'Individual' },
+    { id: 'shared', label: 'Leitura Conjunta (em grupo/dupla)' }
+  ];
+
+  function formatReadingBadgeText(readingMode, partners, isRead) {
+    if (readingMode !== 'shared') return '';
+    const list = Array.isArray(partners) ? partners.filter(Boolean) : [];
+    if (list.length === 0) return 'Leitura Conjunta';
+    if (list.length === 1) return `${isRead ? 'Lida com' : 'Com'} ${list[0]}`;
+    return `Conjunta • ${list.length} pessoas`;
+  }
+
+  function addDurationToDate(startStr, value, unit) {
+    const base = startStr ? new Date(startStr + 'T12:00:00') : new Date();
+    if (Number.isNaN(base.getTime())) return '';
+    const n = Math.max(1, Number(value) || 1);
+    const end = new Date(base.getTime());
+    if (unit === 'months') {
+      end.setMonth(end.getMonth() + n);
+    } else {
+      end.setDate(end.getDate() + n);
+    }
+    const y = end.getFullYear();
+    const m = String(end.getMonth() + 1).padStart(2, '0');
+    const d = String(end.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function getStatusMeta(statusId) {
+    return STATUS_OPTIONS.find(s => s.id === statusId) || STATUS_OPTIONS[0];
+  }
+
+  function getFormatMeta(formatId) {
+    return FORMAT_OPTIONS.find(f => f.id === formatId) || FORMAT_OPTIONS[FORMAT_OPTIONS.length - 1];
+  }
+
+  function getPriorityMeta(priorityId) {
+    return WISHLIST_PRIORITIES.find(p => p.id === priorityId) || WISHLIST_PRIORITIES[3];
+  }
+
+  function getAcquisitionSourceMeta(sourceId) {
+    return ACQUISITION_SOURCES.find(s => s.id === sourceId) || ACQUISITION_SOURCES[0];
+  }
+
+  function getSeriesReleaseMeta(statusId) {
+    return SERIES_RELEASE_STATUSES.find(s => s.id === statusId) || SERIES_RELEASE_STATUSES[0];
+  }
+
+  function isFormer(book) {
+    return book.status === 'former_sold' || book.status === 'former_donated' || book.status === 'former_lost';
+  }
+
+  function isOwned(book) {
+    return book.status !== 'wishlist' && !isFormer(book);
+  }
+
+  function hasFormatGroup(book, group) {
+    const formats = Array.isArray(book.formats) ? book.formats : [];
+    return formats.some(fId => {
+      const meta = FORMAT_OPTIONS.find(f => f.id === fId);
+      return meta && meta.group === group;
+    });
+  }
+
+  // ---- Color utilities (Hex -> RGB -> HSL -> Rainbow Sort & Dominant Color Extractor) ----
+  function hexToRgb(hex) {
+    const clean = (hex || '#64748b').replace('#', '').trim();
+    const full = clean.length === 3
+      ? clean.split('').map(c => c + c).join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+    const num = parseInt(full, 16);
+    if (Number.isNaN(num)) return { r: 100, g: 116, b: 139 };
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const toHex = n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+    return '#' + toHex(r) + toHex(g) + toHex(b);
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h *= 60;
+    }
+    return { h, s: s * 100, l: l * 100 };
+  }
+
+  function hexToHsl(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    return rgbToHsl(r, g, b);
+  }
+
+  function getContrastText(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+    return yiq >= 158 ? '#1c1917' : '#fafaf9';
+  }
+
+  function getRainbowSortScore(hex) {
+    const { h, s, l } = hexToHsl(hex);
+    if (s < 16 || l > 88) {
+      if (l > 75) return 400 + (100 - l);
+      return 500 + (100 - l);
+    }
+    if (l < 15) return 550 + (100 - l);
+    const adjustedH = h >= 352 ? h - 352 : h + 8;
+    return adjustedH + (100 - l) * 0.01;
+  }
+
+  function getColorFamily(hex) {
+    const { h, s, l } = hexToHsl(hex);
+    if (l >= 83 && s < 35) return 'light';
+    if (l <= 20 && s < 30) return 'dark';
+    if (s < 15) return l > 65 ? 'light' : 'dark';
+    if (h >= 15 && h <= 42 && l < 36) return 'brown';
+    if (h < 14 || h >= 350) return 'red';
+    if (h >= 14 && h < 40) return 'orange';
+    if (h >= 40 && h < 66) return 'yellow';
+    if (h >= 66 && h < 168) return 'green';
+    if (h >= 168 && h < 248) return 'blue';
+    if (h >= 248 && h < 312) return 'purple';
+    return 'pink';
+  }
+
+  function getColorFamilyMeta(familyId) {
+    return COLOR_FAMILIES.find(c => c.id === familyId) || COLOR_FAMILIES[8];
+  }
+
+  // Extract dominant color from an Image element or URL/DataURL via Canvas API
+  function extractDominantColorFromImage(imageSrc) {
+    return new Promise((resolve, reject) => {
+      if (!imageSrc) return reject(new Error('Sem imagem'));
+      const img = new Image();
+      if (!imageSrc.startsWith('data:')) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => {
+        try {
+          const size = 48;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, size, size);
+          const pixels = ctx.getImageData(0, 0, size, size).data;
+
+          // Quantize colors into 24-step buckets, favoring saturated non-extreme tones like Color Thief
+          const buckets = new Map();
+          const allBuckets = new Map();
+
+          for (let i = 0; i < pixels.length; i += 4) {
+            const a = pixels[i + 3];
+            if (a < 180) continue;
+            const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+            const qr = Math.round(r / 24) * 24;
+            const qg = Math.round(g / 24) * 24;
+            const qb = Math.round(b / 24) * 24;
+            const key = `${qr},${qg},${qb}`;
+
+            const curAll = allBuckets.get(key) || { r: 0, g: 0, b: 0, count: 0, score: 0 };
+            curAll.r += r; curAll.g += g; curAll.b += b; curAll.count += 1; curAll.score += 1;
+            allBuckets.set(key, curAll);
+
+            const hsl = rgbToHsl(r, g, b);
+            // Skip near-white and near-black washout when better chromatic colors exist
+            if (hsl.l > 92 || hsl.l < 8) continue;
+            const weight = 1 + (hsl.s / 100) * 1.8;
+            const cur = buckets.get(key) || { r: 0, g: 0, b: 0, count: 0, score: 0 };
+            cur.r += r; cur.g += g; cur.b += b; cur.count += 1; cur.score += weight;
+            buckets.set(key, cur);
+          }
+
+          const source = buckets.size > 0 ? buckets : allBuckets;
+          let best = null;
+          source.forEach(entry => {
+            if (!best || entry.score > best.score) best = entry;
+          });
+          if (!best || best.count === 0) return reject(new Error('Não foi possível analisar pixels'));
+          resolve(rgbToHex(best.r / best.count, best.g / best.count, best.b / best.count));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error('Falha ao carregar imagem para extração de cor'));
+      img.src = imageSrc;
+    });
+  }
+
+  // ---- Duplicate Detection (Fuzzy title similarity) ----
+  function normalizeForSearch(str) {
+    return (str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function findPotentialDuplicates(title, allBooks, excludeBookId) {
+    const clean = normalizeForSearch(title);
+    if (clean.length < 3) return [];
+    const tokens = clean.split(' ').filter(w => w.length >= 2);
+
+    return allBooks.filter(b => {
+      if (excludeBookId && b.id === excludeBookId) return false;
+      if (isFormer(b)) return false;
+      const other = normalizeForSearch(b.title);
+      if (!other) return false;
+      if (other === clean) return true;
+      if (clean.length >= 5 && (other.includes(clean) || clean.includes(other))) return true;
+      if (tokens.length >= 2) {
+        const otherTokens = new Set(other.split(' ').filter(w => w.length >= 2));
+        const shared = tokens.filter(t => otherTokens.has(t)).length;
+        const ratio = shared / Math.max(tokens.length, otherTokens.size);
+        if (ratio >= 0.6) return true;
+      }
+      return false;
+    });
+  }
+
+  // ---- Stale Books (Encalhados) ----
+  function getMonthsSince(dateStr) {
+    if (!dateStr) return 0;
+    const d = new Date(dateStr + 'T12:00:00');
+    if (Number.isNaN(d.getTime())) return 0;
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    if (diffMs <= 0) return 0;
+    return diffMs / (1000 * 60 * 60 * 24 * 30.4375);
+  }
+
+  function isBookStale(book, thresholdMonths) {
+    if (book.status !== 'unread') return false;
+    if (!book.acquisitionDate) return false;
+    return getMonthsSince(book.acquisitionDate) >= (thresholdMonths || 12);
+  }
+
+  function formatTimeStale(dateStr) {
+    const months = Math.floor(getMonthsSince(dateStr));
+    if (months < 1) return 'menos de 1 mês';
+    const years = Math.floor(months / 12);
+    const rem = months % 12;
+    if (years === 0) return `${rem} ${rem === 1 ? 'mês' : 'meses'}`;
+    if (rem === 0) return `${years} ${years === 1 ? 'ano' : 'anos'}`;
+    return `${years} ${years === 1 ? 'ano' : 'anos'} e ${rem} ${rem === 1 ? 'mês' : 'meses'}`;
+  }
+
+  function getDaysUntil(dateStr) {
+    if (!dateStr) return null;
+    const target = new Date(dateStr + 'T12:00:00');
+    if (Number.isNaN(target.getTime())) return null;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+    return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  }
+
+  // ---- Smart Raffle Eligibility (Mandatory Series Prerequisite Rule) ----
+  function evaluateRaffleEligibility(allBooks) {
+    const unreadBooks = allBooks.filter(b => b.status === 'unread');
+    const eligible = [];
+    const excluded = [];
+
+    const seriesMap = new Map();
+    allBooks.filter(b => !isFormer(b)).forEach(b => {
+      if (b.seriesName && b.seriesName.trim() && b.seriesType !== 'standalone') {
+        const key = b.seriesName.trim().toLowerCase();
+        if (!seriesMap.has(key)) seriesMap.set(key, []);
+        seriesMap.get(key).push(b);
+      }
+    });
+
+    unreadBooks.forEach(book => {
+      const hasSeries = book.seriesName && book.seriesName.trim() && book.seriesType !== 'standalone';
+      const vol = Number(book.volumeNumber) || 0;
+      const isMainIntegerVol = vol > 1 && Number.isInteger(vol);
+
+      if (hasSeries && vol > 1) {
+        const key = book.seriesName.trim().toLowerCase();
+        const siblings = seriesMap.get(key) || [];
+        const missingOrUnreadVols = [];
+
+        const maxPrev = isMainIntegerVol ? vol - 1 : Math.floor(vol);
+        for (let prevVol = 1; prevVol <= maxPrev; prevVol++) {
+          const prevBook = siblings.find(s => Number(s.volumeNumber) === prevVol);
+          if (!prevBook || prevBook.status !== 'read') {
+            missingOrUnreadVols.push({
+              volume: prevVol,
+              title: prevBook ? prevBook.title : `Vol. ${prevVol}`,
+              status: prevBook ? getStatusMeta(prevBook.status).shortLabel : 'Não está na biblioteca'
+            });
+          }
+        }
+
+        if (missingOrUnreadVols.length > 0) {
+          excluded.push({
+            book,
+            reason: missingOrUnreadVols
+              .map(m => `Vol. ${m.volume} (${m.title}) — ${m.status}`)
+              .join('; ')
+          });
+          return;
+        }
+      }
+
+      eligible.push(book);
+    });
+
+    return { unreadBooks, eligible, excluded };
+  }
+
+  // ---- Series, Universes & Authors Grouping ----
+  function groupSeries(allBooks, seriesMetaMap, orderMode) {
+    const metaMap = seriesMetaMap || {};
+    const mode = orderMode || 'reading'; // 'reading' | 'publication' | 'recommended'
+    const map = new Map();
+
+    allBooks.filter(b => !isFormer(b)).forEach(b => {
+      if (!b.seriesName || !b.seriesName.trim() || b.seriesType === 'standalone') return;
+      const key = b.seriesName.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: b.seriesName.trim(),
+          type: b.seriesType || 'saga',
+          author: b.author,
+          genre: b.genre,
+          universe: b.universe || '',
+          totalVolumes: Number(b.seriesTotalVolumes) || 0,
+          books: []
+        });
+      }
+      const entry = map.get(key);
+      entry.books.push(b);
+      if (Number(b.seriesTotalVolumes) > entry.totalVolumes) {
+        entry.totalVolumes = Number(b.seriesTotalVolumes);
+      }
+      if (b.universe && !entry.universe) entry.universe = b.universe;
+      if (b.seriesType && b.seriesType !== 'standalone') entry.type = b.seriesType;
+    });
+
+    function getOrderValue(book, modeName) {
+      if (modeName === 'publication') {
+        if (book.publicationOrder !== null && book.publicationOrder !== undefined && book.publicationOrder !== '') {
+          return Number(book.publicationOrder);
+        }
+        return Number(book.year) || Number(book.volumeNumber) || 999;
+      }
+      if (modeName === 'recommended') {
+        if (book.recommendedOrder !== null && book.recommendedOrder !== undefined && book.recommendedOrder !== '') {
+          return Number(book.recommendedOrder);
+        }
+      }
+      if (book.readingOrder !== null && book.readingOrder !== undefined && book.readingOrder !== '') {
+        return Number(book.readingOrder);
+      }
+      return Number(book.volumeNumber) || 999;
+    }
+
+    const result = [];
+    map.forEach(entry => {
+      const mainVols = entry.books.filter(b => Number.isInteger(Number(b.volumeNumber)) && Number(b.volumeNumber) >= 1);
+      const maxMainVol = mainVols.reduce((acc, b) => Math.max(acc, Number(b.volumeNumber) || 0), 0);
+      const typeDefault = (SERIES_TYPES.find(t => t.id === entry.type) || {}).defaultTotal || 0;
+      const expectedTotal = Math.max(entry.totalVolumes || 0, typeDefault, maxMainVol);
+
+      // Build combined slots: existing books (including decimal extras like 0.5 / 1.5) + missing integer main volumes
+      const slots = [];
+      entry.books.forEach(b => {
+        const vol = b.volumeNumber !== null && b.volumeNumber !== undefined ? Number(b.volumeNumber) : null;
+        const isExtra = Boolean(b.isSeriesExtra) || (vol !== null && !Number.isInteger(vol));
+        slots.push({
+          volume: vol,
+          orderVal: getOrderValue(b, mode),
+          isExtra,
+          extraLabel: b.extraLabel || (isExtra ? 'Extra / Novela' : ''),
+          book: b,
+          state: b.status === 'wishlist' ? 'wishlist' : 'owned'
+        });
+      });
+
+      for (let v = 1; v <= expectedTotal; v++) {
+        const hasMain = entry.books.some(b => Number(b.volumeNumber) === v);
+        if (!hasMain) {
+          slots.push({
+            volume: v,
+            orderVal: v,
+            isExtra: false,
+            extraLabel: '',
+            book: null,
+            state: 'missing'
+          });
+        }
+      }
+
+      slots.sort((a, b) => a.orderVal - b.orderVal || (a.volume || 999) - (b.volume || 999));
+
+      // Main counts & extras counts
+      const ownedMainCount = mainVols.filter(isOwned).length;
+      const ownedTotalCount = entry.books.filter(isOwned).length;
+      const readTotalCount = entry.books.filter(b => b.status === 'read').length;
+      const extrasCount = entry.books.filter(b => Boolean(b.isSeriesExtra) || (b.volumeNumber && !Number.isInteger(Number(b.volumeNumber)))).length;
+      const totalDenominator = Math.max(expectedTotal, entry.books.length);
+      const missingCount = Math.max(0, expectedTotal - ownedMainCount);
+
+      const meta = metaMap[entry.key] || { releaseStatus: 'completed', nextVolumeYear: '' };
+
+      result.push({
+        ...entry,
+        expectedTotal,
+        totalDenominator,
+        ownedCount: ownedTotalCount,
+        ownedMainCount,
+        readCount: readTotalCount,
+        extrasCount,
+        missingCount,
+        releaseStatus: meta.releaseStatus || 'completed',
+        nextVolumeYear: meta.nextVolumeYear || '',
+        ownedPct: expectedTotal > 0 ? Math.min(100, Math.round((ownedMainCount / expectedTotal) * 100)) : 0,
+        readPct: totalDenominator > 0 ? Math.min(100, Math.round((readTotalCount / totalDenominator) * 100)) : 0,
+        slots
+      });
+    });
+
+    return result.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  function groupUniverses(allBooks) {
+    const map = new Map();
+    allBooks.filter(b => !isFormer(b) && b.universe && b.universe.trim()).forEach(b => {
+      const key = b.universe.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { key, name: b.universe.trim(), books: [], seriesSet: new Set() });
+      }
+      const entry = map.get(key);
+      entry.books.push(b);
+      if (b.seriesName) entry.seriesSet.add(b.seriesName);
+    });
+    return [...map.values()].map(u => ({
+      ...u,
+      series: [...u.seriesSet],
+      ownedCount: u.books.filter(isOwned).length,
+      readCount: u.books.filter(b => b.status === 'read').length
+    })).sort((a, b) => b.books.length - a.books.length || a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  function getRegisteredAuthors(allBooks, authorsMeta) {
+    const meta = authorsMeta || {};
+    const map = new Map();
+
+    // Primeiro todos os autores cadastrados explicitamente na aba de Autores
+    Object.entries(meta).forEach(([k, prof]) => {
+      if (!prof || !prof.name) return;
+      const key = prof.name.trim().toLowerCase();
+      map.set(key, {
+        key,
+        name: prof.name.trim(),
+        country: prof.country || '',
+        origin: (prof.country || '').toLowerCase() === 'brasil' ? 'national' : 'international',
+        favorite: Boolean(prof.favorite)
+      });
+    });
+
+    // Depois autores presentes em livros já cadastrados
+    (allBooks || []).forEach(b => {
+      if (!b.author || !b.author.trim()) return;
+      const name = b.author.trim();
+      const key = name.toLowerCase();
+      if (!map.has(key)) {
+        const country = b.country || (b.origin === 'national' ? 'Brasil' : '');
+        map.set(key, {
+          key,
+          name,
+          country,
+          origin: b.origin || (country.toLowerCase() === 'brasil' ? 'national' : 'international'),
+          favorite: false
+        });
+      } else if (!map.get(key).country && b.country) {
+        map.get(key).country = b.country;
+      }
+    });
+
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  function stripLeadingArticle(title) {
+    const cleaned = (title || '').trim();
+    const stripped = cleaned.replace(/^(o|a|os|as|um|uma|uns|umas|the|an|el|la|los|las)\s+/i, '').trim();
+    return stripped || cleaned;
+  }
+
+  function getAlphabetLetter(str) {
+    const norm = (str || '')
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase();
+    const m = norm.match(/[A-Z]/);
+    return m ? m[0] : null;
+  }
+
+  function groupAuthors(allBooks) {
+    const owned = allBooks.filter(isOwned);
+    const map = new Map();
+    owned.forEach(b => {
+      const name = (b.author || 'Autor desconhecido').trim();
+      const key = name.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name,
+          country: b.country || (b.origin === 'national' ? 'Brasil' : ''),
+          origin: b.origin,
+          books: []
+        });
+      }
+      map.get(key).books.push(b);
+    });
+
+    return [...map.values()].map(a => {
+      const total = a.books.length;
+      const read = a.books.filter(b => b.status === 'read').length;
+      const unread = total - read;
+      const rated = a.books.filter(b => Number(b.rating) > 0);
+      const avgRating = rated.length > 0
+        ? rated.reduce((s, b) => s + Number(b.rating), 0) / rated.length
+        : 0;
+      const pages = a.books.reduce((s, b) => s + (Number(b.pages) || 0), 0);
+      return {
+        ...a,
+        total,
+        read,
+        unread,
+        readPct: total > 0 ? Math.round((read / total) * 100) : 0,
+        avgRating,
+        pages
+      };
+    }).sort((a, b) => b.total - a.total || b.read - a.read || a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  // ---- Formatting Helpers ----
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function formatDateBR(dateStr) {
+    if (!dateStr) return '—';
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return dateStr;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  function formatCurrencyBRL(value) {
+    const n = Number(value);
+    if (!n || Number.isNaN(n)) return '—';
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function formatRating(rating) {
+    const r = Number(rating) || 0;
+    if (!r) return '—';
+    return r.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(r) ? 0 : 1, maximumFractionDigits: 1 });
+  }
+
+  function renderStarsHtml(rating, size) {
+    const r = Number(rating) || 0;
+    const s = size || 14;
+    const ic = window.LibApp.Icons.icon;
+    if (!r) return '<span class="text-muted">Sem avaliação</span>';
+    let html = '<span class="stars-display" style="color:#c9a227;display:inline-flex;align-items:center;gap:2px">';
+    for (let i = 1; i <= 5; i++) {
+      if (r >= i) html += ic('starFilled', s);
+      else if (r >= i - 0.5) html += ic('starHalf', s);
+      else html += ic('star', s);
+    }
+    html += ` <strong style="color:var(--text-primary);margin-left:4px">${formatRating(r)}/5</strong></span>`;
+    return html;
+  }
+
+  function generateId(prefix) {
+    return (prefix || 'bk_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  // ---- CSV & JSON Export/Import ----
+  function exportToJSON(books, extras) {
+    return JSON.stringify({
+      app: 'Bibliotheca - Gerenciador de Biblioteca Pessoal',
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      totalBooks: books.length,
+      books,
+      seriesMeta: (extras && extras.seriesMeta) || {},
+      collections: (extras && extras.collections) || [],
+      upcomingReleases: (extras && extras.upcomingReleases) || [],
+      authorsMeta: (extras && extras.authorsMeta) || {},
+      goals: (extras && extras.goals) || [],
+      challenges: (extras && extras.challenges) || {},
+      readingPartners: (extras && extras.readingPartners) || []
+    }, null, 2);
+  }
+
+  const CSV_COLUMNS = [
+    'id', 'title', 'author', 'publisher', 'year', 'isbn', 'status',
+    'formats', 'customFormat', 'location', 'audioDuration', 'pages',
+    'spineColor', 'coverUrl', 'genre', 'tags', 'language', 'origin', 'country',
+    'seriesType', 'seriesName', 'volumeNumber', 'seriesTotalVolumes',
+    'readingOrder', 'publicationOrder', 'recommendedOrder', 'isSeriesExtra', 'extraLabel',
+    'universe', 'collections',
+    'acquisitionDate', 'acquisitionSource', 'giftFrom', 'price', 'purchaseLocation',
+    'readDate', 'readingMode', 'readingPartners', 'specialEdition', 'favorite', 'rating',
+    'loanedTo', 'loanedDate', 'wishlistPriority', 'wishlistDesiredFormat',
+    'forDeclutter', 'declutterType', 'declutterPrice', 'declutterReservedTrade',
+    'formerDate', 'formerNote', 'notes'
+  ];
+
+  function csvEscape(val) {
+    const s = val === null || val === undefined ? '' : String(val);
+    if (s.includes('"') || s.includes(',') || s.includes('\n') || s.includes(';')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  }
+
+  function exportToCSV(books) {
+    const header = CSV_COLUMNS.join(',');
+    const rows = books.map(b => CSV_COLUMNS.map(col => {
+      let val = b[col];
+      if (Array.isArray(val)) val = val.join('|');
+      if (typeof val === 'boolean') val = val ? 'true' : 'false';
+      return csvEscape(val);
+    }).join(','));
+    return '\uFEFF' + [header, ...rows].join('\r\n');
+  }
+
+  function parseCSVLine(line) {
+    const res = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQuotes) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQuotes = false;
+        else cur += ch;
+      } else {
+        if (ch === '"') inQuotes = true;
+        else if (ch === ',') { res.push(cur); cur = ''; }
+        else cur += ch;
+      }
+    }
+    res.push(cur);
+    return res;
+  }
+
+  function importFromCSV(csvText) {
+    const clean = csvText.replace(/^\uFEFF/, '').trim();
+    const lines = clean.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2) throw new Error('Arquivo CSV vazio ou inválido.');
+    const headers = parseCSVLine(lines[0]).map(h => h.trim());
+    const books = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseCSVLine(lines[i]);
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = cols[idx] !== undefined ? cols[idx] : ''; });
+      if (!obj.title) continue;
+      books.push(normalizeBook({
+        ...obj,
+        id: obj.id || generateId(),
+        formats: obj.formats ? obj.formats.split('|').filter(Boolean) : ['physical_paperback'],
+        tags: obj.tags ? obj.tags.split('|').filter(Boolean) : [],
+        collections: obj.collections ? obj.collections.split('|').filter(Boolean) : [],
+        readingPartners: obj.readingPartners ? obj.readingPartners.split('|').filter(Boolean) : [],
+        year: obj.year ? Number(obj.year) : null,
+        pages: obj.pages ? Number(obj.pages) : null,
+        volumeNumber: obj.volumeNumber ? Number(obj.volumeNumber) : null,
+        seriesTotalVolumes: obj.seriesTotalVolumes ? Number(obj.seriesTotalVolumes) : null,
+        readingOrder: obj.readingOrder ? Number(obj.readingOrder) : null,
+        publicationOrder: obj.publicationOrder ? Number(obj.publicationOrder) : null,
+        recommendedOrder: obj.recommendedOrder ? Number(obj.recommendedOrder) : null,
+        price: obj.price ? Number(obj.price) : null,
+        declutterPrice: obj.declutterPrice ? Number(obj.declutterPrice) : null,
+        rating: obj.rating ? Number(obj.rating) : 0,
+        specialEdition: obj.specialEdition === 'true',
+        favorite: obj.favorite === 'true',
+        isSeriesExtra: obj.isSeriesExtra === 'true',
+        forDeclutter: obj.forDeclutter === 'true',
+        declutterReservedTrade: obj.declutterReservedTrade === 'true'
+      }));
+    }
+    return books;
+  }
+
+  function parseOptionalNumber(val) {
+    if (val === '' || val === null || val === undefined) return null;
+    const n = Number(val);
+    return Number.isNaN(n) ? null : n;
+  }
+
+  function normalizeBook(raw) {
+    const vol = parseOptionalNumber(raw.volumeNumber);
+    return {
+      id: raw.id || generateId(),
+      title: (raw.title || '').trim(),
+      author: (raw.author || '').trim(),
+      publisher: (raw.publisher || '').trim(),
+      year: parseOptionalNumber(raw.year),
+      isbn: (raw.isbn || '').trim(),
+      status: STATUS_OPTIONS.some(s => s.id === raw.status) ? raw.status : 'unread',
+      formats: Array.isArray(raw.formats) && raw.formats.length > 0 ? raw.formats : ['physical_paperback'],
+      customFormat: (raw.customFormat || '').trim(),
+      location: (raw.location || '').trim(),
+      audioDuration: (raw.audioDuration || '').trim(),
+      pages: raw.pages ? Number(raw.pages) : 0,
+      coverUrl: (raw.coverUrl || '').trim(),
+      spineColor: raw.spineColor || '#92400e',
+      genre: (raw.genre || 'Ficção Literária').trim(),
+      tags: Array.isArray(raw.tags)
+        ? raw.tags.map(t => String(t).trim()).filter(Boolean)
+        : (typeof raw.tags === 'string' ? raw.tags.split(',').map(t => t.trim()).filter(Boolean) : []),
+      language: (raw.language || 'Português').trim(),
+      origin: raw.origin === 'national' ? 'national' : 'international',
+      country: (raw.country || (raw.origin === 'national' ? 'Brasil' : '')).trim(),
+      seriesType: SERIES_TYPES.some(t => t.id === raw.seriesType) ? raw.seriesType : 'standalone',
+      seriesName: (raw.seriesName || '').trim(),
+      volumeNumber: vol,
+      seriesTotalVolumes: parseOptionalNumber(raw.seriesTotalVolumes),
+      readingOrder: parseOptionalNumber(raw.readingOrder),
+      publicationOrder: parseOptionalNumber(raw.publicationOrder),
+      recommendedOrder: parseOptionalNumber(raw.recommendedOrder),
+      isSeriesExtra: Boolean(raw.isSeriesExtra) || (vol !== null && !Number.isInteger(vol)),
+      extraLabel: (raw.extraLabel || '').trim(),
+      universe: (raw.universe || '').trim(),
+      collections: Array.isArray(raw.collections)
+        ? raw.collections.map(c => String(c).trim()).filter(Boolean)
+        : (typeof raw.collections === 'string' ? raw.collections.split(',').map(c => c.trim()).filter(Boolean) : []),
+      acquisitionDate: raw.acquisitionDate || '',
+      acquisitionSource: ACQUISITION_SOURCES.some(a => a.id === raw.acquisitionSource) ? raw.acquisitionSource : 'bought',
+      giftFrom: (raw.giftFrom || '').trim(),
+      price: parseOptionalNumber(raw.price),
+      purchaseLocation: (raw.purchaseLocation || '').trim(),
+      readDate: raw.readDate || '',
+      readingMode: raw.readingMode === 'shared' ? 'shared' : 'individual',
+      readingPartners: Array.isArray(raw.readingPartners)
+        ? raw.readingPartners.map(p => String(p).trim()).filter(Boolean)
+        : (typeof raw.readingPartners === 'string' ? raw.readingPartners.split(',').map(p => p.trim()).filter(Boolean) : []),
+      specialEdition: Boolean(raw.specialEdition),
+      favorite: Boolean(raw.favorite),
+      rating: raw.rating ? Math.round(Math.min(5, Math.max(0, Number(raw.rating))) * 2) / 2 : 0,
+      loanedTo: (raw.loanedTo || '').trim(),
+      loanedDate: raw.loanedDate || '',
+      wishlistPriority: WISHLIST_PRIORITIES.some(p => p.id === raw.wishlistPriority) ? raw.wishlistPriority : 'no_rush',
+      wishlistDesiredFormat: (raw.wishlistDesiredFormat || 'physical_paperback').trim(),
+      forDeclutter: Boolean(raw.forDeclutter),
+      declutterType: ['sale', 'trade', 'both'].includes(raw.declutterType) ? raw.declutterType : 'sale',
+      declutterPrice: parseOptionalNumber(raw.declutterPrice),
+      declutterReservedTrade: Boolean(raw.declutterReservedTrade),
+      formerDate: raw.formerDate || '',
+      formerNote: (raw.formerNote || '').trim(),
+      notes: (raw.notes || '').trim(),
+      manualOrder: typeof raw.manualOrder === 'number' ? raw.manualOrder : 9999,
+      createdAt: raw.createdAt || new Date().toISOString()
+    };
+  }
+
+  return {
+    STATUS_OPTIONS,
+    FORMAT_OPTIONS,
+    ACQUISITION_SOURCES,
+    SERIES_TYPES,
+    SERIES_RELEASE_STATUSES,
+    WISHLIST_PRIORITIES,
+    GOAL_DURATION_TYPES,
+    READING_MODES,
+    GENRE_SUGGESTIONS,
+    LANGUAGE_SUGGESTIONS,
+    COLOR_PRESETS,
+    COLOR_FAMILIES,
+    formatReadingBadgeText,
+    addDurationToDate,
+    getStatusMeta,
+    getFormatMeta,
+    getPriorityMeta,
+    getAcquisitionSourceMeta,
+    getSeriesReleaseMeta,
+    isFormer,
+    isOwned,
+    hasFormatGroup,
+    hexToRgb,
+    rgbToHex,
+    hexToHsl,
+    getContrastText,
+    getRainbowSortScore,
+    getColorFamily,
+    getColorFamilyMeta,
+    extractDominantColorFromImage,
+    normalizeForSearch,
+    findPotentialDuplicates,
+    getMonthsSince,
+    isBookStale,
+    formatTimeStale,
+    getDaysUntil,
+    evaluateRaffleEligibility,
+    groupSeries,
+    groupUniverses,
+    groupAuthors,
+    getRegisteredAuthors,
+    stripLeadingArticle,
+    getAlphabetLetter,
+    escapeHtml,
+    formatDateBR,
+    formatCurrencyBRL,
+    formatRating,
+    renderStarsHtml,
+    generateId,
+    exportToJSON,
+    exportToCSV,
+    importFromCSV,
+    normalizeBook
+  };
+})();

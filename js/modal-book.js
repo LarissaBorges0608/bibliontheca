@@ -156,17 +156,32 @@ window.LibApp.ModalBook = (function () {
               <div class="detail-field-val">${icon('clock', 13)} ${book.audioListened ? `${M.escapeHtml(book.audioListened)} / ` : ''}${M.escapeHtml(book.audioDuration || '—')}</div>
             </div>
           ` : ''}
-          <div class="detail-field">
-            <div class="detail-field-label">Localização / Arquivo</div>
-            <div class="detail-field-val">${icon('mapPin', 13)} ${M.escapeHtml(book.location || 'Não informada')}</div>
-          </div>
+          ${book.status === 'read' ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Data de conclusão</div>
+              <div class="detail-field-val tabular">${book.readDate ? M.formatDateBR(book.readDate) : 'Sem data'}</div>
+            </div>
+          ` : ''}
+          ${book.location ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Localização / Arquivo</div>
+              <div class="detail-field-val">${icon('mapPin', 13)} ${M.escapeHtml(book.location)}</div>
+            </div>
+          ` : ''}
           <div class="detail-field">
             <div class="detail-field-label">Editora & Ano</div>
-            <div class="detail-field-val">${M.escapeHtml(book.publisher || '—')}${book.year ? ` (${book.year})` : ''}</div>
+            <div class="detail-field-val">${book.publisher || book.year ? `${M.escapeHtml(book.publisher || '—')}${book.year ? ` (${book.year})` : ''}` : '—'}</div>
           </div>
           <div class="detail-field">
-            <div class="detail-field-label">Idioma & Origem</div>
-            <div class="detail-field-val">${M.escapeHtml(book.language || '—')} • ${book.origin === 'national' ? 'Nacional' : 'Internacional'}${book.country ? ` (${M.escapeHtml(book.country)})` : ''}</div>
+            <div class="detail-field-label">Idioma & País</div>
+            <div class="detail-field-val">${(() => {
+              const parts = [];
+              if (book.language) parts.push(M.escapeHtml(book.language));
+              if (book.country) parts.push(M.escapeHtml(book.country));
+              else if (book.origin === 'national') parts.push('Nacional');
+              else if (book.origin === 'international') parts.push('Internacional');
+              return parts.length > 0 ? parts.join(' • ') : '—';
+            })()}</div>
           </div>
           <div class="detail-field">
             <div class="detail-field-label">Tipo de Leitura</div>
@@ -362,22 +377,26 @@ window.LibApp.ModalBook = (function () {
     const initFormats = (initialData && Array.isArray(initialData.formats) && initialData.formats.length > 0)
       ? M.normalizeFormatsList(initialData.formats)
       : ['physical'];
-    const defaultAcq = M.hasFormatGroup(initFormats, 'physical')
-      ? 'bought_store'
-      : (M.hasFormatGroup(initFormats, 'digital') ? 'bought_digital' : (M.hasFormatGroup(initFormats, 'audio') ? 'bought_audio' : ''));
     const defaults = {
       status: 'unread',
       formats: initFormats,
       spineColor: '#92400e',
-      origin: 'national',
-      country: 'Brasil',
-      language: 'Português',
-      acquisitionSource: defaultAcq,
+      origin: '',
+      country: '',
+      language: '',
+      acquisitionSource: '',
       readingMode: 'individual',
       readingPartners: [],
-      acquisitionDate: new Date().toISOString().slice(0, 10)
+      acquisitionDate: '',
+      readDate: ''
     };
     const data = M.normalizeBook(isEdit ? initialData : { ...defaults, ...(initialData || {}) });
+    const initialReadDateMode = /^\d{4}-\d{2}-\d{2}$/.test(data.readDate)
+      ? 'date'
+      : (/^\d{4}$/.test(data.readDate) ? 'year' : 'none');
+    const initialReadYear = initialReadDateMode === 'year'
+      ? data.readDate
+      : (initialReadDateMode === 'date' ? data.readDate.slice(0, 4) : '');
     const initialHasPhysical = M.hasFormatGroup(data.formats, 'physical');
     const initialValidAcqSources = M.getValidAcquisitionSourcesForFormats(data.formats, data.acquisitionSource);
     const initialAcqValue = initialValidAcqSources.some(s => s.id === data.acquisitionSource) ? data.acquisitionSource : '';
@@ -493,9 +512,17 @@ window.LibApp.ModalBook = (function () {
                 </select>
               </div>
 
-              <div class="form-group ${data.status === 'read' ? '' : 'hidden'}" id="group-read-date">
-                <label class="form-label" for="f-readDate">Data de conclusão</label>
-                <input class="form-input" type="date" id="f-readDate" name="readDate" value="${M.escapeHtml(data.readDate)}" />
+              <div class="form-group span-2 ${data.status === 'read' ? '' : 'hidden'}" id="group-read-date">
+                <label class="form-label" for="f-readDateMode">Conclusão da leitura</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <select class="form-select" style="flex:1;min-width:155px" id="f-readDateMode" name="readDateMode">
+                    <option value="none" ${initialReadDateMode === 'none' ? 'selected' : ''}>Sem data</option>
+                    <option value="year" ${initialReadDateMode === 'year' ? 'selected' : ''}>Somente o ano (leitura antiga)</option>
+                    <option value="date" ${initialReadDateMode === 'date' ? 'selected' : ''}>Data completa</option>
+                  </select>
+                  <input class="form-input ${initialReadDateMode === 'date' ? '' : 'hidden'}" style="flex:1;min-width:155px" type="date" id="f-readDate" name="readDate" value="${initialReadDateMode === 'date' ? M.escapeHtml(data.readDate) : ''}" />
+                  <input class="form-input ${initialReadDateMode === 'year' ? '' : 'hidden'}" style="flex:1;min-width:130px" type="number" min="1900" max="2100" id="f-readYear" name="readYear" placeholder="Ex.: 2021" value="${initialReadDateMode === 'year' ? M.escapeHtml(initialReadYear) : ''}" />
+                </div>
               </div>
 
               <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-to">
@@ -1117,15 +1144,26 @@ window.LibApp.ModalBook = (function () {
       }
     });
 
-    // ---- Conditional status fields ----
+    // ---- Conditional status fields + Read Date Mode (Sem data / Somente o ano / Data completa) ----
     const statusSel = dialogEl.querySelector('#f-status');
+    const readDateModeSel = dialogEl.querySelector('#f-readDateMode');
+    const readDateInp = dialogEl.querySelector('#f-readDate');
+    const readYearInp = dialogEl.querySelector('#f-readYear');
+
+    function syncReadDateMode() {
+      if (!readDateModeSel) return;
+      const mode = readDateModeSel.value;
+      if (readDateInp) readDateInp.classList.toggle('hidden', mode !== 'date');
+      if (readYearInp) readYearInp.classList.toggle('hidden', mode !== 'year');
+    }
+
+    if (readDateModeSel) {
+      readDateModeSel.addEventListener('change', syncReadDateMode);
+    }
+
     statusSel.addEventListener('change', () => {
       const val = statusSel.value;
       dialogEl.querySelector('#group-read-date').classList.toggle('hidden', val !== 'read');
-      if (val === 'read') {
-        const rdInp = dialogEl.querySelector('#f-readDate');
-        if (rdInp && !rdInp.value) rdInp.value = new Date().toISOString().slice(0, 10);
-      }
       dialogEl.querySelector('#group-loaned-to').classList.toggle('hidden', val !== 'loaned');
       dialogEl.querySelector('#group-loaned-date').classList.toggle('hidden', val !== 'loaned');
       dialogEl.querySelector('#group-wish-priority').classList.toggle('hidden', val !== 'wishlist');
@@ -1419,7 +1457,20 @@ window.LibApp.ModalBook = (function () {
         : rawCountry;
       const derivedOrigin = canonCountry
         ? (canonCountry.toLowerCase() === 'brasil' ? 'national' : 'international')
-        : (data.origin || 'national');
+        : '';
+
+      const rdMode = fd.get('readDateMode') || 'none';
+      let finalReadDate = '';
+      if (status === 'read') {
+        if (rdMode === 'date') {
+          finalReadDate = String(fd.get('readDate') || '').trim();
+        } else if (rdMode === 'year') {
+          const yr = String(fd.get('readYear') || '').trim();
+          finalReadDate = /^\d{4}$/.test(yr) ? yr : '';
+        } else {
+          finalReadDate = '';
+        }
+      }
 
       const payload = M.normalizeBook({
         id: isEdit ? data.id : M.generateId(),
@@ -1464,8 +1515,8 @@ window.LibApp.ModalBook = (function () {
         giftFrom: fd.get('acquisitionSource') === 'gift' ? fd.get('giftFrom') : '',
         tradeDetails: fd.get('acquisitionSource') === 'traded' ? (data.tradeDetails || '') : '',
         arrivalCondition: M.hasFormatGroup(selectedFormats, 'physical') ? fd.get('arrivalCondition') : '',
-        acquisitionDate: fd.get('acquisitionDate'),
-        readDate: status === 'read' ? (fd.get('readDate') || data.readDate || new Date().toISOString().slice(0, 10)) : fd.get('readDate'),
+        acquisitionDate: fd.get('acquisitionDate') || '',
+        readDate: finalReadDate,
         readingMode: data.readingMode || 'individual',
         readingPartners: data.readingPartners || [],
         price: fd.get('price'),

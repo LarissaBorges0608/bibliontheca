@@ -1143,13 +1143,19 @@ window.LibApp.Models = (function () {
       pages: raw.pages ? Number(raw.pages) : 0,
       coverUrl: (raw.coverUrl || '').trim(),
       spineColor: raw.spineColor || '#92400e',
-      genre: (raw.genre || 'Ficção Literária').trim(),
+      genre: (raw.genre || '').trim(),
       tags: Array.isArray(raw.tags)
         ? raw.tags.map(t => String(t).trim()).filter(Boolean)
         : (typeof raw.tags === 'string' ? raw.tags.split(',').map(t => t.trim()).filter(Boolean) : []),
-      language: (raw.language || 'Português').trim(),
-      origin: raw.origin === 'national' ? 'national' : 'international',
-      country: (raw.country || (raw.origin === 'national' ? 'Brasil' : '')).trim(),
+      language: (raw.language || '').trim(),
+      origin: (() => {
+        if (raw.origin === 'national') return 'national';
+        if (raw.origin === 'international') return 'international';
+        const c = (raw.country || '').trim();
+        if (!c) return '';
+        return c.toLowerCase() === 'brasil' ? 'national' : 'international';
+      })(),
+      country: (raw.country || '').trim(),
       seriesType: SERIES_TYPES.some(t => t.id === raw.seriesType) ? raw.seriesType : 'standalone',
       seriesName: cleanSeriesDisplayName(raw.seriesName || ''),
       volumeNumber: vol,

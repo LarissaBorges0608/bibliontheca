@@ -53,9 +53,22 @@ window.LibApp.ViewChallenges = (function () {
     return selectedYear;
   }
 
+  function matchesReadYear(dateStr, yKey) {
+    const s = String(dateStr || '').trim();
+    if (!s) return false;
+    return s === yKey || s.startsWith(`${yKey}-`);
+  }
+
   function isBookInDateRange(book, startDate, endDate) {
-    const ref = book.readDate || book.acquisitionDate || '';
+    const ref = String(book.readDate || book.acquisitionDate || '').trim();
     if (!ref) return false;
+    if (/^\d{4}$/.test(ref)) {
+      const yrStart = `${ref}-01-01`;
+      const yrEnd = `${ref}-12-31`;
+      if (startDate && yrEnd < startDate) return false;
+      if (endDate && yrStart > endDate) return false;
+      return true;
+    }
     if (startDate && ref < startDate) return false;
     if (endDate && ref > endDate) return false;
     return true;
@@ -384,7 +397,7 @@ window.LibApp.ViewChallenges = (function () {
     const yKey = String(year);
     const allBooks = state.books.filter(b => !M.isFormer(b));
     const readBooksAll = allBooks.filter(b => b.status === 'read');
-    const readBooksYear = readBooksAll.filter(b => String(b.readDate || '').startsWith(`${yKey}-`));
+    const readBooksYear = readBooksAll.filter(b => matchesReadYear(b.readDate, yKey));
     const booksById = new Map(allBooks.map(b => [b.id, b]));
     const ch = state.challenges || {};
     const cfg = ch.presetConfig || {};
@@ -527,7 +540,7 @@ window.LibApp.ViewChallenges = (function () {
       : 176;
     const worldBooks = worldScope.mergeManual(worldScope.readPool);
     const booksForWorldMap = worldScope.isAnnual
-      ? state.books.filter(b => b.status !== 'read' || String(b.readDate || '').startsWith(`${yKey}-`))
+      ? state.books.filter(b => b.status !== 'read' || matchesReadYear(b.readDate, yKey))
       : state.books;
     const countryStats = window.LibApp.WorldMap
       ? window.LibApp.WorldMap.computeCountryData(booksForWorldMap, state.authorsMeta)

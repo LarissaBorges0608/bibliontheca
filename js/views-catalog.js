@@ -555,7 +555,7 @@ window.LibApp.ViewCatalog = (function () {
                   <td>
                     <div>${M.escapeHtml(b.genre || '—')}</div>
                     <div class="table-meta">
-                      ${b.seriesName ? `${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}` : 'Volume único'} • ${b.origin === 'national' ? 'Nacional' : M.escapeHtml(b.country || 'Internacional')}
+                      ${b.seriesName ? `${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}` : 'Volume único'}${b.country || b.origin ? ` • ${b.origin === 'national' ? 'Nacional' : M.escapeHtml(b.country || 'Internacional')}` : ''}
                     </div>
                   </td>
                   <td class="tabular">

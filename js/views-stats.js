@@ -80,7 +80,7 @@ window.LibApp.ViewStats = (function () {
     const unreadBooks = owned.filter(b => b.status === 'unread');
     const totalPages = owned.reduce((sum, b) => sum + (Number(b.pages) || 0), 0);
     const nationalCount = owned.filter(b => b.origin === 'national').length;
-    const internationalCount = totalTitles - nationalCount;
+    const internationalCount = owned.filter(b => b.origin === 'international').length;
     const totalInvested = owned.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
     const favCount = owned.filter(b => b.favorite).length;
 

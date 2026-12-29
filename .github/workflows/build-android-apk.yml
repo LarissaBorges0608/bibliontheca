@@ -25,7 +25,17 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.7
+          gradle-version: 8.9
+
+      - name: Accept Android SDK licenses and ensure SDK 35
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMAN="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMAN" ]; then
+            yes | "$SDKMAN" --licenses >/dev/null 2>&1 || true
+            "$SDKMAN" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+          fi
 
       - name: Bundle web app and launcher icons into Android project
         run: |
@@ -45,7 +55,13 @@ jobs:
 
       - name: Build Android APK
         working-directory: android-app
-        run: gradle assembleDebug --no-daemon
+        run: |
+          set -o pipefail
+          if ! gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then
+            ERR=$(grep -E "FAILURE:|What went wrong:|error:|Exception" build.log | head -n 15 | tr '\n' ' ')
+            echo "::error title=Gradle Build Error::$ERR"
+            exit 1
+          fi
 
       - name: Prepare APK file
         run: |

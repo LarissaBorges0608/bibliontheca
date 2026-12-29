@@ -1,4 +1,4 @@
-package br.larissaborges.indice;
+﻿package br.larissaborges.bibliontheca;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -124,7 +124,7 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 } catch (Exception e) {
                     fileUploadCallback = null;
-                    Toast.makeText(MainActivity.this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "NÃ£o foi possÃ­vel abrir o seletor de arquivos.", Toast.LENGTH_SHORT).show();
                     return false;
                 }
             }
@@ -214,3 +214,4 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 }
+

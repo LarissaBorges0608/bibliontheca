@@ -213,14 +213,14 @@ window.LibApp.ModalBackup = (function () {
               <span class="backup-shield-icon">${icon('download', 17)}</span>
               <div>
                 <div style="font-weight:700;font-size:0.9rem">Baixar Aplicativo (PC & Android)</div>
-                <div class="table-meta">Instale o Índice no computador Windows ou no celular Android.</div>
+                <div class="table-meta">Instale o Bibliontheca no computador Windows ou no celular Android.</div>
               </div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px">
-              <a class="btn btn-primary btn-sm" href="https://github.com/LarissaBorges0608/bibliotheca/releases/download/windows-latest/indice-windows-setup.exe" target="_blank" rel="noopener" style="text-decoration:none">
+              <a class="btn btn-primary btn-sm" href="https://github.com/LarissaBorges0608/bibliontheca/releases/download/windows-latest/bibliontheca-windows-setup.exe" target="_blank" rel="noopener" style="text-decoration:none">
                 ${icon('download', 14)} Windows (.exe)
               </a>
-              <a class="btn btn-secondary btn-sm" href="https://github.com/LarissaBorges0608/bibliotheca/releases/download/android-latest/indice-android.apk" target="_blank" rel="noopener" style="text-decoration:none">
+              <a class="btn btn-secondary btn-sm" href="https://github.com/LarissaBorges0608/bibliontheca/releases/download/android-latest/bibliontheca-android.apk" target="_blank" rel="noopener" style="text-decoration:none">
                 ${icon('tablet', 14)} Android (.apk)
               </a>
               ${actions.canInstallPwa && actions.canInstallPwa() ? `

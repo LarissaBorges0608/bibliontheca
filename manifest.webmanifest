@@ -1,6 +1,6 @@
 {
-  "name": "Índice — Biblioteca Pessoal",
-  "short_name": "Índice",
+  "name": "Bibliontheca — Biblioteca Pessoal",
+  "short_name": "Bibliontheca",
   "description": "Gerenciador de biblioteca pessoal, estante visual, desafios literários e estatísticas.",
   "start_url": "./index.html",
   "scope": "./",

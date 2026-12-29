@@ -66,14 +66,14 @@ jobs:
       - name: Prepare APK file
         run: |
           mkdir -p dist-android
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk dist-android/indice-android.apk
-          ls -lh dist-android/indice-android.apk
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk dist-android/bibliontheca-android.apk
+          ls -lh dist-android/bibliontheca-android.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: indice-android-apk
-          path: dist-android/indice-android.apk
+          name: bibliontheca-android-apk
+          path: dist-android/bibliontheca-android.apk
 
       - name: Publish APK to GitHub Release (latest)
         env:
@@ -81,8 +81,8 @@ jobs:
         run: |
           TAG="android-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist-android/indice-android.apk --clobber
-            gh release edit "$TAG" --title "Índice para Android (APK)" --notes "Instalador nativo Android (.apk) do aplicativo Índice — Biblioteca Pessoal, atualizado automaticamente."
+            gh release upload "$TAG" dist-android/bibliontheca-android.apk --clobber
+            gh release edit "$TAG" --title "Bibliontheca para Android (APK)" --notes "Instalador nativo Android (.apk) do aplicativo Bibliontheca — Biblioteca Pessoal, atualizado automaticamente."
           else
-            gh release create "$TAG" dist-android/indice-android.apk --title "Índice para Android (APK)" --notes "Instalador nativo Android (.apk) do aplicativo Índice — Biblioteca Pessoal." --latest
+            gh release create "$TAG" dist-android/bibliontheca-android.apk --title "Bibliontheca para Android (APK)" --notes "Instalador nativo Android (.apk) do aplicativo Bibliontheca — Biblioteca Pessoal." --latest
           fi

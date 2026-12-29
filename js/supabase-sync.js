@@ -781,7 +781,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
 
     return {
       schemaVersion: 2,
-      app: 'Índice',
+      app: 'Bibliontheca',
       exportedAt: latestUpdatedAt,
       data: {
         books,

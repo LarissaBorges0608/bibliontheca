@@ -370,13 +370,13 @@ window.LibApp.ViewCatalog = (function () {
         challengeBank: state.challengeBank,
         readingPartners: state.readingPartners
       });
-      downloadFile(json, `indice-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8');
+      downloadFile(json, `bibliontheca-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8');
       actions.showToast('Backup JSON completo exportado!');
     });
 
     container.querySelector('#btn-export-csv').addEventListener('click', () => {
       const csv = M.exportToCSV(state.books);
-      downloadFile(csv, `indice-acervo-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
+      downloadFile(csv, `bibliontheca-acervo-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
       actions.showToast('Planilha CSV exportada!');
     });
 

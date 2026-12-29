@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'br.larissaborges.indice'
+    namespace 'br.larissaborges.bibliontheca'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'br.larissaborges.indice'
+        applicationId 'br.larissaborges.bibliontheca'
         minSdk 24
         targetSdk 35
         versionCode 1

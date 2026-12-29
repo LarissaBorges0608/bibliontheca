@@ -92,7 +92,7 @@ window.LibApp.Icons = (function () {
   function brandEmblem(size, uid) {
     const s = size || 40;
     const pfx = uid || 'bm';
-    return `<svg class="brand-emblem-svg" xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 64 64" role="img" aria-label="Índice">
+    return `<svg class="brand-emblem-svg" xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 64 64" role="img" aria-label="Bibliontheca">
       <defs>
         <radialGradient id="${pfx}Bg" cx="38%" cy="32%" r="70%">
           <stop offset="0%" stop-color="#221b16"/>

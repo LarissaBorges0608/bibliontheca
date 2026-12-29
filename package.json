@@ -1,8 +1,8 @@
 {
-  "name": "indice-biblioteca-pessoal",
+  "name": "bibliontheca",
   "version": "1.0.0",
   "private": true,
-  "description": "Índice — Gerenciador de Biblioteca Pessoal, Estante Visual, Desafios e Sincronização Supabase",
+  "description": "Bibliontheca — Gerenciador de Biblioteca Pessoal, Estante Visual, Desafios e Sincronização Supabase",
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1"
   }

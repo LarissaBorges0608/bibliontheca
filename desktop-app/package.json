@@ -1,8 +1,8 @@
 {
-  "name": "indice-desktop",
-  "productName": "Índice",
+  "name": "bibliontheca-desktop",
+  "productName": "Bibliontheca",
   "version": "1.0.0",
-  "description": "Índice — Gerenciador de Biblioteca Pessoal e Estante Visual para PC",
+  "description": "Bibliontheca — Gerenciador de Biblioteca Pessoal e Estante Visual para PC",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -13,8 +13,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "br.larissaborges.indice.desktop",
-    "productName": "Índice",
+    "appId": "br.larissaborges.bibliontheca.desktop",
+    "productName": "Bibliontheca",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -33,14 +33,14 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "indice-windows-setup.exe"
+      "artifactName": "bibliontheca-windows-setup.exe"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Índice",
+      "shortcutName": "Bibliontheca",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico"

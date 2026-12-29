@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'indice-pwa-v20261229-4';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229e';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -16,13 +16,13 @@ const CORE_ASSETS = [
   './vendor/topojson-client.min.js',
   './vendor/countries-110m.js',
   './vendor/supabase.min.js',
-  './js/icons.js?v=20261228b',
-  './js/models.js?v=20261228b',
+  './js/icons.js?v=20261229e',
+  './js/models.js?v=20261229e',
   './js/challenges-bank.js?v=20261228b',
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20261228b',
-  './js/supabase-sync.js?v=20261229c',
-  './js/storage.js?v=20261229c',
+  './js/supabase-sync.js?v=20261229e',
+  './js/storage.js?v=20261229e',
   './js/amazon-import.js?v=20261229',
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229',
@@ -30,7 +30,7 @@ const CORE_ASSETS = [
   './js/world-map.js?v=20261229',
   './js/raffle-jar.js?v=20261229',
   './js/views-home.js?v=20261229b',
-  './js/views-catalog.js?v=20261229',
+  './js/views-catalog.js?v=20261229e',
   './js/views-tools.js?v=20261229',
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229',
@@ -39,9 +39,9 @@ const CORE_ASSETS = [
   './js/modal-author.js?v=20261229',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
-  './js/modal-backup.js?v=20261229d',
+  './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229',
-  './js/app.js?v=20261229d'
+  './js/app.js?v=20261229e'
 ];
 
 self.addEventListener('install', event => {

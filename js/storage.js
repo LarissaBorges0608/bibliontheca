@@ -492,7 +492,7 @@ window.LibApp.Storage = (function () {
   function buildFullSnapshot() {
     return {
       schemaVersion: 2,
-      app: 'Índice',
+      app: 'Bibliontheca',
       exportedAt: new Date().toISOString(),
       data: {
         books: loadBooks(),
@@ -514,7 +514,7 @@ window.LibApp.Storage = (function () {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
-    return `biblioteca-backup-${y}-${m}-${day}.json`;
+    return `bibliontheca-backup-${y}-${m}-${day}.json`;
   }
 
   function exportBackupJSON() {
@@ -569,7 +569,7 @@ window.LibApp.Storage = (function () {
       } else if (Array.isArray(parsed)) {
         data = { books: parsed };
       } else {
-        return { ok: false, error: 'Formato não reconhecido. Selecione um arquivo biblioteca-backup-*.json exportado pelo Índice.' };
+        return { ok: false, error: 'Formato não reconhecido. Selecione um arquivo bibliontheca-backup-*.json exportado pelo Bibliontheca.' };
       }
 
       const books = (data.books || []).map((b, idx) =>

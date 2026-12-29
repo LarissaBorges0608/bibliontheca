@@ -1457,7 +1457,7 @@ window.LibApp.App = (function () {
     });
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
-      showToast('Índice instalado no dispositivo!');
+      showToast('Bibliontheca instalado no dispositivo!');
     });
 
     const openDownloadApp = () => {

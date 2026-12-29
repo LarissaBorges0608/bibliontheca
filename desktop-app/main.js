@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: 'indice',
+    scheme: 'bibliontheca',
     privileges: {
       standard: true,
       secure: true,
@@ -25,7 +25,7 @@ function createMainWindow() {
     height: 820,
     minWidth: 900,
     minHeight: 620,
-    title: 'Índice — Biblioteca Pessoal',
+    title: 'Bibliontheca — Biblioteca Pessoal',
     backgroundColor: '#12100E',
     autoHideMenuBar: true,
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
@@ -48,17 +48,17 @@ function createMainWindow() {
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    if (url && !url.startsWith('indice://')) {
+    if (url && !url.startsWith('bibliontheca://')) {
       event.preventDefault();
       shell.openExternal(url);
     }
   });
 
-  win.loadURL('indice://app/index.html');
+  win.loadURL('bibliontheca://app/index.html');
 }
 
 app.whenReady().then(() => {
-  protocol.handle('indice', request => {
+  protocol.handle('bibliontheca', request => {
     const parsed = new URL(request.url);
     let relPath = decodeURIComponent(parsed.pathname || '/index.html').replace(/^\/+/, '');
     if (!relPath || relPath.endsWith('/')) relPath += 'index.html';

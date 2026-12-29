@@ -44,13 +44,13 @@ jobs:
       - name: Verify installer output
         shell: pwsh
         run: |
-          Get-Item desktop-app/dist/indice-windows-setup.exe | Select-Object Name, Length
+          Get-Item desktop-app/dist/bibliontheca-windows-setup.exe | Select-Object Name, Length
 
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: indice-windows-setup-exe
-          path: desktop-app/dist/indice-windows-setup.exe
+          name: bibliontheca-windows-setup-exe
+          path: desktop-app/dist/bibliontheca-windows-setup.exe
 
       - name: Publish Windows Installer to GitHub Release
         env:
@@ -60,8 +60,8 @@ jobs:
           $tag = "windows-latest"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag desktop-app/dist/indice-windows-setup.exe --clobber
-            gh release edit $tag --title "Índice para PC (Windows .exe)" --notes "Instalador nativo para Windows (PC) do aplicativo Índice — Biblioteca Pessoal, atualizado automaticamente."
+            gh release upload $tag desktop-app/dist/bibliontheca-windows-setup.exe --clobber
+            gh release edit $tag --title "Bibliontheca para PC (Windows .exe)" --notes "Instalador nativo para Windows (PC) do aplicativo Bibliontheca — Biblioteca Pessoal, atualizado automaticamente."
           } else {
-            gh release create $tag desktop-app/dist/indice-windows-setup.exe --title "Índice para PC (Windows .exe)" --notes "Instalador nativo para Windows (PC) do aplicativo Índice — Biblioteca Pessoal."
+            gh release create $tag desktop-app/dist/bibliontheca-windows-setup.exe --title "Bibliontheca para PC (Windows .exe)" --notes "Instalador nativo para Windows (PC) do aplicativo Bibliontheca — Biblioteca Pessoal."
           }

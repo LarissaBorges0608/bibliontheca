@@ -817,7 +817,7 @@ window.LibApp.Models = (function () {
   // ---- CSV & JSON Export/Import ----
   function exportToJSON(books, extras) {
     return JSON.stringify({
-      app: 'Índice - Gerenciador de Biblioteca Pessoal',
+      app: 'Bibliontheca - Gerenciador de Biblioteca Pessoal',
       schemaVersion: 3,
       exportedAt: new Date().toISOString(),
       totalBooks: books.length,

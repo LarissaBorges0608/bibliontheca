@@ -40,12 +40,13 @@ window.LibApp.ViewAuthors = (function () {
       });
     });
 
-    // Inclui autores que tenham apenas livros na Wishlist ou perfil salvo manualmente
-    books.filter(b => b.status === 'wishlist' && b.author).forEach(b => {
+    // Inclui autores que tenham livros apenas na Wishlist ou em Quero Ler
+    books.filter(b => (b.status === 'wishlist' || b.status === 'someday') && b.author).forEach(b => {
       const key = b.author.trim().toLowerCase();
       if (byKey.has(key)) return;
       const prof = meta[key] || {};
       const wishBooks = books.filter(x => x.status === 'wishlist' && (x.author || '').trim().toLowerCase() === key);
+      const somedayBooks = books.filter(x => x.status === 'someday' && (x.author || '').trim().toLowerCase() === key);
       byKey.set(key, {
         key,
         name: prof.name || b.author.trim(),
@@ -62,7 +63,8 @@ window.LibApp.ViewAuthors = (function () {
         readPct: 0,
         avgRating: 0,
         pages: 0,
-        wishlistCount: wishBooks.length
+        wishlistCount: wishBooks.length,
+        somedayCount: somedayBooks.length
       });
     });
 
@@ -123,7 +125,7 @@ window.LibApp.ViewAuthors = (function () {
       <div class="page-header">
         <div>
           <h1 class="page-title">Autores & Mapa-Múndi</h1>
-          <p class="page-subtitle">Perfis literários, universos e mapa de nacionalidades.</p>
+          <p class="page-subtitle">Perfis literários e mapa de nacionalidades.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary btn-sm" id="btn-new-author-profile">
@@ -260,7 +262,7 @@ window.LibApp.ViewAuthors = (function () {
                 ` : ''}
 
                 <div class="author-card-footer">
-                  <span class="table-meta">${icon('layers', 12)} Perfil e universo</span>
+                  <span class="table-meta">${icon('layers', 12)} Perfil do autor</span>
                   <span style="color:var(--accent);font-size:0.78rem;font-weight:700">Abrir →</span>
                 </div>
               </article>

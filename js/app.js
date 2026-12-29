@@ -54,6 +54,31 @@ window.LibApp.App = (function () {
     if (mobBtn) mobBtn.innerHTML = ic;
   }
 
+  function pruneOrphanAuthors() {
+    const activeKeys = new Set(
+      (state.books || [])
+        .filter(b => !M.isFormer(b) && b.author && b.author.trim())
+        .map(b => b.author.trim().toLowerCase())
+    );
+    const meta = state.authorsMeta || {};
+    const nextMeta = {};
+    let removed = 0;
+    Object.entries(meta).forEach(([k, prof]) => {
+      const kNorm = String(k || '').trim().toLowerCase();
+      const nameNorm = prof && prof.name ? String(prof.name).trim().toLowerCase() : kNorm;
+      if (activeKeys.has(kNorm) || activeKeys.has(nameNorm)) {
+        nextMeta[k] = prof;
+      } else {
+        removed += 1;
+      }
+    });
+    if (removed > 0) {
+      state.authorsMeta = nextMeta;
+      Storage.saveAuthorsMeta(state.authorsMeta);
+    }
+    return removed;
+  }
+
   function updateSidebarBadges() {
     const owned = state.books.filter(M.isOwned);
     const physBadge = document.getElementById('badge-physical');
@@ -466,6 +491,7 @@ window.LibApp.App = (function () {
         }
       }
       Storage.saveBooks(state.books);
+      pruneOrphanAuthors();
       renderActiveView();
     },
 
@@ -501,6 +527,7 @@ window.LibApp.App = (function () {
         return b;
       });
       Storage.saveBooks(state.books);
+      if (patch && patch.author !== undefined) pruneOrphanAuthors();
       renderActiveView();
       if (keepDetailOpen && updated) {
         const dialog = document.getElementById('modal-dialog');
@@ -513,6 +540,7 @@ window.LibApp.App = (function () {
       const target = state.books.find(b => b.id === bookId);
       state.books = state.books.filter(b => b.id !== bookId);
       Storage.saveBooks(state.books);
+      pruneOrphanAuthors();
       renderActiveView();
       if (target) showToast(`"${target.title}" removido da biblioteca.`);
     },
@@ -1091,6 +1119,7 @@ window.LibApp.App = (function () {
         state.books = [...state.books, ...toAdd];
       }
       Storage.saveBooks(state.books);
+      if (replace) pruneOrphanAuthors();
       renderActiveView();
       showToast(`${importedBooks.length} livro(s) importado(s) com sucesso!`);
     },
@@ -1627,6 +1656,7 @@ window.LibApp.App = (function () {
       state.challenges = restored.challenges;
       state.challengeBank = restored.challengeBank;
       state.readingPartners = restored.readingPartners;
+      pruneOrphanAuthors();
       applyTheme(state.prefs.theme || 'dark');
       renderActiveView();
       if (!silentToast) showToast(`Backup restaurado com sucesso (${state.books.length} livros)!`);
@@ -1697,6 +1727,7 @@ window.LibApp.App = (function () {
     state.collections = Storage.loadCollections();
     state.upcomingReleases = Storage.loadUpcoming();
     state.authorsMeta = Storage.loadAuthorsMeta();
+    pruneOrphanAuthors();
     state.goals = Storage.loadGoals();
     state.challenges = Storage.loadChallenges();
     state.challengeBank = Storage.loadChallengeBank();
@@ -1844,6 +1875,7 @@ window.LibApp.App = (function () {
       state.collections = Storage.loadCollections();
       state.upcomingReleases = Storage.loadUpcoming();
       state.authorsMeta = Storage.loadAuthorsMeta();
+      pruneOrphanAuthors();
       state.goals = Storage.loadGoals();
       state.challenges = Storage.loadChallenges();
       state.challengeBank = Storage.loadChallengeBank();

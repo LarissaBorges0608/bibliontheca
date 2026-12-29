@@ -344,13 +344,6 @@ window.LibApp.WorldMap = (function () {
       else if (b.status === 'wishlist') entry.wishlistBooks.push(b);
     });
 
-    Object.values(meta).forEach(prof => {
-      if (!prof || !prof.country || !prof.name) return;
-      const id = resolveCountryCode(prof.country);
-      if (!id) return;
-      ensure(id).authorsSet.add(prof.name);
-    });
-
     return byId;
   }
 

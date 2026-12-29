@@ -1,20 +1,48 @@
-# Índice — Gerenciador de Biblioteca Pessoal
+<div align="center">
 
-Aplicativo web responsivo de **Catálogo de Acervo, Estante Visual Interativa e Estatísticas da Biblioteca** (estética moderna / Dark Academia), focado 100% na organização da coleção — livros físicos, digitais (PDF, EPUB, Kindle/MOBI) e audiolivros.
+<img src="favicon.svg" alt="Bibliontheca" width="88" height="88" />
+
+# Bibliontheca
+
+**Gerenciador de Biblioteca Pessoal, Estante Visual Interativa, Desafios Literários & Estatísticas**
+
+<br />
+
+<a href="https://github.com/LarissaBorges0608/bibliontheca/releases/download/windows-latest/bibliontheca-windows-setup.exe">
+  <img src="https://img.shields.io/badge/BAIXAR_PARA_PC-Windows_(.exe)-C5A059?style=for-the-badge&logo=windows&logoColor=12100E&labelColor=12100E" alt="Baixar para PC (Windows .exe)" height="42" />
+</a>
+&nbsp;
+<a href="https://github.com/LarissaBorges0608/bibliontheca/releases/download/android-latest/bibliontheca-android.apk">
+  <img src="https://img.shields.io/badge/BAIXAR_PARA_ANDROID-Celular_(.apk)-C5A059?style=for-the-badge&logo=android&logoColor=C5A059&labelColor=12100E" alt="Baixar para Android (.apk)" height="42" />
+</a>
+&nbsp;
+<a href="https://larissaborges0608.github.io/bibliontheca/">
+  <img src="https://img.shields.io/badge/ABRIR_NO_NAVEGADOR-Vers%C3%A3o_Web-2A211B?style=for-the-badge&logo=googlechrome&logoColor=C5A059&labelColor=12100E" alt="Abrir no Navegador (Web)" height="42" />
+</a>
+
+</div>
+
+---
+
+## Downloads Diretos
+
+| Plataforma | Arquivo / Acesso | Link Direto | Como Instalar |
+| :--- | :--- | :--- | :--- |
+| **Windows (PC)** | `bibliontheca-windows-setup.exe` | [**Baixar Instalador PC (.exe)**](https://github.com/LarissaBorges0608/bibliontheca/releases/download/windows-latest/bibliontheca-windows-setup.exe) | Execute o `.exe` (se o SmartScreen avisar, clique em *Mais informações → Executar assim mesmo*). Cria atalho na Área de Trabalho e Menu Iniciar. |
+| **Android (Celular)** | `bibliontheca-android.apk` | [**Baixar App Android (.apk)**](https://github.com/LarissaBorges0608/bibliontheca/releases/download/android-latest/bibliontheca-android.apk) | Baixe no celular, toque no `.apk` e permita a instalação de fontes desconhecidas quando solicitado. |
+| **Web / PWA** | GitHub Pages | [**Abrir Bibliontheca Online**](https://larissaborges0608.github.io/bibliontheca/) | Funciona direto no navegador e pode ser instalado na tela inicial pelo Chrome ou Edge. |
+
+> Os instaladores de **PC** e **Android** são recompilados automaticamente pelo GitHub Actions sempre que há novas atualizações. Você também pode ver todas as versões em [**Releases**](https://github.com/LarissaBorges0608/bibliontheca/releases).
+
+---
 
 ## Principais Recursos
 
-- **Estante Visual Interativa:** prateleiras virtuais com modos *Lombadas* (com opção de **proporção real** por páginas) e *Capas*, filtros por formato/favoritados, 7 ordenações incluindo **Arco-íris (Cor)** e **Manual (drag-and-drop)**.
-- **Ficha Completa & Cadastro Inteligente:** múltiplos formatos por título, extração automática da cor da lombada pela capa (Canvas API) + ajuste manual, alerta de duplicidade, origem da aquisição (incluindo memória afetiva de presentes), selo independente de **Favoritado** e avaliação com meia estrela (`0,5`).
-- **Catálogo Completo & Backup:** tabela e grade com busca instantânea, filtros combináveis (incluindo autor dinâmico, coleções, desapego e leitura individual/conjunta) e exportação/importação **CSV/JSON**.
-- **Desejos, Encalhados, Desapego & Histórico:** wishlist com botão *"Já adquiri!"*, controle de encalhados configurável, lista de desapego/venda/troca e arquivo histórico *"Já foram meus"*.
-- **Radar de Lançamentos:** controle de pré-vendas e datas previstas.
-- **Sorteio Inteligente da Estante:** ignora automaticamente continuações de séries cujos volumes anteriores ainda não foram lidos.
-- **Sagas, Universos & Coleções:** ordem de leitura vs. publicação vs. recomendada, volumes decimais/extras (`0.5`, `1.5`), status da série, universos compartilhados, coleções personalizadas e **leitura individual ou conjunta** sincronizada.
-- **Galeria de Autores & Mapa-Múndi Cartográfico Real:** perfis personalizáveis com foto, biografia e ordem de leitura do universo (sincronizada bidirecionalmente com Sagas), além de **mapa-múndi real** (`d3-geo` `geoNaturalEarth1` + `topojson-client` + `world-atlas/countries-110m.json`).
-- **Desafios & Metas (Dark Academia):** metas recorrentes (anual, mensal, semestral com histórico de ciclos), prazos específicos, duração por dias/meses, desafios prontos (*A a Z*, *Volta ao Mundo*, *Arco-íris*, *Desencalha*, *Maratona de Sagas*, *Tijolão*, *Nacionais*, *Variedade*) e criador de desafios personalizados.
-- **Estatísticas (Dark Academia):** 11 gráficos SVG interativos e mapa-múndi literário.
-
-## Como usar
-
-Basta abrir `index.html` diretamente no navegador ou acessar via **GitHub Pages**. Todos os dados são salvos localmente no `localStorage` do navegador com exportação/importação em JSON e CSV.
+- **Acervos Separados:** **Estante Física**, **Acervo Digital** (Kindle, EPUB, PDF e Audiolivros) e **Livros Lidos** (em **Grade Limpa** sem texto sobre as capas ou em **Lombadas** com proporção real por páginas).
+- **Estante Visual Interativa:** ordenação por **Arco-íris (Cor)**, Autor, Título, Gênero, Saga/Volume, Páginas e **Manual (arrastar e soltar)**, além de extração automática da cor da lombada pela capa.
+- **Cadastro Inteligente & Importação:** importação de livros por **link da Amazon**, importação em massa do **Goodreads (`.csv`)** e **Skoob (`.csv` / `.json`)**, alerta de duplicidade, origem detalhada da aquisição, selo independente de **Favoritado** e avaliação com meia estrela (`0,5`).
+- **O Pote das Leituras (Sorteio):** sorteio animado que ignora automaticamente continuações de séries cujos volumes anteriores ainda não foram lidos.
+- **Sagas, Universos & Leitura Conjunta:** ordem de leitura/publicação, volumes decimais (`0.5`, `1.5`), coleções personalizadas e registro de parceiros/clubes de leitura.
+- **Autores & Mapa-Múndi Cartográfico Real:** perfis com foto, bio e busca automática via Wikipedia/Open Library, integrados a um mapa-múndi interativo real (`d3-geo` + `world-atlas`).
+- **Desafios & Metas (com Renovação Anual):** 10 cards visuais (*A a Z*, *Arco-íris*, *12 Meses*, *Onda das Décadas*, *4 Elementos*, *Roda das Estações*, *Escala de Páginas*, *Passaporte de Gêneros*, *Estante dos Tijolões*, *Volta ao Mundo*), **Bingo Literário 5×5**, banco sorteável de 190+ desafios e histórico navegável por ano (`◄ 2026 ►`).
+- **Backup, Nuvem Supabase & Controle Total:** salvamento automático local (`localStorage` + `IndexedDB`), sincronização gratuita por e-mail no **Supabase**, exportação/importação em `.json` e opção de **Resetar Conta** com confirmação.

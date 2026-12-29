@@ -246,6 +246,13 @@ window.LibApp.App = (function () {
       return Array.isArray(state.prefs.customGenres) ? state.prefs.customGenres : [];
     },
 
+    getKnownSeriesNames() {
+      return M.groupSeries(state.books, state.seriesMeta, 'reading')
+        .map(g => g.name)
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    },
+
     quickRegisterGenre(genreName) {
       const clean = String(genreName || '').trim();
       if (!clean) return '';
@@ -561,6 +568,89 @@ window.LibApp.App = (function () {
     },
 
     // ---- Series Meta, Shared Reading Sync & Custom Collections ----
+    createSeries(seriesData, linkedBookIds) {
+      const cleanName = M.cleanSeriesDisplayName(seriesData && seriesData.name);
+      if (!cleanName) {
+        showToast('Informe o nome da saga.');
+        return false;
+      }
+      const canonKey = M.normalizeSeriesKey(cleanName);
+      const type = seriesData.type && seriesData.type !== 'standalone' ? seriesData.type : 'saga';
+      const defaultTot = (M.SERIES_TYPES.find(t => t.id === type) || {}).defaultTotal || 0;
+      const totalVolumes = seriesData.totalVolumes && Number(seriesData.totalVolumes) >= 1
+        ? Math.round(Number(seriesData.totalVolumes))
+        : (defaultTot || null);
+      const prevMeta = M.getSeriesMetaForKey(state.seriesMeta, canonKey);
+      const nextMetaMap = { ...state.seriesMeta };
+      Object.keys(nextMetaMap).forEach(k => {
+        if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
+      });
+      nextMetaMap[canonKey] = {
+        ...prevMeta,
+        displayName: cleanName,
+        type,
+        totalVolumes,
+        author: String(seriesData.author || prevMeta.author || '').trim(),
+        genre: String(seriesData.genre || prevMeta.genre || '').trim(),
+        universe: String(seriesData.universe || prevMeta.universe || '').trim(),
+        releaseStatus: seriesData.releaseStatus || prevMeta.releaseStatus || 'completed',
+        nextVolumeYear: String(seriesData.nextVolumeYear || '').trim(),
+        abandoned: Boolean(prevMeta.abandoned),
+        createdManually: true
+      };
+      state.seriesMeta = nextMetaMap;
+      Storage.saveSeriesMeta(state.seriesMeta);
+
+      const linkSet = new Set(Array.isArray(linkedBookIds) ? linkedBookIds : []);
+      if (linkSet.size > 0) {
+        let volCursor = 1;
+        state.books = state.books.map(b => {
+          if (!linkSet.has(b.id)) return b;
+          const nextVol = b.volumeNumber !== null && b.volumeNumber !== undefined ? b.volumeNumber : volCursor++;
+          return {
+            ...b,
+            seriesType: type,
+            seriesName: cleanName,
+            volumeNumber: nextVol,
+            seriesTotalVolumes: totalVolumes || b.seriesTotalVolumes
+          };
+        });
+        Storage.saveBooks(state.books);
+      }
+
+      renderActiveView();
+      showToast(`Saga "${cleanName}" adicionada!`);
+      return true;
+    },
+
+    deleteSeries(seriesKey) {
+      const canonKey = M.normalizeSeriesKey(seriesKey);
+      if (!canonKey) return;
+      const nextMetaMap = { ...state.seriesMeta };
+      Object.keys(nextMetaMap).forEach(k => {
+        if (k === canonKey || M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
+      });
+      state.seriesMeta = nextMetaMap;
+      Storage.saveSeriesMeta(state.seriesMeta);
+
+      let booksChanged = false;
+      state.books = state.books.map(b => {
+        if (!b.seriesName || M.normalizeSeriesKey(b.seriesName) !== canonKey) return b;
+        booksChanged = true;
+        return {
+          ...b,
+          seriesType: 'standalone',
+          seriesName: '',
+          volumeNumber: null,
+          seriesTotalVolumes: null
+        };
+      });
+      if (booksChanged) Storage.saveBooks(state.books);
+
+      renderActiveView();
+      showToast('Saga removida (os livros continuam no acervo).');
+    },
+
     toggleSeriesAbandoned(seriesKey) {
       const canonKey = M.normalizeSeriesKey(seriesKey);
       const current = M.getSeriesMetaForKey(state.seriesMeta, canonKey);

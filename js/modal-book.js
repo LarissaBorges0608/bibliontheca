@@ -401,7 +401,10 @@ window.LibApp.ModalBook = (function () {
     const initialValidAcqSources = M.getValidAcquisitionSourcesForFormats(data.formats, data.acquisitionSource);
     const initialAcqValue = initialValidAcqSources.some(s => s.id === data.acquisitionSource) ? data.acquisitionSource : '';
 
-    const existingSeries = [...new Set(allBooks.map(b => b.seriesName).filter(Boolean))].sort();
+    const existingSeries = [...new Set([
+      ...allBooks.map(b => b.seriesName).filter(Boolean),
+      ...(actions && typeof actions.getKnownSeriesNames === 'function' ? actions.getKnownSeriesNames() : [])
+    ])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const existingUniverses = [...new Set(allBooks.map(b => b.universe).filter(Boolean))].sort();
     const customGenres = actions && typeof actions.getCustomGenres === 'function' ? actions.getCustomGenres() : [];
     let registeredGenres = (() => {

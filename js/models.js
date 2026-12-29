@@ -707,6 +707,24 @@ window.LibApp.Models = (function () {
       if (b.seriesType && b.seriesType !== 'standalone') entry.type = b.seriesType;
     });
 
+    // Inclui sagas criadas manualmente que ainda não têm volumes cadastrados
+    Object.entries(metaMap).forEach(([rawKey, rawMeta]) => {
+      if (!rawMeta || !rawMeta.createdManually || !rawMeta.displayName) return;
+      const cleanName = cleanSeriesDisplayName(rawMeta.displayName);
+      const key = normalizeSeriesKey(cleanName || rawKey);
+      if (!key || map.has(key)) return;
+      map.set(key, {
+        key,
+        name: cleanName,
+        type: rawMeta.type && rawMeta.type !== 'standalone' ? rawMeta.type : 'saga',
+        author: rawMeta.author || '',
+        genre: rawMeta.genre || '',
+        universe: rawMeta.universe || '',
+        totalVolumes: Number(rawMeta.totalVolumes) || 0,
+        books: []
+      });
+    });
+
     function getOrderValue(book, modeName) {
       if (modeName === 'publication') {
         if (book.publicationOrder !== null && book.publicationOrder !== undefined && book.publicationOrder !== '') {

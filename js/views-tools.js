@@ -20,6 +20,7 @@ window.LibApp.ViewTools = (function () {
   let seriesSubTab = 'series'; // 'series' | 'universes' | 'collections' | 'partners' | 'authors'
   const seriesOrderMap = {}; // seriesKey -> 'reading' | 'publication' | 'recommended'
   let editingSeriesMetaKey = null;
+  let showNewSagaForm = false;
   let editingPartnerName = null;
   let seriesReadingModeFilter = 'all'; // 'all' | 'individual' | 'shared'
   let seriesPartnerFilter = 'all';
@@ -691,6 +692,11 @@ window.LibApp.ViewTools = (function () {
       return true;
     });
     const authors = M.groupAuthors(state.books);
+    const registeredAuthors = M.getRegisteredAuthors(state.books, state.authorsMeta);
+    const knownGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...((actions && actions.getCustomGenres) ? actions.getCustomGenres() : []), ...state.books.map(b => b.genre).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const standaloneBooks = state.books
+      .filter(b => !M.isFormer(b) && (b.seriesType === 'standalone' || !b.seriesName))
+      .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
     const collections = [...new Set([...(state.collections || []), ...state.books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
     container.innerHTML = `
@@ -700,11 +706,70 @@ window.LibApp.ViewTools = (function () {
           <p class="page-subtitle">Séries, universos, coleções e leituras conjuntas.</p>
         </div>
         <div class="page-actions">
-          <button type="button" class="btn btn-primary" id="series-add-book">
-            ${icon('plus', 16)} Adicionar Volume
+          <button type="button" class="btn btn-primary" id="btn-add-saga">
+            ${icon(showNewSagaForm ? 'x' : 'plus', 16)} ${showNewSagaForm ? 'Fechar' : 'Adicionar Saga'}
           </button>
         </div>
       </div>
+
+      ${showNewSagaForm ? `
+        <form class="form-section" id="new-saga-form" style="margin-bottom:20px;border:1px solid rgba(197,160,89,0.4)">
+          <div class="form-section-title">${icon('layers', 16)} Nova Saga / Série</div>
+          <div class="form-grid form-grid-3">
+            <div class="form-group span-2">
+              <label class="form-label" for="ns-name">Nome da saga *</label>
+              <input class="form-input" id="ns-name" name="name" required placeholder="Ex.: As Crônicas de Nárnia, Corte de Espinhos e Rosas..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ns-type">Tipo</label>
+              <select class="form-select" id="ns-type" name="type">
+                ${M.SERIES_TYPES.filter(t => t.id !== 'standalone').map(t => `<option value="${t.id}" ${t.id === 'saga' ? 'selected' : ''}>${t.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ns-total">Quantidade de livros</label>
+              <input class="form-input" type="number" min="1" max="200" id="ns-total" name="totalVolumes" placeholder="Ex.: 3, 5, 7..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ns-author">Autor(a)</label>
+              <input class="form-input" id="ns-author" name="author" list="dl-ns-authors" placeholder="Opcional..." />
+              <datalist id="dl-ns-authors">${registeredAuthors.map(a => `<option value="${M.escapeHtml(a.name)}"></option>`).join('')}</datalist>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ns-genre">Gênero</label>
+              <input class="form-input" id="ns-genre" name="genre" list="dl-ns-genres" placeholder="Opcional..." />
+              <datalist id="dl-ns-genres">${knownGenres.map(g => `<option value="${M.escapeHtml(g)}"></option>`).join('')}</datalist>
+            </div>
+            <div class="form-group span-2">
+              <label class="form-label" for="ns-release">Status de lançamento</label>
+              <select class="form-select" id="ns-release" name="releaseStatus">
+                ${M.SERIES_RELEASE_STATUSES.map(st => `<option value="${st.id}">${st.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ns-nextYear">Ano previsto (se em andamento)</label>
+              <input class="form-input" id="ns-nextYear" name="nextVolumeYear" placeholder="Ex.: 2027" />
+            </div>
+            ${standaloneBooks.length > 0 ? `
+              <div class="form-group" style="grid-column:1 / -1">
+                <label class="form-label">Vincular livros já cadastrados (opcional)</label>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:130px;overflow-y:auto;padding:4px 0">
+                  ${standaloneBooks.map(b => `
+                    <label class="format-check-pill" style="padding:4px 9px;font-size:0.78rem">
+                      <input type="checkbox" name="linkBookIds" value="${b.id}" />
+                      <span>${M.escapeHtml(b.title)}${b.author ? ` (${M.escapeHtml(b.author)})` : ''}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-new-saga">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar Saga</button>
+          </div>
+        </form>
+      ` : ''}
 
       <div class="subtabs" role="tablist" style="flex-wrap:wrap">
         <button type="button" class="subtab-btn ${seriesSubTab === 'series' ? 'active' : ''}" data-ser-tab="series">
@@ -886,8 +951,58 @@ window.LibApp.ViewTools = (function () {
       });
     });
 
-    container.querySelector('#series-add-book').addEventListener('click', () => {
-      actions.openAddBook({ seriesType: 'trilogy' });
+    container.querySelector('#btn-add-saga').addEventListener('click', () => {
+      seriesSubTab = 'series';
+      showNewSagaForm = !showNewSagaForm;
+      renderSeries(container, state, actions);
+      if (showNewSagaForm) {
+        const inp = container.querySelector('#ns-name');
+        if (inp) inp.focus();
+      }
+    });
+
+    const newSagaForm = container.querySelector('#new-saga-form');
+    if (newSagaForm) {
+      const nsType = newSagaForm.querySelector('#ns-type');
+      const nsTotal = newSagaForm.querySelector('#ns-total');
+      if (nsType && nsTotal) {
+        nsType.addEventListener('change', () => {
+          if (nsType.value === 'duology') nsTotal.value = 2;
+          else if (nsType.value === 'trilogy') nsTotal.value = 3;
+        });
+      }
+      const cancelBtn = newSagaForm.querySelector('#btn-cancel-new-saga');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          showNewSagaForm = false;
+          renderSeries(container, state, actions);
+        });
+      }
+      newSagaForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(newSagaForm);
+        const linkedIds = fd.getAll('linkBookIds');
+        const ok = actions.createSeries({
+          name: fd.get('name'),
+          type: fd.get('type'),
+          totalVolumes: fd.get('totalVolumes'),
+          author: fd.get('author'),
+          genre: fd.get('genre'),
+          releaseStatus: fd.get('releaseStatus'),
+          nextVolumeYear: fd.get('nextVolumeYear')
+        }, linkedIds);
+        if (ok) showNewSagaForm = false;
+      });
+    }
+
+    container.querySelectorAll('[data-delete-series]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [sKey, sName] = btn.dataset.deleteSeries.split('||');
+        if (window.confirm(`Remover a saga "${sName}"? Os livros cadastrados continuam intactos no seu acervo.`)) {
+          editingSeriesMetaKey = null;
+          actions.deleteSeries(sKey);
+        }
+      });
     });
 
     // Order Mode Toggle per Series
@@ -1272,7 +1387,10 @@ window.LibApp.ViewTools = (function () {
                       </div>
                     </div>
                   ` : ''}
-                  <div class="form-group span-2" style="align-items:flex-end">
+                  <div class="form-group span-2" style="display:flex;flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                    <button type="button" class="btn btn-danger btn-xs" data-delete-series="${M.escapeHtml(g.key)}||${M.escapeHtml(g.name)}">
+                      ${icon('trash', 13)} Excluir saga
+                    </button>
                     <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar Configurações da Saga</button>
                   </div>
                 </form>

@@ -6190,3 +6190,12 @@ h1, h2, h3 {
   color: var(--accent);
   border: 1px solid rgba(197, 160, 89, 0.35);
 }
+
+.series-card-abandoned {
+  opacity: 0.84;
+  border-color: rgba(120, 113, 108, 0.42);
+  border-style: dashed;
+}
+.series-card-abandoned:hover {
+  opacity: 0.96;
+}

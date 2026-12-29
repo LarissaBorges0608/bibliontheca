@@ -242,6 +242,26 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    getCustomGenres() {
+      return Array.isArray(state.prefs.customGenres) ? state.prefs.customGenres : [];
+    },
+
+    quickRegisterGenre(genreName) {
+      const clean = String(genreName || '').trim();
+      if (!clean) return '';
+      const existing = [
+        ...M.GENRE_SUGGESTIONS,
+        ...(Array.isArray(state.prefs.customGenres) ? state.prefs.customGenres : [])
+      ];
+      const already = existing.find(g => g.toLowerCase() === clean.toLowerCase());
+      if (already) return already;
+      const nextCustom = [...(Array.isArray(state.prefs.customGenres) ? state.prefs.customGenres : []), clean];
+      state.prefs = { ...state.prefs, customGenres: nextCustom };
+      Storage.savePrefs(state.prefs);
+      showToast(`Gênero "${clean}" adicionado!`);
+      return clean;
+    },
+
     quickRegisterAuthor(name, country) {
       const cleanName = (name || '').trim();
       if (!cleanName) return null;
@@ -370,6 +390,17 @@ window.LibApp.App = (function () {
         const merged = [...new Set([...state.collections, ...newlyCreatedCollections])];
         state.collections = merged;
         Storage.saveCollections(merged);
+      }
+      if (bookPayload.genre && bookPayload.genre.trim()) {
+        const gClean = bookPayload.genre.trim();
+        const knownG = [...M.GENRE_SUGGESTIONS, ...(Array.isArray(state.prefs.customGenres) ? state.prefs.customGenres : [])];
+        if (!knownG.some(g => g.toLowerCase() === gClean.toLowerCase())) {
+          state.prefs = {
+            ...state.prefs,
+            customGenres: [...(Array.isArray(state.prefs.customGenres) ? state.prefs.customGenres : []), gClean]
+          };
+          Storage.savePrefs(state.prefs);
+        }
       }
       const allPartnersInBook = [...(newlyCreatedPartners || []), ...(bookPayload.readingPartners || [])].filter(Boolean);
       if (allPartnersInBook.length > 0) {
@@ -505,6 +536,18 @@ window.LibApp.App = (function () {
     },
 
     // ---- Series Meta, Shared Reading Sync & Custom Collections ----
+    toggleSeriesAbandoned(seriesKey) {
+      const current = state.seriesMeta[seriesKey] || {};
+      const nextAbandoned = !Boolean(current.abandoned);
+      state.seriesMeta = {
+        ...state.seriesMeta,
+        [seriesKey]: { ...current, abandoned: nextAbandoned }
+      };
+      Storage.saveSeriesMeta(state.seriesMeta);
+      renderActiveView();
+      showToast(nextAbandoned ? 'Saga marcada como abandonada.' : 'Saga retomada!');
+    },
+
     updateSeriesMeta(seriesKey, metaPatch, applyToVolumes, newlyCreatedPartners) {
       state.seriesMeta = {
         ...state.seriesMeta,

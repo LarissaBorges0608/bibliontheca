@@ -664,7 +664,7 @@ window.LibApp.Models = (function () {
       const totalDenominator = Math.max(expectedTotal, entry.books.length);
       const missingCount = Math.max(0, expectedTotal - ownedMainCount);
 
-      const meta = metaMap[entry.key] || { releaseStatus: 'completed', nextVolumeYear: '' };
+      const meta = metaMap[entry.key] || { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false };
 
       result.push({
         ...entry,
@@ -677,6 +677,7 @@ window.LibApp.Models = (function () {
         missingCount,
         releaseStatus: meta.releaseStatus || 'completed',
         nextVolumeYear: meta.nextVolumeYear || '',
+        abandoned: Boolean(meta.abandoned),
         ownedPct: expectedTotal > 0 ? Math.min(100, Math.round((ownedMainCount / expectedTotal) * 100)) : 0,
         readPct: totalDenominator > 0 ? Math.min(100, Math.round((readTotalCount / totalDenominator) * 100)) : 0,
         slots

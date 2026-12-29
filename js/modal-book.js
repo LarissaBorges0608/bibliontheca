@@ -369,7 +369,16 @@ window.LibApp.ModalBook = (function () {
 
     const existingSeries = [...new Set(allBooks.map(b => b.seriesName).filter(Boolean))].sort();
     const existingUniverses = [...new Set(allBooks.map(b => b.universe).filter(Boolean))].sort();
-    const existingGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...allBooks.map(b => b.genre).filter(Boolean)])].sort();
+    const customGenres = actions && typeof actions.getCustomGenres === 'function' ? actions.getCustomGenres() : [];
+    let registeredGenres = (() => {
+      const map = new Map();
+      [...M.GENRE_SUGGESTIONS, ...customGenres, ...allBooks.map(b => b.genre).filter(Boolean)].forEach(g => {
+        const clean = String(g || '').trim();
+        if (clean && !map.has(clean.toLowerCase())) map.set(clean.toLowerCase(), clean);
+      });
+      return [...map.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    })();
+    const initialGenreDisplay = isEdit || (initialData && initialData.genre) ? data.genre : '';
     const existingPublishers = [...new Set(allBooks.map(b => b.publisher).filter(Boolean))].sort();
     const knownCollections = [...new Set([...(allCollections || []), ...(data.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const knownPartners = M.getPartnerNames(readingPartnersList, allBooks, null);
@@ -623,8 +632,31 @@ window.LibApp.ModalBook = (function () {
             <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="f-genre">Gênero</label>
-                <input class="form-input" id="f-genre" name="genre" list="dl-genres" placeholder="Ex.: Fantasia" value="${M.escapeHtml(data.genre)}" />
-                <datalist id="dl-genres">${existingGenres.map(g => `<option value="${M.escapeHtml(g)}"></option>`).join('')}</datalist>
+                <div class="author-combobox" id="genre-combobox">
+                  <div class="combobox-input-wrap">
+                    <input type="text"
+                           class="form-input"
+                           id="f-genre"
+                           name="genre"
+                           placeholder="Selecionar ou digitar novo gênero..."
+                           value="${M.escapeHtml(initialGenreDisplay)}"
+                           autocomplete="off" />
+                    <button type="button" class="combobox-chevron" id="btn-toggle-genre-dd" aria-label="Abrir lista de gêneros">
+                      ${icon('chevronDown', 15)}
+                    </button>
+                  </div>
+                  <div class="combobox-dropdown hidden" id="f-genre-dropdown"></div>
+                </div>
+                <div class="quick-author-box hidden" id="quick-new-genre-box">
+                  <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
+                    <span>${icon('tag', 13)} Novo gênero</span>
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-quick-genre">${icon('x', 13)}</button>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <input type="text" class="form-input" style="flex:1" id="qg-name" placeholder="Ex.: Dark Academia, Romantasia, Cozy Mystery..." />
+                    <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-genre">${icon('check', 13)} Salvar</button>
+                  </div>
+                </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="f-tags">Tags</label>
@@ -1068,6 +1100,122 @@ window.LibApp.ModalBook = (function () {
           registeredAuthors = [...registeredAuthors, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
         }
         selectAuthorOption(created);
+      }
+    });
+
+    // ---- Dynamic Genre Combobox (busca + seleção + adicionar novo gênero na hora) ----
+    const genreInp = dialogEl.querySelector('#f-genre');
+    const genreDropdown = dialogEl.querySelector('#f-genre-dropdown');
+    const genreToggleBtn = dialogEl.querySelector('#btn-toggle-genre-dd');
+    const quickGenreBox = dialogEl.querySelector('#quick-new-genre-box');
+    const qgNameInp = dialogEl.querySelector('#qg-name');
+
+    function addAndSelectGenre(rawName) {
+      const clean = String(rawName || '').trim();
+      if (!clean) {
+        actions.showToast('Informe o nome do novo gênero.');
+        if (qgNameInp) qgNameInp.focus();
+        return;
+      }
+      const saved = (actions && typeof actions.quickRegisterGenre === 'function')
+        ? actions.quickRegisterGenre(clean)
+        : clean;
+      if (saved && !registeredGenres.some(g => g.toLowerCase() === saved.toLowerCase())) {
+        registeredGenres = [...registeredGenres, saved].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      }
+      genreInp.value = saved || clean;
+      genreDropdown.classList.add('hidden');
+      quickGenreBox.classList.add('hidden');
+    }
+
+    function renderGenreDropdown(filterText) {
+      const q = (filterText || '').trim().toLowerCase();
+      const currentVal = (genreInp.value || '').trim().toLowerCase();
+      const matches = q
+        ? registeredGenres.filter(g => g.toLowerCase().includes(q))
+        : registeredGenres;
+      const exactExists = q && registeredGenres.some(g => g.toLowerCase() === q);
+
+      const listHtml = matches.length > 0
+        ? matches.map(g => `
+            <button type="button" class="combobox-option ${currentVal === g.toLowerCase() ? 'selected' : ''}" data-pick-genre="${M.escapeHtml(g)}">
+              <span style="font-weight:600">${M.escapeHtml(g)}</span>
+            </button>
+          `).join('')
+        : '<div class="combobox-empty">Nenhum gênero existente corresponde — adicione abaixo.</div>';
+
+      const addLabel = q && !exactExists
+        ? `Adicionar gênero "${M.escapeHtml(filterText.trim())}"`
+        : 'Adicionar novo gênero';
+
+      genreDropdown.innerHTML = `
+        <div class="combobox-options-scroll">${listHtml}</div>
+        <button type="button" class="combobox-add-btn" id="btn-open-quick-genre">
+          ${icon('plus', 14)} <span>${addLabel}</span>
+        </button>
+      `;
+
+      genreDropdown.querySelectorAll('[data-pick-genre]').forEach(btn => {
+        btn.addEventListener('mousedown', e => {
+          e.preventDefault();
+          genreInp.value = btn.dataset.pickGenre;
+          genreDropdown.classList.add('hidden');
+          quickGenreBox.classList.add('hidden');
+        });
+      });
+
+      genreDropdown.querySelector('#btn-open-quick-genre').addEventListener('mousedown', e => {
+        e.preventDefault();
+        const typed = genreInp.value.trim();
+        if (typed && !exactExists) {
+          addAndSelectGenre(typed);
+        } else {
+          genreDropdown.classList.add('hidden');
+          quickGenreBox.classList.remove('hidden');
+          qgNameInp.value = '';
+          qgNameInp.focus();
+        }
+      });
+    }
+
+    genreInp.addEventListener('focus', () => {
+      // Se já estiver preenchido com um gênero existente, mostra a lista completa para facilitar a troca
+      const isExisting = registeredGenres.some(g => g.toLowerCase() === genreInp.value.trim().toLowerCase());
+      renderGenreDropdown(isExisting ? '' : genreInp.value);
+      genreDropdown.classList.remove('hidden');
+    });
+
+    genreInp.addEventListener('input', () => {
+      renderGenreDropdown(genreInp.value);
+      genreDropdown.classList.remove('hidden');
+    });
+
+    genreInp.addEventListener('blur', () => {
+      setTimeout(() => genreDropdown.classList.add('hidden'), 150);
+    });
+
+    genreToggleBtn.addEventListener('click', () => {
+      if (genreDropdown.classList.contains('hidden')) {
+        renderGenreDropdown('');
+        genreDropdown.classList.remove('hidden');
+        genreInp.focus();
+      } else {
+        genreDropdown.classList.add('hidden');
+      }
+    });
+
+    dialogEl.querySelector('#btn-cancel-quick-genre').addEventListener('click', () => {
+      quickGenreBox.classList.add('hidden');
+    });
+
+    dialogEl.querySelector('#btn-save-quick-genre').addEventListener('click', () => {
+      addAndSelectGenre(qgNameInp.value);
+    });
+
+    qgNameInp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addAndSelectGenre(qgNameInp.value);
       }
     });
 

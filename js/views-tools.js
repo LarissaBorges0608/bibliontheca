@@ -23,6 +23,7 @@ window.LibApp.ViewTools = (function () {
   let editingPartnerName = null;
   let seriesReadingModeFilter = 'all'; // 'all' | 'individual' | 'shared'
   let seriesPartnerFilter = 'all';
+  let seriesStatusFilter = 'all'; // 'all' | 'active' | 'abandoned'
 
   function setSeriesSubTab(tab) {
     seriesSubTab = tab || 'series';
@@ -672,7 +673,14 @@ window.LibApp.ViewTools = (function () {
       return true;
     }
 
-    const groups = rawGroups.filter(matchesReadingFilterForSeries);
+    const groupsByReading = rawGroups.filter(matchesReadingFilterForSeries);
+    const abandonedSeriesCount = groupsByReading.filter(g => g.abandoned).length;
+    const activeSeriesCount = groupsByReading.length - abandonedSeriesCount;
+    const groups = groupsByReading.filter(g => {
+      if (seriesStatusFilter === 'active') return !g.abandoned;
+      if (seriesStatusFilter === 'abandoned') return g.abandoned;
+      return true;
+    });
     const rawUniverses = M.groupUniverses(state.books);
     const universes = rawUniverses.filter(u => {
       const hasShared = u.books.some(b => b.readingMode === 'shared');
@@ -718,10 +726,19 @@ window.LibApp.ViewTools = (function () {
 
       ${(seriesSubTab === 'series' || seriesSubTab === 'universes') ? `
         <div class="shelf-toolbar" style="margin-bottom:18px">
-          <div class="segmented-group">
-            <button type="button" class="seg-btn ${seriesReadingModeFilter === 'all' ? 'active' : ''}" data-srm-flt="all">Todas as leituras</button>
-            <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
-            <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Leituras Conjuntas</button>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            ${seriesSubTab === 'series' ? `
+              <div class="segmented-group">
+                <button type="button" class="seg-btn ${seriesStatusFilter === 'all' ? 'active' : ''}" data-sst-flt="all">Todas (${groupsByReading.length})</button>
+                <button type="button" class="seg-btn ${seriesStatusFilter === 'active' ? 'active' : ''}" data-sst-flt="active">Ativas (${activeSeriesCount})</button>
+                <button type="button" class="seg-btn ${seriesStatusFilter === 'abandoned' ? 'active' : ''}" data-sst-flt="abandoned">Abandonadas (${abandonedSeriesCount})</button>
+              </div>
+            ` : ''}
+            <div class="segmented-group">
+              <button type="button" class="seg-btn ${seriesReadingModeFilter === 'all' ? 'active' : ''}" data-srm-flt="all">Todas as leituras</button>
+              <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
+              <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Leituras Conjuntas</button>
+            </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
             <label class="select-inline">
@@ -757,6 +774,19 @@ window.LibApp.ViewTools = (function () {
       btn.addEventListener('click', () => {
         seriesReadingModeFilter = btn.dataset.srmFlt;
         renderSeries(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-sst-flt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        seriesStatusFilter = btn.dataset.sstFlt;
+        renderSeries(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-toggle-series-abandoned]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        actions.toggleSeriesAbandoned(btn.dataset.toggleSeriesAbandoned);
       });
     });
 
@@ -900,6 +930,7 @@ window.LibApp.ViewTools = (function () {
         actions.updateSeriesMeta(key, {
           releaseStatus: fd.get('releaseStatus'),
           nextVolumeYear: String(fd.get('nextVolumeYear') || '').trim(),
+          abandoned: fd.get('seriesAbandoned') === 'on',
           readingMode,
           readingPartners: mergedP
         }, applyToVolumes, newP);
@@ -1033,11 +1064,12 @@ window.LibApp.ViewTools = (function () {
           const isEditingMeta = editingSeriesMetaKey === g.key;
 
           return `
-            <article class="series-card">
+            <article class="series-card ${g.abandoned ? 'series-card-abandoned' : ''}">
               <div class="series-header">
                 <div>
                   <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:5px">
                     <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${typeLabel}</span>
+                    ${g.abandoned ? `<span class="badge badge-abandoned">Saga abandonada</span>` : ''}
                     <span class="badge" style="background:${relMeta.color}1c;color:${relMeta.color}">
                       ${relMeta.label}${g.releaseStatus === 'ongoing' && g.nextVolumeYear ? ` • Próx. vol.: ${M.escapeHtml(g.nextVolumeYear)}` : ''}
                     </span>
@@ -1051,10 +1083,15 @@ window.LibApp.ViewTools = (function () {
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
-                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                    ${g.missingCount === 0
-                      ? `<span class="badge badge-read">${icon('checkCircle', 13)} Volumes Principais Completos!</span>`
-                      : `<span class="badge badge-unread">Falta${g.missingCount === 1 ? '' : 'm'} ${g.missingCount} vol. principal</span>`}
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+                    ${g.abandoned
+                      ? `<span class="badge badge-abandoned">Abandonada</span>`
+                      : (g.missingCount === 0
+                        ? `<span class="badge badge-read">${icon('checkCircle', 13)} Volumes Principais Completos!</span>`
+                        : `<span class="badge badge-unread">Falta${g.missingCount === 1 ? '' : 'm'} ${g.missingCount} vol. principal</span>`)}
+                    <button type="button" class="btn btn-secondary btn-xs" data-toggle-series-abandoned="${M.escapeHtml(g.key)}">
+                      ${g.abandoned ? `${icon('rotateCcw', 12)} Retomar saga` : `${icon('x', 12)} Abandonar saga`}
+                    </button>
                     <button type="button" class="btn btn-secondary btn-xs" data-edit-smeta="${M.escapeHtml(g.key)}">
                       ${icon('edit', 12)} Configurar saga
                     </button>
@@ -1102,6 +1139,12 @@ window.LibApp.ViewTools = (function () {
                       `).join('')}
                     </div>
                     <input class="form-input" name="smetaNewPartners" placeholder="Ou adicione novos nomes separados por vírgula (ex.: José, Clube de Leitura)..." />
+                  </div>
+                  <div class="form-group span-2">
+                    <label class="format-check-pill">
+                      <input type="checkbox" name="seriesAbandoned" ${g.abandoned ? 'checked' : ''} />
+                      <span>Saga abandonada (não pretendo continuar lendo)</span>
+                    </label>
                   </div>
                   <div class="form-group span-2" style="align-items:flex-end">
                     <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar Configurações da Saga</button>

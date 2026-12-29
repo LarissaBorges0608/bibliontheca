@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229r';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229s';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261229n',
+  './css/styles.css?v=20261229s',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -36,7 +36,7 @@ const CORE_ASSETS = [
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229',
   './js/views-stats.js?v=20261229i',
-  './js/modal-book.js?v=20261229q',
+  './js/modal-book.js?v=20261229s',
   './js/modal-author.js?v=20261229q',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',

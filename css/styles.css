@@ -6284,3 +6284,47 @@ h1, h2, h3 {
   background: var(--accent);
   color: #12100E;
 }
+
+.form-more-details {
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  margin-top: 12px;
+  overflow: visible;
+}
+.form-more-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--accent);
+  user-select: none;
+}
+.form-more-summary::-webkit-details-marker {
+  display: none;
+}
+.form-more-summary > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.form-more-summary::after {
+  content: '▸';
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  transition: transform 0.16s ease;
+}
+.form-more-details[open] .form-more-summary::after {
+  transform: rotate(90deg);
+}
+.form-more-body {
+  padding: 4px 14px 16px;
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+}

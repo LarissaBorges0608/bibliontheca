@@ -435,55 +435,16 @@ window.LibApp.ModalBook = (function () {
             <div id="amazon-import-results" class="amazon-results-list hidden"></div>
           </div>
 
-          <!-- 1. Posse / Status -->
+          <!-- 1. Essencial do Livro -->
           <div class="form-section">
-            <div class="form-section-title">${icon('bookmark', 16)} Status</div>
-            <div class="form-grid">
-              <div class="form-group span-2">
-                <label class="form-label" for="f-status">Status *</label>
-                <select class="form-select" id="f-status" name="status" required>
-                  ${M.STATUS_OPTIONS.map(s => `<option value="${s.id}" ${data.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
-                </select>
-              </div>
-
-              <div class="form-group ${data.status === 'read' ? '' : 'hidden'}" id="group-read-date">
-                <label class="form-label" for="f-readDate">Data de conclusão</label>
-                <input class="form-input" type="date" id="f-readDate" name="readDate" value="${M.escapeHtml(data.readDate)}" />
-              </div>
-
-              <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-to">
-                <label class="form-label" for="f-loanedTo">Emprestado para</label>
-                <input class="form-input" id="f-loanedTo" name="loanedTo" placeholder="Ex.: Mariana Silva" value="${M.escapeHtml(data.loanedTo)}" />
-              </div>
-              <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-date">
-                <label class="form-label" for="f-loanedDate">Data do empréstimo</label>
-                <input class="form-input" type="date" id="f-loanedDate" name="loanedDate" value="${M.escapeHtml(data.loanedDate)}" />
-              </div>
-
-              <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-priority">
-                <label class="form-label" for="f-wishlistPriority">Prioridade</label>
-                <select class="form-select" id="f-wishlistPriority" name="wishlistPriority">
-                  ${M.WISHLIST_PRIORITIES.map(p => `<option value="${p.id}" ${data.wishlistPriority === p.id ? 'selected' : ''}>${p.label}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-format">
-                <label class="form-label" for="f-wishlistDesiredFormat">Formato desejado</label>
-                <select class="form-select" id="f-wishlistDesiredFormat" name="wishlistDesiredFormat">
-                  ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${data.wishlistDesiredFormat === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Identificação -->
-          <div class="form-section">
-            <div class="form-section-title">${icon('book', 16)} Identificação</div>
+            <div class="form-section-title">${icon('book', 16)} Dados do Livro</div>
             <div class="form-grid">
               <div class="form-group span-2">
                 <label class="form-label" for="f-title">Título *</label>
                 <input class="form-input" id="f-title" name="title" required placeholder="Ex.: A Quinta Estação" value="${M.escapeHtml(data.title)}" autocomplete="off" />
                 <div id="duplicate-alert-box" class="hidden"></div>
               </div>
+
               <div class="form-group">
                 <label class="form-label" for="f-author-search">Autor(a) *</label>
                 <div class="author-combobox" id="author-combobox">
@@ -524,53 +485,65 @@ window.LibApp.ModalBook = (function () {
                   </div>
                 </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="f-publisher">Editora</label>
-                <input class="form-input" id="f-publisher" name="publisher" list="dl-publishers" placeholder="Ex.: Todavia, Aleph..." value="${M.escapeHtml(data.publisher)}" />
-                <datalist id="dl-publishers">${existingPublishers.map(p => `<option value="${M.escapeHtml(p)}"></option>`).join('')}</datalist>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-year">Ano</label>
-                <input class="form-input" type="number" id="f-year" name="year" min="1400" max="2100" placeholder="Ex.: 2021" value="${data.year || ''}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-isbn">ISBN</label>
-                <input class="form-input" id="f-isbn" name="isbn" placeholder="Ex.: 978-6580309313" value="${M.escapeHtml(data.isbn)}" />
-              </div>
-              <div class="form-group span-2">
-                <label class="form-label" for="f-amazonUrl">Link da Amazon</label>
-                <input class="form-input" id="f-amazonUrl" name="amazonUrl" placeholder="https://www.amazon.com.br/..." value="${M.escapeHtml(data.amazonUrl)}" />
-              </div>
-              <div class="form-group span-2">
-                <label class="form-label" for="f-synopsis">Sinopse</label>
-                <textarea class="form-textarea" id="f-synopsis" name="synopsis" rows="3" placeholder="Sinopse da obra...">${M.escapeHtml(data.synopsis)}</textarea>
-              </div>
-            </div>
-          </div>
 
-          <!-- 3. Formatos (Simplificados: Físico, eBook, Audiolivro) -->
-          <div class="form-section">
-            <div class="form-section-title">${icon('layers', 16)} Formatos</div>
-            <div class="format-checkbox-grid format-grid-3">
-              ${M.FORMAT_OPTIONS.map(f => `
-                <label class="format-check-pill">
-                  <input type="checkbox" name="formats" value="${f.id}" ${data.formats.includes(f.id) ? 'checked' : ''} />
-                  ${icon(f.icon, 15)}
-                  <span>${f.label}</span>
-                </label>
-              `).join('')}
+              <div class="form-group">
+                <label class="form-label" for="f-status">Status *</label>
+                <select class="form-select" id="f-status" name="status" required>
+                  ${M.STATUS_OPTIONS.map(s => `<option value="${s.id}" ${data.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="form-group ${data.status === 'read' ? '' : 'hidden'}" id="group-read-date">
+                <label class="form-label" for="f-readDate">Data de conclusão</label>
+                <input class="form-input" type="date" id="f-readDate" name="readDate" value="${M.escapeHtml(data.readDate)}" />
+              </div>
+
+              <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-to">
+                <label class="form-label" for="f-loanedTo">Emprestado para</label>
+                <input class="form-input" id="f-loanedTo" name="loanedTo" placeholder="Ex.: Mariana Silva" value="${M.escapeHtml(data.loanedTo)}" />
+              </div>
+              <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-date">
+                <label class="form-label" for="f-loanedDate">Data do empréstimo</label>
+                <input class="form-input" type="date" id="f-loanedDate" name="loanedDate" value="${M.escapeHtml(data.loanedDate)}" />
+              </div>
+
+              <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-priority">
+                <label class="form-label" for="f-wishlistPriority">Prioridade</label>
+                <select class="form-select" id="f-wishlistPriority" name="wishlistPriority">
+                  ${M.WISHLIST_PRIORITIES.map(p => `<option value="${p.id}" ${data.wishlistPriority === p.id ? 'selected' : ''}>${p.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-format">
+                <label class="form-label" for="f-wishlistDesiredFormat">Formato desejado</label>
+                <select class="form-select" id="f-wishlistDesiredFormat" name="wishlistDesiredFormat">
+                  ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${data.wishlistDesiredFormat === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="form-group span-2">
+                <label class="form-label">Formatos</label>
+                <div class="format-checkbox-grid format-grid-3">
+                  ${M.FORMAT_OPTIONS.map(f => `
+                    <label class="format-check-pill">
+                      <input type="checkbox" name="formats" value="${f.id}" ${data.formats.includes(f.id) ? 'checked' : ''} />
+                      ${icon(f.icon, 15)}
+                      <span>${f.label}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
             </div>
 
             <div class="audio-extra-panel ${data.formats.includes('audiobook') ? '' : 'hidden'}" id="group-audio-fields">
-              <div class="audio-extra-title">${icon('headphones', 14)} Detalhes do Audiolivro (opcional)</div>
+              <div class="audio-extra-title">${icon('headphones', 14)} Detalhes do Audiolivro</div>
               <div class="form-grid">
                 <div class="form-group">
                   <label class="form-label" for="f-audioNarrator">Narrador</label>
-                  <input class="form-input" id="f-audioNarrator" name="audioNarrator" placeholder="Ex.: Mauro Ramos, Stephen Fry..." value="${M.escapeHtml(data.audioNarrator)}" />
+                  <input class="form-input" id="f-audioNarrator" name="audioNarrator" placeholder="Ex.: Mauro Ramos..." value="${M.escapeHtml(data.audioNarrator)}" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="f-audioPlatform">Plataforma / Localização</label>
-                  <input class="form-input" id="f-audioPlatform" name="audioPlatform" list="dl-audio-platforms" placeholder="Ex.: Audible, Storytel, Spotify, Google Drive..." value="${M.escapeHtml(data.audioPlatform)}" />
+                  <label class="form-label" for="f-audioPlatform">Plataforma</label>
+                  <input class="form-input" id="f-audioPlatform" name="audioPlatform" list="dl-audio-platforms" placeholder="Ex.: Audible, Storytel, Spotify..." value="${M.escapeHtml(data.audioPlatform)}" />
                   <datalist id="dl-audio-platforms">
                     <option value="Audible"></option>
                     <option value="Storytel"></option>
@@ -593,22 +566,83 @@ window.LibApp.ModalBook = (function () {
             </div>
 
             <div class="form-grid" style="margin-top:12px">
-              <div class="form-group span-2">
-                <label class="form-label" for="f-location">Localização</label>
-                <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala — Prateleira 2, Kindle, Google Drive..." value="${M.escapeHtml(data.location)}" />
+              <div class="form-group">
+                <label class="form-label" for="f-genre">Gênero</label>
+                <div class="author-combobox" id="genre-combobox">
+                  <div class="combobox-input-wrap">
+                    <input type="text"
+                           class="form-input"
+                           id="f-genre"
+                           name="genre"
+                           placeholder="Selecionar ou digitar novo gênero..."
+                           value="${M.escapeHtml(initialGenreDisplay)}"
+                           autocomplete="off" />
+                    <button type="button" class="combobox-chevron" id="btn-toggle-genre-dd" aria-label="Abrir lista de gêneros">
+                      ${icon('chevronDown', 15)}
+                    </button>
+                  </div>
+                  <div class="combobox-dropdown hidden" id="f-genre-dropdown"></div>
+                </div>
+                <div class="quick-author-box hidden" id="quick-new-genre-box">
+                  <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
+                    <span>${icon('tag', 13)} Novo gênero</span>
+                    <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-quick-genre">${icon('x', 13)}</button>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <input type="text" class="form-input" style="flex:1" id="qg-name" placeholder="Ex.: Dark Academia, Romantasia..." />
+                    <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-genre">${icon('check', 13)} Salvar</button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <!-- 4. Visual na Estante -->
-          <div class="form-section">
-            <div class="form-section-title">${icon('palette', 16)} Capa e Lombada</div>
-            <div class="form-grid">
               <div class="form-group">
                 <label class="form-label" for="f-pages">Páginas</label>
                 <input class="form-input" type="number" id="f-pages" name="pages" min="0" max="9999" placeholder="Ex.: 352" value="${data.pages || ''}" />
               </div>
+
               <div class="form-group">
+                <label class="form-label" for="f-publisher">Editora</label>
+                <input class="form-input" id="f-publisher" name="publisher" list="dl-publishers" placeholder="Ex.: Todavia, Aleph..." value="${M.escapeHtml(data.publisher)}" />
+                <datalist id="dl-publishers">${existingPublishers.map(p => `<option value="${M.escapeHtml(p)}"></option>`).join('')}</datalist>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="f-year">Ano</label>
+                <input class="form-input" type="number" id="f-year" name="year" min="1400" max="2100" placeholder="Ex.: 2021" value="${data.year || ''}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Saga / Série (compacto) -->
+          <div class="form-section" id="form-section-series">
+            <div class="form-section-title">${icon('layers', 16)} Saga / Série</div>
+            <div class="form-grid form-grid-3">
+              <div class="form-group">
+                <label class="form-label" for="f-seriesType">Tipo</label>
+                <select class="form-select" id="f-seriesType" name="seriesType">
+                  ${M.SERIES_TYPES.map(t => `<option value="${t.id}" ${data.seriesType === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-name">
+                <label class="form-label" for="f-seriesName">Nome da saga</label>
+                <input class="form-input" id="f-seriesName" name="seriesName" list="dl-series" placeholder="Ex.: As Crônicas de Nárnia" value="${M.escapeHtml(data.seriesName)}" />
+                <datalist id="dl-series">${existingSeries.map(s => `<option value="${M.escapeHtml(s)}"></option>`).join('')}</datalist>
+              </div>
+              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-vol">
+                <label class="form-label" for="f-volumeNumber">Volume / Total</label>
+                <div style="display:flex;gap:6px">
+                  <input class="form-input" style="width:52%" type="number" step="any" min="0" id="f-volumeNumber" name="volumeNumber" placeholder="Vol." value="${data.volumeNumber !== null ? data.volumeNumber : ''}" />
+                  <input class="form-input" style="width:48%" type="number" min="1" id="f-seriesTotalVolumes" name="seriesTotalVolumes" placeholder="Total" value="${data.seriesTotalVolumes || ''}" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Capa, Lombada & Avaliação -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('palette', 16)} Capa, Lombada & Avaliação</div>
+            <div class="form-grid">
+              <div class="form-group span-2">
                 <label class="form-label" for="f-coverUrl">Capa</label>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
                   <input class="form-input" style="flex:1;min-width:140px" id="f-coverUrl" name="coverUrl" placeholder="URL da imagem..." value="${M.escapeHtml(data.coverUrl)}" />
@@ -645,183 +679,6 @@ window.LibApp.ModalBook = (function () {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <!-- 5. Classificação -->
-          <div class="form-section">
-            <div class="form-section-title">${icon('globe', 16)} Classificação</div>
-            <div class="form-grid">
-              <div class="form-group">
-                <label class="form-label" for="f-genre">Gênero</label>
-                <div class="author-combobox" id="genre-combobox">
-                  <div class="combobox-input-wrap">
-                    <input type="text"
-                           class="form-input"
-                           id="f-genre"
-                           name="genre"
-                           placeholder="Selecionar ou digitar novo gênero..."
-                           value="${M.escapeHtml(initialGenreDisplay)}"
-                           autocomplete="off" />
-                    <button type="button" class="combobox-chevron" id="btn-toggle-genre-dd" aria-label="Abrir lista de gêneros">
-                      ${icon('chevronDown', 15)}
-                    </button>
-                  </div>
-                  <div class="combobox-dropdown hidden" id="f-genre-dropdown"></div>
-                </div>
-                <div class="quick-author-box hidden" id="quick-new-genre-box">
-                  <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
-                    <span>${icon('tag', 13)} Novo gênero</span>
-                    <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-quick-genre">${icon('x', 13)}</button>
-                  </div>
-                  <div style="display:flex;gap:6px">
-                    <input type="text" class="form-input" style="flex:1" id="qg-name" placeholder="Ex.: Dark Academia, Romantasia, Cozy Mystery..." />
-                    <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-genre">${icon('check', 13)} Salvar</button>
-                  </div>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-tags">Tags</label>
-                <input class="form-input" id="f-tags" name="tags" placeholder="Separadas por vírgula..." value="${M.escapeHtml((data.tags || []).join(', '))}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-language">Idioma</label>
-                <input class="form-input" id="f-language" name="language" list="dl-languages" value="${M.escapeHtml(data.language)}" />
-                <datalist id="dl-languages">${M.LANGUAGE_SUGGESTIONS.map(l => `<option value="${l}"></option>`).join('')}</datalist>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-origin">Origem</label>
-                <select class="form-select" id="f-origin" name="origin">
-                  <option value="national" ${data.origin === 'national' ? 'selected' : ''}>Nacional</option>
-                  <option value="international" ${data.origin === 'international' ? 'selected' : ''}>Internacional</option>
-                </select>
-              </div>
-              <div class="form-group span-2">
-                <label class="form-label" for="f-country">País</label>
-                <div class="author-combobox" id="f-country-combobox">
-                  <div class="combobox-input-wrap">
-                    <input type="text" class="form-input" id="f-country" name="country" placeholder="Selecionar ou buscar país..." value="${M.escapeHtml(data.country)}" autocomplete="off" />
-                    <button type="button" class="combobox-chevron" id="btn-toggle-f-country" aria-label="Abrir lista de países">
-                      ${icon('chevronDown', 15)}
-                    </button>
-                  </div>
-                  <div class="combobox-dropdown hidden" id="f-country-dropdown"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 6. Sagas, Universos e Coleções -->
-          <div class="form-section" id="form-section-series">
-            <div class="form-section-title">${icon('layers', 16)} Sagas, Universos e Coleções</div>
-            <div class="form-grid form-grid-3">
-              <div class="form-group">
-                <label class="form-label" for="f-seriesType">Tipo</label>
-                <select class="form-select" id="f-seriesType" name="seriesType">
-                  ${M.SERIES_TYPES.map(t => `<option value="${t.id}" ${data.seriesType === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-name">
-                <label class="form-label" for="f-seriesName">Saga / Série</label>
-                <input class="form-input" id="f-seriesName" name="seriesName" list="dl-series" placeholder="Ex.: A Terra Partida" value="${M.escapeHtml(data.seriesName)}" />
-                <datalist id="dl-series">${existingSeries.map(s => `<option value="${M.escapeHtml(s)}"></option>`).join('')}</datalist>
-              </div>
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-vol">
-                <label class="form-label" for="f-volumeNumber">Volume / Total</label>
-                <div style="display:flex;gap:6px">
-                  <input class="form-input" style="width:52%" type="number" step="any" min="0" id="f-volumeNumber" name="volumeNumber" placeholder="Vol." value="${data.volumeNumber !== null ? data.volumeNumber : ''}" />
-                  <input class="form-input" style="width:48%" type="number" min="1" id="f-seriesTotalVolumes" name="seriesTotalVolumes" placeholder="Total" value="${data.seriesTotalVolumes || ''}" />
-                </div>
-              </div>
-
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-read">
-                <label class="form-label" for="f-readingOrder">Ordem de leitura</label>
-                <input class="form-input" type="number" step="any" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
-              </div>
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-pub">
-                <label class="form-label" for="f-publicationOrder">Ordem de publicação</label>
-                <input class="form-input" type="number" step="any" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
-              </div>
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-rec">
-                <label class="form-label" for="f-recommendedOrder">Ordem recomendada</label>
-                <input class="form-input" type="number" step="any" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
-              </div>
-
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-flag">
-                <label class="format-check-pill" style="margin-top:4px">
-                  <input type="checkbox" name="isSeriesExtra" ${data.isSeriesExtra ? 'checked' : ''} />
-                  <span>Novela / Conto / Spin-off</span>
-                </label>
-              </div>
-              <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-label">
-                <label class="form-label" for="f-extraLabel">Tipo de extra</label>
-                <input class="form-input" id="f-extraLabel" name="extraLabel" placeholder="Novela, Conto, Spin-off..." value="${M.escapeHtml(data.extraLabel)}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-universe">Universo</label>
-                <input class="form-input" id="f-universe" name="universe" list="dl-universes" placeholder="Ex.: Grishaverse, Cosmere..." value="${M.escapeHtml(data.universe)}" />
-                <datalist id="dl-universes">${existingUniverses.map(u => `<option value="${M.escapeHtml(u)}"></option>`).join('')}</datalist>
-              </div>
-
-              <div class="form-group" style="grid-column:1 / -1">
-                <label class="form-label">Coleções</label>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
-                  ${knownCollections.map(col => `
-                    <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
-                      <input type="checkbox" name="collectionsCheck" value="${M.escapeHtml(col)}" ${(data.collections || []).includes(col) ? 'checked' : ''} />
-                      ${icon('folder', 13)} <span>${M.escapeHtml(col)}</span>
-                    </label>
-                  `).join('')}
-                </div>
-                <input class="form-input" id="f-newCollections" name="newCollections" placeholder="Novas coleções separadas por vírgula..." />
-              </div>
-            </div>
-          </div>
-
-          <!-- 7. Aquisição e Coleção -->
-          <div class="form-section">
-            <div class="form-section-title">${icon('gift', 16)} Aquisição e Coleção</div>
-            <div class="form-grid form-grid-3">
-              <div class="form-group span-2">
-                <label class="form-label" for="f-acquisitionSource">Origem da aquisição</label>
-                <select class="form-select" id="f-acquisitionSource" name="acquisitionSource">
-                  <option value="" ${!initialAcqValue ? 'selected' : ''}>Selecione...</option>
-                  ${initialValidAcqSources.map(src => `<option value="${src.id}" ${initialAcqValue === src.id ? 'selected' : ''}>${src.label}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-group ${initialHasPhysical ? '' : 'hidden'}" id="group-arrival-condition">
-                <label class="form-label" for="f-arrivalCondition">Condição na chegada</label>
-                <select class="form-select" id="f-arrivalCondition" name="arrivalCondition">
-                  <option value="">Não informada</option>
-                  ${M.ARRIVAL_CONDITIONS.map(c => `<option value="${c.id}" ${data.arrivalCondition === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
-                </select>
-              </div>
-
-              <div class="form-group span-2 ${initialAcqValue === 'gift' ? '' : 'hidden'}" id="group-gift-from">
-                <label class="form-label" for="f-giftFrom">Presenteado por</label>
-                <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara..." value="${M.escapeHtml(data.giftFrom)}" />
-              </div>
-              <div class="form-group span-2 ${initialAcqValue === 'traded' ? '' : 'hidden'}" id="group-trade-details">
-                <label class="form-label" for="f-tradeDetails">Detalhes da troca</label>
-                <input class="form-input" id="f-tradeDetails" name="tradeDetails" placeholder="Com quem ou por qual livro..." value="${M.escapeHtml(data.tradeDetails)}" />
-              </div>
-              <div class="form-group span-2 ${initialAcqValue === 'other' ? '' : 'hidden'}" id="group-acq-other">
-                <label class="form-label" for="f-acquisitionSourceOther">Especifique a origem</label>
-                <input class="form-input" id="f-acquisitionSourceOther" name="acquisitionSourceOther" placeholder="Ex.: Sorteio, cortesia, herança..." value="${M.escapeHtml(data.acquisitionSourceOther)}" />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="f-purchaseLocation">Onde / De quem adquiriu</label>
-                <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Sebo, Amazon, Enjoei..." value="${M.escapeHtml(data.purchaseLocation)}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
-                <input class="form-input" type="date" id="f-acquisitionDate" name="acquisitionDate" value="${M.escapeHtml(data.acquisitionDate)}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-price">Valor pago (R$)</label>
-                <input class="form-input" type="number" step="0.01" min="0" id="f-price" name="price" placeholder="Ex.: 59.90" value="${data.price !== null && data.price !== undefined ? data.price : ''}" />
-              </div>
 
               <div class="form-group">
                 <label class="form-label">Avaliação</label>
@@ -837,74 +694,218 @@ window.LibApp.ModalBook = (function () {
                 </div>
               </div>
 
-              <div class="form-group" style="justify-content:center">
-                <label class="format-check-pill">
-                  <input type="checkbox" name="specialEdition" ${data.specialEdition ? 'checked' : ''} />
-                  ${icon('sparkles', 15)} Edição especial
-                </label>
-              </div>
-              <div class="form-group" style="justify-content:center">
+              <div class="form-group" style="justify-content:flex-end">
                 <label class="format-check-pill fav-pill-check">
                   <input type="checkbox" name="favorite" ${data.favorite ? 'checked' : ''} />
                   ${icon('heartFilled', 15)} Favoritado
                 </label>
               </div>
-              <div class="form-group" style="justify-content:center">
-                <label class="format-check-pill">
-                  <input type="checkbox" id="f-forDeclutter" name="forDeclutter" ${data.forDeclutter ? 'checked' : ''} />
-                  ${icon('tag', 15)} Desapego / Venda / Troca
-                </label>
-              </div>
+            </div>
+          </div>
 
-              <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-type">
-                <label class="form-label" for="f-declutterType">Objetivo</label>
-                <select class="form-select" id="f-declutterType" name="declutterType">
-                  <option value="sale" ${data.declutterType === 'sale' ? 'selected' : ''}>À venda</option>
-                  <option value="trade" ${data.declutterType === 'trade' ? 'selected' : ''}>Para troca</option>
-                  <option value="both" ${data.declutterType === 'both' ? 'selected' : ''}>Venda ou troca</option>
-                </select>
-              </div>
-              <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-price">
-                <label class="form-label" for="f-declutterPrice">Valor desejado (R$)</label>
-                <input class="form-input" type="number" step="0.01" min="0" id="f-declutterPrice" name="declutterPrice" placeholder="Ex.: 45.00" value="${data.declutterPrice !== null && data.declutterPrice !== undefined ? data.declutterPrice : ''}" />
-              </div>
-              <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-res" style="justify-content:center">
-                <label class="format-check-pill" style="margin-top:16px">
-                  <input type="checkbox" name="declutterReservedTrade" ${data.declutterReservedTrade ? 'checked' : ''} />
-                  <span>Reservado para troca</span>
-                </label>
-              </div>
+          <!-- 4. Mais detalhes (opcional — recolhido por padrão para manter o cadastro leve) -->
+          <details class="form-more-details" id="book-form-more-details">
+            <summary class="form-more-summary">
+              <span>${icon('sliders', 15)} Mais detalhes (opcional)</span>
+              <span class="table-meta">Aquisição, idioma, coleções, leitura conjunta, notas...</span>
+            </summary>
 
-              <div class="form-group" style="grid-column:1 / -1">
-                <label class="form-label" for="f-readingMode">Tipo de leitura</label>
-                <div class="form-grid" style="margin-top:2px">
-                  <div class="form-group">
-                    <select class="form-select" id="f-readingMode" name="readingMode">
-                      ${M.READING_MODES.map(rm => `<option value="${rm.id}" ${data.readingMode === rm.id ? 'selected' : ''}>${rm.label}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div class="form-group ${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-input">
-                    <input class="form-input" id="f-newPartners" name="newPartners" placeholder="Adicionar parceiros ou clubes..." />
+            <div class="form-more-body">
+              <div class="form-grid form-grid-3">
+                <div class="form-group">
+                  <label class="form-label" for="f-language">Idioma</label>
+                  <input class="form-input" id="f-language" name="language" list="dl-languages" value="${M.escapeHtml(data.language)}" />
+                  <datalist id="dl-languages">${M.LANGUAGE_SUGGESTIONS.map(l => `<option value="${l}"></option>`).join('')}</datalist>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-origin">Origem</label>
+                  <select class="form-select" id="f-origin" name="origin">
+                    <option value="national" ${data.origin === 'national' ? 'selected' : ''}>Nacional</option>
+                    <option value="international" ${data.origin === 'international' ? 'selected' : ''}>Internacional</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-country">País</label>
+                  <div class="author-combobox" id="f-country-combobox">
+                    <div class="combobox-input-wrap">
+                      <input type="text" class="form-input" id="f-country" name="country" placeholder="Selecionar país..." value="${M.escapeHtml(data.country)}" autocomplete="off" />
+                      <button type="button" class="combobox-chevron" id="btn-toggle-f-country" aria-label="Abrir lista de países">
+                        ${icon('chevronDown', 15)}
+                      </button>
+                    </div>
+                    <div class="combobox-dropdown hidden" id="f-country-dropdown"></div>
                   </div>
                 </div>
-                <div class="${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-chips" style="margin-top:8px">
-                  <div style="display:flex;flex-wrap:wrap;gap:6px">
-                    ${knownPartners.map(p => `
+
+                <div class="form-group span-2">
+                  <label class="form-label" for="f-location">Localização na estante / arquivo</label>
+                  <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala, Kindle, Google Drive..." value="${M.escapeHtml(data.location)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-isbn">ISBN</label>
+                  <input class="form-input" id="f-isbn" name="isbn" placeholder="Ex.: 978-6580309313" value="${M.escapeHtml(data.isbn)}" />
+                </div>
+
+                <div class="form-group span-2">
+                  <label class="form-label" for="f-acquisitionSource">Origem da aquisição</label>
+                  <select class="form-select" id="f-acquisitionSource" name="acquisitionSource">
+                    <option value="" ${!initialAcqValue ? 'selected' : ''}>Selecione...</option>
+                    ${initialValidAcqSources.map(src => `<option value="${src.id}" ${initialAcqValue === src.id ? 'selected' : ''}>${src.label}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group ${initialHasPhysical ? '' : 'hidden'}" id="group-arrival-condition">
+                  <label class="form-label" for="f-arrivalCondition">Condição na chegada</label>
+                  <select class="form-select" id="f-arrivalCondition" name="arrivalCondition">
+                    <option value="">Não informada</option>
+                    ${M.ARRIVAL_CONDITIONS.map(c => `<option value="${c.id}" ${data.arrivalCondition === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div class="form-group span-2 ${initialAcqValue === 'gift' ? '' : 'hidden'}" id="group-gift-from">
+                  <label class="form-label" for="f-giftFrom">Presenteado por</label>
+                  <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara..." value="${M.escapeHtml(data.giftFrom)}" />
+                </div>
+                <div class="form-group span-2 ${initialAcqValue === 'traded' ? '' : 'hidden'}" id="group-trade-details">
+                  <label class="form-label" for="f-tradeDetails">Detalhes da troca</label>
+                  <input class="form-input" id="f-tradeDetails" name="tradeDetails" placeholder="Com quem ou por qual livro..." value="${M.escapeHtml(data.tradeDetails)}" />
+                </div>
+                <div class="form-group span-2 ${initialAcqValue === 'other' ? '' : 'hidden'}" id="group-acq-other">
+                  <label class="form-label" for="f-acquisitionSourceOther">Especifique a origem</label>
+                  <input class="form-input" id="f-acquisitionSourceOther" name="acquisitionSourceOther" placeholder="Ex.: Sorteio, cortesia..." value="${M.escapeHtml(data.acquisitionSourceOther)}" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="f-purchaseLocation">Onde adquiriu</label>
+                  <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Sebo, Amazon..." value="${M.escapeHtml(data.purchaseLocation)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
+                  <input class="form-input" type="date" id="f-acquisitionDate" name="acquisitionDate" value="${M.escapeHtml(data.acquisitionDate)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-price">Valor pago (R$)</label>
+                  <input class="form-input" type="number" step="0.01" min="0" id="f-price" name="price" placeholder="Ex.: 59.90" value="${data.price !== null && data.price !== undefined ? data.price : ''}" />
+                </div>
+
+                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-read">
+                  <label class="form-label" for="f-readingOrder">Ordem de leitura</label>
+                  <input class="form-input" type="number" step="any" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
+                </div>
+                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-pub">
+                  <label class="form-label" for="f-publicationOrder">Ordem de publicação</label>
+                  <input class="form-input" type="number" step="any" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
+                </div>
+                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-rec">
+                  <label class="form-label" for="f-recommendedOrder">Ordem recomendada</label>
+                  <input class="form-input" type="number" step="any" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
+                </div>
+
+                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-flag">
+                  <label class="format-check-pill" style="margin-top:4px">
+                    <input type="checkbox" name="isSeriesExtra" ${data.isSeriesExtra ? 'checked' : ''} />
+                    <span>Novela / Conto / Extra</span>
+                  </label>
+                </div>
+                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-label">
+                  <label class="form-label" for="f-extraLabel">Tipo de extra</label>
+                  <input class="form-input" id="f-extraLabel" name="extraLabel" placeholder="Novela, Conto, Spin-off..." value="${M.escapeHtml(data.extraLabel)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-universe">Universo</label>
+                  <input class="form-input" id="f-universe" name="universe" list="dl-universes" placeholder="Ex.: Cosmere, Grishaverse..." value="${M.escapeHtml(data.universe)}" />
+                  <datalist id="dl-universes">${existingUniverses.map(u => `<option value="${M.escapeHtml(u)}"></option>`).join('')}</datalist>
+                </div>
+
+                <div class="form-group" style="grid-column:1 / -1">
+                  <label class="form-label">Coleções</label>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                    ${knownCollections.map(col => `
                       <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
-                        <input type="checkbox" name="partnersCheck" value="${M.escapeHtml(p)}" ${(data.readingPartners || []).includes(p) ? 'checked' : ''} />
-                        ${icon('user', 12)} <span>${M.escapeHtml(p)}</span>
+                        <input type="checkbox" name="collectionsCheck" value="${M.escapeHtml(col)}" ${(data.collections || []).includes(col) ? 'checked' : ''} />
+                        ${icon('folder', 13)} <span>${M.escapeHtml(col)}</span>
                       </label>
                     `).join('')}
                   </div>
+                  <input class="form-input" id="f-newCollections" name="newCollections" placeholder="Novas coleções separadas por vírgula..." />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="f-tags">Tags</label>
+                  <input class="form-input" id="f-tags" name="tags" placeholder="Separadas por vírgula..." value="${M.escapeHtml((data.tags || []).join(', '))}" />
+                </div>
+                <div class="form-group" style="justify-content:flex-end">
+                  <label class="format-check-pill">
+                    <input type="checkbox" name="specialEdition" ${data.specialEdition ? 'checked' : ''} />
+                    ${icon('sparkles', 15)} Edição especial
+                  </label>
+                </div>
+                <div class="form-group" style="justify-content:flex-end">
+                  <label class="format-check-pill">
+                    <input type="checkbox" id="f-forDeclutter" name="forDeclutter" ${data.forDeclutter ? 'checked' : ''} />
+                    ${icon('tag', 15)} Desapego / Troca
+                  </label>
+                </div>
+
+                <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-type">
+                  <label class="form-label" for="f-declutterType">Objetivo</label>
+                  <select class="form-select" id="f-declutterType" name="declutterType">
+                    <option value="sale" ${data.declutterType === 'sale' ? 'selected' : ''}>À venda</option>
+                    <option value="trade" ${data.declutterType === 'trade' ? 'selected' : ''}>Para troca</option>
+                    <option value="both" ${data.declutterType === 'both' ? 'selected' : ''}>Venda ou troca</option>
+                  </select>
+                </div>
+                <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-price">
+                  <label class="form-label" for="f-declutterPrice">Valor desejado (R$)</label>
+                  <input class="form-input" type="number" step="0.01" min="0" id="f-declutterPrice" name="declutterPrice" placeholder="Ex.: 45.00" value="${data.declutterPrice !== null && data.declutterPrice !== undefined ? data.declutterPrice : ''}" />
+                </div>
+                <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-res" style="justify-content:center">
+                  <label class="format-check-pill" style="margin-top:16px">
+                    <input type="checkbox" name="declutterReservedTrade" ${data.declutterReservedTrade ? 'checked' : ''} />
+                    <span>Reservado para troca</span>
+                  </label>
+                </div>
+
+                <div class="form-group" style="grid-column:1 / -1">
+                  <label class="form-label" for="f-readingMode">Tipo de leitura</label>
+                  <div class="form-grid" style="margin-top:2px">
+                    <div class="form-group">
+                      <select class="form-select" id="f-readingMode" name="readingMode">
+                        ${M.READING_MODES.map(rm => `<option value="${rm.id}" ${data.readingMode === rm.id ? 'selected' : ''}>${rm.label}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="form-group ${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-input">
+                      <input class="form-input" id="f-newPartners" name="newPartners" placeholder="Adicionar parceiros ou clubes..." />
+                    </div>
+                  </div>
+                  <div class="${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-chips" style="margin-top:8px">
+                    <div style="display:flex;flex-wrap:wrap;gap:6px">
+                      ${knownPartners.map(p => `
+                        <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
+                          <input type="checkbox" name="partnersCheck" value="${M.escapeHtml(p)}" ${(data.readingPartners || []).includes(p) ? 'checked' : ''} />
+                          ${icon('user', 12)} <span>${M.escapeHtml(p)}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group" style="grid-column:1 / -1">
+                  <label class="form-label" for="f-amazonUrl">Link da Amazon</label>
+                  <input class="form-input" id="f-amazonUrl" name="amazonUrl" placeholder="https://www.amazon.com.br/..." value="${M.escapeHtml(data.amazonUrl)}" />
+                </div>
+
+                <div class="form-group" style="grid-column:1 / -1">
+                  <label class="form-label" for="f-synopsis">Sinopse</label>
+                  <textarea class="form-textarea" id="f-synopsis" name="synopsis" rows="2" placeholder="Sinopse da obra...">${M.escapeHtml(data.synopsis)}</textarea>
+                </div>
+
+                <div class="form-group" style="grid-column:1 / -1">
+                  <label class="form-label" for="f-notes">Observações</label>
+                  <textarea class="form-textarea" id="f-notes" name="notes" rows="2" placeholder="Anotações pessoais, dedicatória...">${M.escapeHtml(data.notes)}</textarea>
                 </div>
               </div>
-
-              <div class="form-group" style="grid-column:1 / -1">
-                <label class="form-label" for="f-notes">Observações</label>
-                <textarea class="form-textarea" id="f-notes" name="notes" rows="3" placeholder="Anotações pessoais, dedicatória, detalhes da edição...">${M.escapeHtml(data.notes)}</textarea>
-              </div>
             </div>
-          </div>
+          </details>
         </div>
 
         <div class="modal-footer">

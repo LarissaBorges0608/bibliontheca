@@ -1,6 +1,6 @@
 /* ============================================================
    BIBLIOTHECA — Desejos, Encalhados, Desapego,
-   Próximos Lançamentos (Pré-venda/Radar), Sorteio Inteligente e Sagas/Universos/Coleções
+   Próximos Lançamentos (Pré-venda/Radar), Sorteio Inteligente e Sagas/Coleções
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -17,7 +17,7 @@ window.LibApp.ViewTools = (function () {
   let upcomingFilter = 'all'; // 'all' | 'preordered' | 'watching'
   let showUpcomingForm = false;
 
-  let seriesSubTab = 'series'; // 'series' | 'universes' | 'collections' | 'partners' | 'authors'
+  let seriesSubTab = 'series'; // 'series' | 'collections' | 'partners' | 'authors'
   const seriesOrderMap = {}; // seriesKey -> 'reading' | 'publication' | 'recommended'
   let editingSeriesMetaKey = null;
   let showNewSagaForm = false;
@@ -27,7 +27,7 @@ window.LibApp.ViewTools = (function () {
   let seriesStatusFilter = 'all'; // 'all' | 'active' | 'abandoned'
 
   function setSeriesSubTab(tab) {
-    seriesSubTab = tab || 'series';
+    seriesSubTab = (tab && tab !== 'universes') ? tab : 'series';
   }
 
   const raffleFilters = {
@@ -657,9 +657,10 @@ window.LibApp.ViewTools = (function () {
   }
 
   // ==========================================================
-  // 4. SAGAS, UNIVERSOS E COLEÇÕES PERSONALIZADAS
+  // 4. SAGAS E COLEÇÕES PERSONALIZADAS
   // ==========================================================
   function renderSeries(container, state, actions) {
+    if (seriesSubTab === 'universes') seriesSubTab = 'series';
     const rawGroups = M.groupSeries(state.books, state.seriesMeta, 'reading');
     const partnerObjects = M.getPartnerObjects(state.readingPartners, state.books, state.seriesMeta);
     const allPartners = partnerObjects.map(p => p.name);
@@ -682,15 +683,6 @@ window.LibApp.ViewTools = (function () {
       if (seriesStatusFilter === 'abandoned') return g.abandoned;
       return true;
     });
-    const rawUniverses = M.groupUniverses(state.books);
-    const universes = rawUniverses.filter(u => {
-      const hasShared = u.books.some(b => b.readingMode === 'shared');
-      const uPartners = new Set(u.books.flatMap(b => b.readingPartners || []));
-      if (seriesReadingModeFilter === 'shared' && !hasShared) return false;
-      if (seriesReadingModeFilter === 'individual' && hasShared) return false;
-      if (seriesPartnerFilter !== 'all' && !uPartners.has(seriesPartnerFilter)) return false;
-      return true;
-    });
     const authors = M.groupAuthors(state.books);
     const registeredAuthors = M.getRegisteredAuthors(state.books, state.authorsMeta);
     const knownGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...((actions && actions.getCustomGenres) ? actions.getCustomGenres() : []), ...state.books.map(b => b.genre).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -703,7 +695,7 @@ window.LibApp.ViewTools = (function () {
       <div class="page-header">
         <div>
           <h1 class="page-title">Sagas & Coleções</h1>
-          <p class="page-subtitle">Séries, universos, coleções e leituras conjuntas.</p>
+          <p class="page-subtitle">Séries, coleções e leituras conjuntas.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary" id="btn-add-saga">
@@ -775,9 +767,6 @@ window.LibApp.ViewTools = (function () {
         <button type="button" class="subtab-btn ${seriesSubTab === 'series' ? 'active' : ''}" data-ser-tab="series">
           ${icon('layers', 15)} Sagas e Séries (${groups.length})
         </button>
-        <button type="button" class="subtab-btn ${seriesSubTab === 'universes' ? 'active' : ''}" data-ser-tab="universes">
-          ${icon('sparkles', 15)} Universos (${universes.length})
-        </button>
         <button type="button" class="subtab-btn ${seriesSubTab === 'collections' ? 'active' : ''}" data-ser-tab="collections">
           ${icon('folder', 15)} Coleções Personalizadas (${collections.length})
         </button>
@@ -789,16 +778,14 @@ window.LibApp.ViewTools = (function () {
         </button>
       </div>
 
-      ${(seriesSubTab === 'series' || seriesSubTab === 'universes') ? `
+      ${seriesSubTab === 'series' ? `
         <div class="shelf-toolbar" style="margin-bottom:18px">
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-            ${seriesSubTab === 'series' ? `
-              <div class="segmented-group">
-                <button type="button" class="seg-btn ${seriesStatusFilter === 'all' ? 'active' : ''}" data-sst-flt="all">Todas (${groupsByReading.length})</button>
-                <button type="button" class="seg-btn ${seriesStatusFilter === 'active' ? 'active' : ''}" data-sst-flt="active">Ativas (${activeSeriesCount})</button>
-                <button type="button" class="seg-btn ${seriesStatusFilter === 'abandoned' ? 'active' : ''}" data-sst-flt="abandoned">Abandonadas (${abandonedSeriesCount})</button>
-              </div>
-            ` : ''}
+            <div class="segmented-group">
+              <button type="button" class="seg-btn ${seriesStatusFilter === 'all' ? 'active' : ''}" data-sst-flt="all">Todas (${groupsByReading.length})</button>
+              <button type="button" class="seg-btn ${seriesStatusFilter === 'active' ? 'active' : ''}" data-sst-flt="active">Ativas (${activeSeriesCount})</button>
+              <button type="button" class="seg-btn ${seriesStatusFilter === 'abandoned' ? 'active' : ''}" data-sst-flt="abandoned">Abandonadas (${abandonedSeriesCount})</button>
+            </div>
             <div class="segmented-group">
               <button type="button" class="seg-btn ${seriesReadingModeFilter === 'all' ? 'active' : ''}" data-srm-flt="all">Todas as leituras</button>
               <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
@@ -821,7 +808,6 @@ window.LibApp.ViewTools = (function () {
       ` : ''}
 
       ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners, rawGroups) : ''}
-      ${seriesSubTab === 'universes' ? renderUniversesTab(universes) : ''}
       ${seriesSubTab === 'collections' ? renderCollectionsTab(state, collections) : ''}
       ${seriesSubTab === 'partners' ? renderPartnersTab(state, partnerObjects, rawGroups) : ''}
       ${seriesSubTab === 'authors' ? renderSeriesAuthorsTab(authors) : ''}
@@ -1091,7 +1077,6 @@ window.LibApp.ViewTools = (function () {
           newName: String(fd.get('seriesName') || '').trim(),
           type: fd.get('seriesType') || 'saga',
           totalVolumes: totalVal && totalVal >= 1 ? Math.round(totalVal) : null,
-          universe: String(fd.get('universe') || '').trim(),
           releaseStatus: fd.get('releaseStatus'),
           nextVolumeYear: String(fd.get('nextVolumeYear') || '').trim(),
           abandoned: fd.get('seriesAbandoned') === 'on',
@@ -1220,37 +1205,6 @@ window.LibApp.ViewTools = (function () {
         actions.linkExistingBookToSeries(sel.value, sKey, Number(volRaw));
       });
     });
-
-    container.querySelectorAll('[data-link-book-to-saga]').forEach(sel => {
-      sel.addEventListener('change', () => {
-        if (!sel.value) return;
-        actions.linkExistingBookToSeries(sel.value, sel.dataset.linkBookToSaga, null);
-      });
-    });
-
-    container.querySelectorAll('[data-add-new-vol-saga]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const sKey = btn.dataset.addNewVolSaga;
-        const g = M.groupSeries(state.books, state.seriesMeta, 'reading').find(x => x.key === sKey);
-        if (!g) return;
-        const firstMissing = g.slots.find(s => s.state === 'missing');
-        const nextVol = firstMissing
-          ? firstMissing.volume
-          : (g.books.reduce((acc, b) => Math.max(acc, Math.floor(Number(b.volumeNumber) || 0)), 0) + 1);
-        const smeta = M.getSeriesMetaForKey(state.seriesMeta, sKey);
-        actions.openAddBook({
-          seriesName: g.name,
-          seriesType: g.type && g.type !== 'standalone' ? g.type : 'saga',
-          author: g.author || '',
-          genre: g.genre || '',
-          universe: g.universe || '',
-          volumeNumber: nextVol,
-          seriesTotalVolumes: Math.max(g.expectedTotal || 0, nextVol) || null,
-          readingMode: smeta.readingMode || 'individual',
-          readingPartners: smeta.readingPartners || []
-        });
-      });
-    });
   }
 
   function renderSeriesTab(state, baseGroups, allPartners, allRawGroups) {
@@ -1303,7 +1257,6 @@ window.LibApp.ViewTools = (function () {
                       ${relMeta.label}${g.releaseStatus === 'ongoing' && g.nextVolumeYear ? ` • Próx. vol.: ${M.escapeHtml(g.nextVolumeYear)}` : ''}
                     </span>
                     ${seriesSharedBadge ? `<span class="badge badge-shared" title="Participantes: ${M.escapeHtml(seriesPartners.join(', '))}">${icon('users', 11)} ${M.escapeHtml(seriesSharedBadge)}</span>` : ''}
-                    ${g.universe ? `<span class="badge" style="background:var(--bg-hover);color:var(--text-secondary)">${icon('sparkles', 11)} Universo: ${M.escapeHtml(g.universe)}</span>` : ''}
                   </div>
                   <div class="series-title-row">
                     <h2 style="font-size:1.35rem;margin:0">${M.escapeHtml(g.name)}</h2>
@@ -1353,10 +1306,6 @@ window.LibApp.ViewTools = (function () {
                   <div class="form-group">
                     <label class="form-label">Quantidade total de livros (volumes principais)</label>
                     <input class="form-input" type="number" min="1" max="200" name="totalVolumes" placeholder="Ex.: 3, 5, 7..." value="${g.expectedTotal || ''}" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Universo compartilhado</label>
-                    <input class="form-input" name="universe" placeholder="Ex.: Cosmere, Grishaverse..." value="${M.escapeHtml(g.universe || '')}" />
                   </div>
                   <div class="form-group">
                     <label class="form-label">Status de lançamento da série</label>
@@ -1549,87 +1498,8 @@ window.LibApp.ViewTools = (function () {
                 }).join('');
                 })()}
               </div>
-
-              <div class="series-card-actions-bar">
-                <button type="button" class="btn btn-secondary btn-xs" data-add-new-vol-saga="${M.escapeHtml(g.key)}">
-                  ${icon('plus', 13)} Adicionar novo volume
-                </button>
-                ${linkableBooks.length > 0 ? `
-                  <select class="form-select series-card-link-select" data-link-book-to-saga="${M.escapeHtml(g.key)}" aria-label="Vincular livro já cadastrado à saga ${M.escapeHtml(g.name)}">
-                    <option value="">+ Vincular livro já cadastrado...</option>
-                    ${linkableBooks.map(lb => `<option value="${lb.id}">${M.escapeHtml(lb.title)}${lb.author ? ` — ${M.escapeHtml(lb.author)}` : ''}${lb.seriesName ? ` (em: ${M.escapeHtml(lb.seriesName)})` : ''}</option>`).join('')}
-                  </select>
-                ` : ''}
-              </div>
             </article>
           `;
-        }).join('')}
-      </div>
-    `;
-  }
-
-  function renderUniversesTab(universes) {
-    if (universes.length === 0) {
-      return `
-        <div class="empty-state">
-          ${icon('sparkles', 36)}
-          <h3>Nenhum universo compartilhado cadastrado</h3>
-          <p>Preencha o campo <strong>Universo compartilhado</strong> (ex.: <em>Grishaverse</em>, <em>Cosmere</em>) nos livros para agrupá-los aqui.</p>
-        </div>
-      `;
-    }
-    return `
-      <div class="series-list">
-        ${universes.map(u => {
-          const orderedBooks = [...u.books].sort((a, b) => {
-            const oa = a.readingOrder !== null && a.readingOrder !== undefined ? Number(a.readingOrder) : (Number(a.volumeNumber) || 999);
-            const ob = b.readingOrder !== null && b.readingOrder !== undefined ? Number(b.readingOrder) : (Number(b.volumeNumber) || 999);
-            return oa - ob || (a.title || '').localeCompare(b.title || '', 'pt-BR');
-          });
-          const uIds = orderedBooks.map(b => b.id);
-          return `
-          <article class="series-card">
-            <div class="series-header">
-              <div>
-                <span class="badge" style="background:var(--accent-soft);color:var(--accent);margin-bottom:5px">${icon('sparkles', 12)} Universo</span>
-                <h2 style="font-size:1.35rem">${M.escapeHtml(u.name)}</h2>
-                <div class="text-secondary" style="font-size:0.86rem">
-                  ${u.ownedCount} no acervo • ${u.readCount} lido(s)
-                  ${u.series.length > 0 ? ` • Séries: ${u.series.map(M.escapeHtml).join(', ')}` : ''}
-                </div>
-              </div>
-            </div>
-            <div class="series-slots">
-              ${orderedBooks.map((b, idx) => {
-                const st = M.getStatusMeta(b.status);
-                const ordLabel = b.readingOrder !== null && b.readingOrder !== undefined ? b.readingOrder : (b.volumeNumber !== null ? b.volumeNumber : idx + 1);
-                return `
-                  <div class="volume-slot" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
-                    <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
-                      <span class="table-meta"><strong>#${ordLabel}</strong> • ${M.escapeHtml(b.seriesName || 'Independente')}${b.isSeriesExtra ? ` (${M.escapeHtml(b.extraLabel || 'Extra')})` : ''}</span>
-                      <span class="badge badge-${b.status}">${st.shortLabel}</span>
-                    </div>
-                    <div style="font-family:var(--font-serif);font-weight:700;font-size:0.95rem">${M.escapeHtml(b.title)}</div>
-                    <div class="table-meta">
-                      <button type="button" class="link-inline-btn" data-ser-open-author="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</button>
-                    </div>
-                    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:auto">
-                      ${b.status === 'wishlist'
-                        ? `<span class="format-pill">Wishlist</span>`
-                        : (b.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 10)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
-                    </div>
-                    ${uIds.length > 1 ? `
-                      <div style="display:flex;justify-content:flex-end;gap:3px;margin-top:5px" title="Reordenar ordem de leitura do universo">
-                        <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${uIds.join(',')}" ${idx === 0 ? 'disabled' : ''}>${icon('arrowUp', 12)}</button>
-                        <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${uIds.join(',')}" ${idx === uIds.length - 1 ? 'disabled' : ''}>${icon('arrowDown', 12)}</button>
-                      </div>
-                    ` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </article>
-        `;
         }).join('')}
       </div>
     `;

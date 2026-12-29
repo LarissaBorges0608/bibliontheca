@@ -264,7 +264,7 @@ window.LibApp.ModalAuthor = (function () {
               <div class="form-section-title" style="margin-bottom:0">
                 ${icon('layers', 16)} Ordem de Leitura do Universo
                 ${authorUniverses.length > 0 ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-family:var(--font-sans)">${authorUniverses.map(M.escapeHtml).join(' • ')}</span>` : ''}
-                <span class="info-tip-icon" title="Reordene por arraste, setas ou numeração decimal (0.5, 1.5). Sincronizado com Sagas e Universos.">${icon('info', 13)}</span>
+                <span class="info-tip-icon" title="Reordene por arraste, setas ou numeração decimal (0.5, 1.5). Sincronizado com Sagas & Coleções.">${icon('info', 13)}</span>
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -349,7 +349,7 @@ window.LibApp.ModalAuthor = (function () {
       ${!isNew ? `
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" id="author-go-series">
-          ${icon('layers', 14)} Ver em Sagas & Universos
+          ${icon('layers', 14)} Ver em Sagas & Coleções
         </button>
         <button type="button" class="btn btn-primary" id="author-close-footer">
           ${isEditingProfile ? `${icon('check', 15)} Salvar e Fechar` : 'Concluir'}

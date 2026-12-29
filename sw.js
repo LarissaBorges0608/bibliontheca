@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229y';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229z';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261229y',
+  './css/styles.css?v=20261229z',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -32,12 +32,12 @@ const CORE_ASSETS = [
   './js/raffle-jar.js?v=20261229',
   './js/views-home.js?v=20261229y',
   './js/views-catalog.js?v=20261229v',
-  './js/views-tools.js?v=20261229x',
+  './js/views-tools.js?v=20261229z',
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229v',
   './js/views-stats.js?v=20261229v',
   './js/modal-book.js?v=20261229y',
-  './js/modal-author.js?v=20261229q',
+  './js/modal-author.js?v=20261229z',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',

@@ -1,0 +1,72 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Bundle web app and launcher icons into Android project
+        run: |
+          WWW_DIR="android-app/app/src/main/assets/www"
+          rm -rf "$WWW_DIR"
+          mkdir -p "$WWW_DIR"
+          cp index.html favicon.svg manifest.webmanifest "$WWW_DIR/"
+          cp -r css js vendor icons "$WWW_DIR/"
+
+          RES_DIR="android-app/app/src/main/res"
+          mkdir -p "$RES_DIR/mipmap-mdpi" "$RES_DIR/mipmap-hdpi" "$RES_DIR/mipmap-xhdpi" "$RES_DIR/mipmap-xxhdpi" "$RES_DIR/mipmap-xxxhdpi"
+          cp icons/icon-192.png "$RES_DIR/mipmap-mdpi/ic_launcher.png"
+          cp icons/icon-192.png "$RES_DIR/mipmap-hdpi/ic_launcher.png"
+          cp icons/icon-192.png "$RES_DIR/mipmap-xhdpi/ic_launcher.png"
+          cp icons/icon-512.png "$RES_DIR/mipmap-xxhdpi/ic_launcher.png"
+          cp icons/icon-512.png "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
+
+      - name: Build Android APK
+        working-directory: android-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK file
+        run: |
+          mkdir -p dist-android
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk dist-android/indice-android.apk
+          ls -lh dist-android/indice-android.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: indice-android-apk
+          path: dist-android/indice-android.apk
+
+      - name: Publish APK to GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-android/indice-android.apk --clobber
+            gh release edit "$TAG" --title "Índice para Android (APK)" --notes "Instalador nativo Android (.apk) do aplicativo Índice — Biblioteca Pessoal, atualizado automaticamente."
+          else
+            gh release create "$TAG" dist-android/indice-android.apk --title "Índice para Android (APK)" --notes "Instalador nativo Android (.apk) do aplicativo Índice — Biblioteca Pessoal." --latest
+          fi

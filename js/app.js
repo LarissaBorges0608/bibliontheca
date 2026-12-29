@@ -1316,6 +1316,39 @@ window.LibApp.App = (function () {
     const backupMobBtn = document.getElementById('btn-backup-mobile');
     if (backupMobBtn) backupMobBtn.addEventListener('click', () => actions.openBackupModal());
 
+    // PWA: Registro do Service Worker + botão nativo "Instalar App" no Android/Chrome
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      if (!window.AndroidBridge) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    }
+
+    let deferredInstallPrompt = null;
+    const pwaDeskBtn = document.getElementById('btn-install-pwa-sidebar');
+    const pwaMobBtn = document.getElementById('btn-install-pwa-mobile');
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (pwaDeskBtn) pwaDeskBtn.classList.remove('hidden');
+      if (pwaMobBtn) pwaMobBtn.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (pwaDeskBtn) pwaDeskBtn.classList.add('hidden');
+      if (pwaMobBtn) pwaMobBtn.classList.add('hidden');
+      showToast('Índice instalado na tela inicial!');
+    });
+    const triggerPwaInstall = async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch { /* ignore */ }
+      deferredInstallPrompt = null;
+      if (pwaDeskBtn) pwaDeskBtn.classList.add('hidden');
+      if (pwaMobBtn) pwaMobBtn.classList.add('hidden');
+    };
+    if (pwaDeskBtn) pwaDeskBtn.addEventListener('click', triggerPwaInstall);
+    if (pwaMobBtn) pwaMobBtn.addEventListener('click', triggerPwaInstall);
+
     if (window.LibApp.SupabaseSync && window.LibApp.SupabaseSync.isConfigured()) {
       window.LibApp.SupabaseSync.initSession(() => updateBackupIndicator());
     }

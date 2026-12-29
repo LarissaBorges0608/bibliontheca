@@ -4,8 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Índice — Acervo & Estante Visual</title>
+  <meta name="theme-color" content="#12100E" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Índice" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2" />
-  <link rel="shortcut icon" type="image/svg+xml" href="favicon.svg?v=2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -85,6 +92,16 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button type="button" class="backup-sidebar-btn hidden" id="btn-install-pwa-sidebar" aria-label="Instalar aplicativo no dispositivo">
+          <span class="backup-sidebar-left">
+            <span data-icon="download"></span>
+            <span style="min-width:0">
+              <span style="display:block;line-height:1.15;color:var(--accent)">Instalar App</span>
+              <span class="backup-sidebar-sub">Adicionar à tela inicial</span>
+            </span>
+          </span>
+        </button>
+
         <button type="button" class="backup-sidebar-btn" id="btn-backup-sidebar" aria-label="Backup e Dados">
           <span class="backup-sidebar-left">
             <span data-icon="settings"></span>
@@ -112,6 +129,9 @@
           <span class="brand-name">Índice</span>
         </div>
         <div class="mobile-header-actions">
+          <button type="button" class="icon-btn hidden" id="btn-install-pwa-mobile" aria-label="Instalar aplicativo" title="Instalar no Android">
+            <span data-icon="download"></span>
+          </button>
           <button type="button" class="icon-btn backup-mobile-btn" id="btn-backup-mobile" aria-label="Backup e Dados">
             <span data-icon="settings"></span>
             <span class="backup-dot hidden" id="backup-dot-mobile"></span>

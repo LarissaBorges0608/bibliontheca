@@ -520,15 +520,26 @@ window.LibApp.Storage = (function () {
   function exportBackupJSON() {
     const snapshot = buildFullSnapshot();
     const filename = formatBackupFilename(new Date());
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const jsonStr = JSON.stringify(snapshot, null, 2);
+
+    // Quando rodando dentro do APK nativo Android, salva direto na pasta Downloads do aparelho
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveJsonBackup === 'function') {
+      try {
+        window.AndroidBridge.saveJsonBackup(filename, jsonStr);
+      } catch (err) {
+        console.warn('AndroidBridge saveJsonBackup falhou, usando download web:', err);
+      }
+    } else {
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 
     const meta = loadBackupMeta();
     meta.lastExportedAt = snapshot.exportedAt;

@@ -571,6 +571,52 @@ window.LibApp.Models = (function () {
     return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
   }
 
+  // ---- Canonical Series Key (ignora acentos, maiúsculas, pontuação, espaços invisíveis e artigos/prefixos iniciais) ----
+  function cleanSeriesDisplayName(name) {
+    return String(name || '')
+      .normalize('NFC')
+      .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function normalizeSeriesKey(name) {
+    let s = String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const withoutPrefix = s.replace(/^(?:serie|saga|trilogia|duologia|colecao)\s+/, '').trim();
+    if (withoutPrefix.length >= 4) s = withoutPrefix;
+    const withoutArt = s.replace(/^(?:o|a|os|as|the)\s+/, '').trim();
+    if (withoutArt.length >= 4) s = withoutArt;
+    return s;
+  }
+
+  function getSeriesMetaForKey(metaMap, keyOrName) {
+    const map = metaMap || {};
+    const canon = normalizeSeriesKey(keyOrName);
+    if (!canon) return {};
+    let merged = {};
+    Object.keys(map).forEach(k => {
+      if (k === canon || normalizeSeriesKey(k) === canon) {
+        merged = { ...merged, ...(map[k] || {}) };
+      }
+    });
+    if (map[canon]) merged = { ...merged, ...map[canon] };
+    return merged;
+  }
+
+  function scoreSeriesDisplayName(name) {
+    const clean = cleanSeriesDisplayName(name);
+    const hasAccents = /[^\u0000-\u007f]/.test(clean) ? 20 : 0;
+    const hasUpper = /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(clean) ? 10 : 0;
+    return hasAccents + hasUpper + Math.min(clean.length, 40) * 0.1;
+  }
+
   // ---- Smart Raffle Eligibility (Mandatory Series Prerequisite Rule) ----
   function evaluateRaffleEligibility(allBooks) {
     const unreadBooks = allBooks.filter(b => b.status === 'unread');
@@ -580,7 +626,8 @@ window.LibApp.Models = (function () {
     const seriesMap = new Map();
     allBooks.filter(b => !isFormer(b)).forEach(b => {
       if (b.seriesName && b.seriesName.trim() && b.seriesType !== 'standalone') {
-        const key = b.seriesName.trim().toLowerCase();
+        const key = normalizeSeriesKey(b.seriesName);
+        if (!key) return;
         if (!seriesMap.has(key)) seriesMap.set(key, []);
         seriesMap.get(key).push(b);
       }
@@ -592,7 +639,7 @@ window.LibApp.Models = (function () {
       const isMainIntegerVol = vol > 1 && Number.isInteger(vol);
 
       if (hasSeries && vol > 1) {
-        const key = book.seriesName.trim().toLowerCase();
+        const key = normalizeSeriesKey(book.seriesName);
         const siblings = seriesMap.get(key) || [];
         const missingOrUnreadVols = [];
 
@@ -633,11 +680,13 @@ window.LibApp.Models = (function () {
 
     allBooks.filter(b => !isFormer(b)).forEach(b => {
       if (!b.seriesName || !b.seriesName.trim() || b.seriesType === 'standalone') return;
-      const key = b.seriesName.trim().toLowerCase();
+      const cleanName = cleanSeriesDisplayName(b.seriesName);
+      const key = normalizeSeriesKey(cleanName);
+      if (!key) return;
       if (!map.has(key)) {
         map.set(key, {
           key,
-          name: b.seriesName.trim(),
+          name: cleanName,
           type: b.seriesType || 'saga',
           author: b.author,
           genre: b.genre,
@@ -648,6 +697,9 @@ window.LibApp.Models = (function () {
       }
       const entry = map.get(key);
       entry.books.push(b);
+      if (scoreSeriesDisplayName(cleanName) > scoreSeriesDisplayName(entry.name)) {
+        entry.name = cleanName;
+      }
       if (Number(b.seriesTotalVolumes) > entry.totalVolumes) {
         entry.totalVolumes = Number(b.seriesTotalVolumes);
       }
@@ -675,7 +727,8 @@ window.LibApp.Models = (function () {
 
     const result = [];
     map.forEach(entry => {
-      const meta = metaMap[entry.key] || { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false };
+      const meta = { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false, ...getSeriesMetaForKey(metaMap, entry.key) };
+      if (meta.displayName) entry.name = cleanSeriesDisplayName(meta.displayName);
       if (meta.type && meta.type !== 'standalone') entry.type = meta.type;
       if (meta.universe !== undefined && meta.universe !== '') entry.universe = meta.universe;
 
@@ -1059,7 +1112,7 @@ window.LibApp.Models = (function () {
       origin: raw.origin === 'national' ? 'national' : 'international',
       country: (raw.country || (raw.origin === 'national' ? 'Brasil' : '')).trim(),
       seriesType: SERIES_TYPES.some(t => t.id === raw.seriesType) ? raw.seriesType : 'standalone',
-      seriesName: (raw.seriesName || '').trim(),
+      seriesName: cleanSeriesDisplayName(raw.seriesName || ''),
       volumeNumber: vol,
       seriesTotalVolumes: parseOptionalNumber(raw.seriesTotalVolumes),
       readingOrder: parseOptionalNumber(raw.readingOrder),
@@ -1158,6 +1211,9 @@ window.LibApp.Models = (function () {
     isBookStale,
     formatTimeStale,
     getDaysUntil,
+    cleanSeriesDisplayName,
+    normalizeSeriesKey,
+    getSeriesMetaForKey,
     evaluateRaffleEligibility,
     groupSeries,
     groupUniverses,

@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229o';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229p';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -17,7 +17,7 @@ const CORE_ASSETS = [
   './vendor/countries-110m.js',
   './vendor/supabase.min.js',
   './js/icons.js?v=20261229g',
-  './js/models.js?v=20261229o',
+  './js/models.js?v=20261229p',
   './js/challenges-bank.js?v=20261228b',
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20261228b',
@@ -31,7 +31,7 @@ const CORE_ASSETS = [
   './js/raffle-jar.js?v=20261229',
   './js/views-home.js?v=20261229h',
   './js/views-catalog.js?v=20261229h',
-  './js/views-tools.js?v=20261229n',
+  './js/views-tools.js?v=20261229p',
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229',
   './js/views-stats.js?v=20261229i',
@@ -41,7 +41,7 @@ const CORE_ASSETS = [
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229m'
+  './js/app.js?v=20261229p'
 ];
 
 self.addEventListener('install', event => {

@@ -433,16 +433,19 @@ window.LibApp.App = (function () {
       }
       // Sincroniza quantidade total de volumes da saga quando preenchida na ficha do livro
       if (bookPayload.seriesName && bookPayload.seriesType !== 'standalone' && bookPayload.seriesTotalVolumes) {
-        const sKey = bookPayload.seriesName.trim().toLowerCase();
+        const sKey = M.normalizeSeriesKey(bookPayload.seriesName);
         const nextTotal = Number(bookPayload.seriesTotalVolumes);
-        if (nextTotal > 0) {
-          state.seriesMeta = {
-            ...state.seriesMeta,
-            [sKey]: { ...(state.seriesMeta[sKey] || {}), totalVolumes: nextTotal, type: bookPayload.seriesType }
-          };
+        if (sKey && nextTotal > 0) {
+          const prevMeta = M.getSeriesMetaForKey(state.seriesMeta, sKey);
+          const nextMetaMap = { ...state.seriesMeta };
+          Object.keys(nextMetaMap).forEach(k => {
+            if (k !== sKey && M.normalizeSeriesKey(k) === sKey) delete nextMetaMap[k];
+          });
+          nextMetaMap[sKey] = { ...prevMeta, totalVolumes: nextTotal, type: bookPayload.seriesType };
+          state.seriesMeta = nextMetaMap;
           Storage.saveSeriesMeta(state.seriesMeta);
           state.books = state.books.map(b =>
-            b.seriesName && b.seriesName.trim().toLowerCase() === sKey
+            b.seriesName && M.normalizeSeriesKey(b.seriesName) === sKey
               ? { ...b, seriesTotalVolumes: nextTotal, seriesType: bookPayload.seriesType }
               : b
           );
@@ -554,15 +557,61 @@ window.LibApp.App = (function () {
 
     // ---- Series Meta, Shared Reading Sync & Custom Collections ----
     toggleSeriesAbandoned(seriesKey) {
-      const current = state.seriesMeta[seriesKey] || {};
+      const canonKey = M.normalizeSeriesKey(seriesKey);
+      const current = M.getSeriesMetaForKey(state.seriesMeta, canonKey);
       const nextAbandoned = !Boolean(current.abandoned);
-      state.seriesMeta = {
-        ...state.seriesMeta,
-        [seriesKey]: { ...current, abandoned: nextAbandoned }
-      };
+      const nextMetaMap = { ...state.seriesMeta };
+      Object.keys(nextMetaMap).forEach(k => {
+        if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
+      });
+      nextMetaMap[canonKey] = { ...current, abandoned: nextAbandoned };
+      state.seriesMeta = nextMetaMap;
       Storage.saveSeriesMeta(state.seriesMeta);
       renderActiveView();
       showToast(nextAbandoned ? 'Saga marcada como abandonada.' : 'Saga retomada!');
+    },
+
+    mergeSeries(fromKey, intoKey) {
+      const srcKey = M.normalizeSeriesKey(fromKey);
+      const dstKey = M.normalizeSeriesKey(intoKey);
+      if (!srcKey || !dstKey || srcKey === dstKey) return;
+      const allGroups = M.groupSeries(state.books, state.seriesMeta, 'reading');
+      const dstGroup = allGroups.find(g => g.key === dstKey);
+      const srcGroup = allGroups.find(g => g.key === srcKey);
+      if (!dstGroup || !srcGroup) return;
+
+      const srcMeta = M.getSeriesMetaForKey(state.seriesMeta, srcKey);
+      const dstMeta = M.getSeriesMetaForKey(state.seriesMeta, dstKey);
+      const mergedPartners = [...new Set([...(dstMeta.readingPartners || []), ...(srcMeta.readingPartners || [])])];
+      const nextMetaMap = { ...state.seriesMeta };
+      Object.keys(nextMetaMap).forEach(k => {
+        const nk = M.normalizeSeriesKey(k);
+        if (nk === srcKey || (nk === dstKey && k !== dstKey)) delete nextMetaMap[k];
+      });
+      nextMetaMap[dstKey] = {
+        ...srcMeta,
+        ...dstMeta,
+        displayName: dstGroup.name,
+        type: dstGroup.type,
+        readingPartners: mergedPartners,
+        readingMode: mergedPartners.length > 0 ? 'shared' : (dstMeta.readingMode || 'individual')
+      };
+      state.seriesMeta = nextMetaMap;
+      Storage.saveSeriesMeta(state.seriesMeta);
+
+      state.books = state.books.map(b => {
+        if (!b.seriesName || M.normalizeSeriesKey(b.seriesName) !== srcKey) return b;
+        return {
+          ...b,
+          seriesName: dstGroup.name,
+          seriesType: dstGroup.type !== 'standalone' ? dstGroup.type : b.seriesType,
+          seriesTotalVolumes: dstGroup.expectedTotal || b.seriesTotalVolumes,
+          universe: dstGroup.universe || b.universe
+        };
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(`"${srcGroup.name}" unificada em "${dstGroup.name}"!`);
     },
 
     reorderSeriesBooks(orderedIds, orderMode) {
@@ -592,14 +641,20 @@ window.LibApp.App = (function () {
     },
 
     updateSeriesMeta(seriesKey, metaPatch, applyToVolumes, newlyCreatedPartners, bookEdits) {
-      const oldKey = String(seriesKey || '').trim().toLowerCase();
-      const renamedName = metaPatch.newName ? String(metaPatch.newName).trim() : '';
-      const targetKey = renamedName ? renamedName.toLowerCase() : oldKey;
+      const oldKey = M.normalizeSeriesKey(seriesKey);
+      const renamedName = metaPatch.newName ? M.cleanSeriesDisplayName(metaPatch.newName) : '';
+      const targetKey = renamedName ? M.normalizeSeriesKey(renamedName) : oldKey;
 
+      const prevOldMeta = M.getSeriesMetaForKey(state.seriesMeta, oldKey);
+      const prevTargetMeta = targetKey !== oldKey ? M.getSeriesMetaForKey(state.seriesMeta, targetKey) : {};
       const nextMetaMap = { ...state.seriesMeta };
-      const mergedEntry = { ...(nextMetaMap[oldKey] || {}), ...(nextMetaMap[targetKey] || {}), ...metaPatch };
+      Object.keys(nextMetaMap).forEach(k => {
+        const nk = M.normalizeSeriesKey(k);
+        if (nk === oldKey || (nk === targetKey && k !== targetKey)) delete nextMetaMap[k];
+      });
+      const mergedEntry = { ...prevOldMeta, ...prevTargetMeta, ...metaPatch };
+      if (renamedName) mergedEntry.displayName = renamedName;
       delete mergedEntry.newName;
-      if (targetKey !== oldKey) delete nextMetaMap[oldKey];
       nextMetaMap[targetKey] = mergedEntry;
       state.seriesMeta = nextMetaMap;
       Storage.saveSeriesMeta(state.seriesMeta);
@@ -620,7 +675,8 @@ window.LibApp.App = (function () {
       const bookEditMap = new Map((Array.isArray(bookEdits) ? bookEdits : []).map(e => [e.id, e]));
       let booksChanged = false;
       state.books = state.books.map(b => {
-        const belongsToSeries = b.seriesName && b.seriesName.trim().toLowerCase() === oldKey;
+        const bKey = b.seriesName ? M.normalizeSeriesKey(b.seriesName) : '';
+        const belongsToSeries = Boolean(bKey && (bKey === oldKey || bKey === targetKey));
         const edit = bookEditMap.get(b.id);
         if (!belongsToSeries && !edit) return b;
         booksChanged = true;
@@ -740,24 +796,27 @@ window.LibApp.App = (function () {
     },
 
     linkPartnerToSeries(partnerName, seriesKey, add) {
-      const curMeta = (state.seriesMeta && state.seriesMeta[seriesKey]) || { releaseStatus: 'completed', nextVolumeYear: '' };
+      const canonKey = M.normalizeSeriesKey(seriesKey);
+      const curMeta = { releaseStatus: 'completed', nextVolumeYear: '', ...M.getSeriesMetaForKey(state.seriesMeta, canonKey) };
       const curPartners = curMeta.readingPartners || [];
       const nextPartners = add
         ? [...new Set([...curPartners, partnerName])]
         : curPartners.filter(x => x !== partnerName);
 
-      state.seriesMeta = {
-        ...state.seriesMeta,
-        [seriesKey]: {
-          ...curMeta,
-          readingPartners: nextPartners,
-          readingMode: nextPartners.length > 0 ? 'shared' : 'individual'
-        }
+      const nextMetaMap = { ...state.seriesMeta };
+      Object.keys(nextMetaMap).forEach(k => {
+        if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
+      });
+      nextMetaMap[canonKey] = {
+        ...curMeta,
+        readingPartners: nextPartners,
+        readingMode: nextPartners.length > 0 ? 'shared' : 'individual'
       };
+      state.seriesMeta = nextMetaMap;
       Storage.saveSeriesMeta(state.seriesMeta);
 
       state.books = state.books.map(b => {
-        if (!b.seriesName || b.seriesName.trim().toLowerCase() !== seriesKey) return b;
+        if (!b.seriesName || M.normalizeSeriesKey(b.seriesName) !== canonKey) return b;
         const bp = b.readingPartners || [];
         const nextBp = add ? [...new Set([...bp, partnerName])] : bp.filter(x => x !== partnerName);
         return {

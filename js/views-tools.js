@@ -664,7 +664,7 @@ window.LibApp.ViewTools = (function () {
     const allPartners = partnerObjects.map(p => p.name);
 
     function matchesReadingFilterForSeries(g) {
-      const meta = (state.seriesMeta && state.seriesMeta[g.key]) || {};
+      const meta = M.getSeriesMetaForKey(state.seriesMeta, g.key);
       const seriesIsShared = meta.readingMode === 'shared' || g.books.some(b => b.readingMode === 'shared');
       const seriesPartners = new Set([...(meta.readingPartners || []), ...g.books.flatMap(b => b.readingPartners || [])]);
       if (seriesReadingModeFilter === 'shared' && !seriesIsShared) return false;
@@ -755,7 +755,7 @@ window.LibApp.ViewTools = (function () {
         </div>
       ` : ''}
 
-      ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners) : ''}
+      ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners, rawGroups) : ''}
       ${seriesSubTab === 'universes' ? renderUniversesTab(universes) : ''}
       ${seriesSubTab === 'collections' ? renderCollectionsTab(state, collections) : ''}
       ${seriesSubTab === 'partners' ? renderPartnersTab(state, partnerObjects, rawGroups) : ''}
@@ -905,6 +905,21 @@ window.LibApp.ViewTools = (function () {
         const key = btn.dataset.editSmeta;
         editingSeriesMetaKey = editingSeriesMetaKey === key ? null : key;
         renderSeries(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-merge-series-btn]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fromKey = btn.dataset.mergeSeriesBtn;
+        const form = btn.closest('form');
+        const sel = form && form.querySelector('[data-merge-series-select]');
+        const intoKey = sel && sel.value;
+        if (!intoKey) {
+          actions.showToast('Selecione outra saga para unificar.');
+          return;
+        }
+        editingSeriesMetaKey = null;
+        actions.mergeSeries(fromKey, intoKey);
       });
     });
 
@@ -1065,7 +1080,7 @@ window.LibApp.ViewTools = (function () {
     container.querySelectorAll('[data-add-missing-series]').forEach(el => {
       el.addEventListener('click', () => {
         const serName = el.dataset.addMissingSeries;
-        const smeta = (state.seriesMeta && state.seriesMeta[serName.toLowerCase()]) || {};
+        const smeta = M.getSeriesMetaForKey(state.seriesMeta, serName);
         actions.openAddBook({
           seriesName: serName,
           seriesType: el.dataset.addMissingType,
@@ -1081,7 +1096,7 @@ window.LibApp.ViewTools = (function () {
     });
   }
 
-  function renderSeriesTab(state, baseGroups, allPartners) {
+  function renderSeriesTab(state, baseGroups, allPartners, allRawGroups) {
     if (baseGroups.length === 0) {
       return `
         <div class="empty-state">
@@ -1099,7 +1114,8 @@ window.LibApp.ViewTools = (function () {
           const g = M.groupSeries(state.books, state.seriesMeta, orderMode).find(x => x.key === base.key) || base;
           const typeLabel = (M.SERIES_TYPES.find(t => t.id === g.type) || { label: 'Série' }).label;
           const relMeta = M.getSeriesReleaseMeta(g.releaseStatus);
-          const smeta = (state.seriesMeta && state.seriesMeta[g.key]) || {};
+          const smeta = M.getSeriesMetaForKey(state.seriesMeta, g.key);
+          const otherSagas = (allRawGroups || baseGroups).filter(o => o.key !== g.key);
           const seriesReadingMode = smeta.readingMode || (g.books.some(b => b.readingMode === 'shared') ? 'shared' : 'individual');
           const seriesPartners = smeta.readingPartners && smeta.readingPartners.length > 0
             ? smeta.readingPartners
@@ -1214,6 +1230,20 @@ window.LibApp.ViewTools = (function () {
                       <span>Saga abandonada (não pretendo continuar lendo)</span>
                     </label>
                   </div>
+                  ${otherSagas.length > 0 ? `
+                    <div class="form-group span-2">
+                      <label class="form-label">Unificar com outra saga existente</label>
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                        <select class="form-select" style="flex:1;min-width:200px" data-merge-series-select>
+                          <option value="">Selecionar outra saga para juntar os volumes...</option>
+                          ${otherSagas.map(o => `<option value="${M.escapeHtml(o.key)}">${M.escapeHtml(o.name)} (${o.books.length} livro${o.books.length === 1 ? '' : 's'})</option>`).join('')}
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" data-merge-series-btn="${M.escapeHtml(g.key)}">
+                          ${icon('layers', 14)} Unificar sagas
+                        </button>
+                      </div>
+                    </div>
+                  ` : ''}
                   ${g.books.length > 0 ? `
                     <div class="form-group span-2">
                       <label class="form-label" style="margin-bottom:6px">Volumes e Ordens dos Livros nesta Saga</label>

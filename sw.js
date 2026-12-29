@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229i';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229j';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ const CORE_ASSETS = [
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229h'
+  './js/app.js?v=20261229j'
 ];
 
 self.addEventListener('install', event => {
@@ -67,9 +67,11 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first para garantir sempre a versão mais recente com fallback offline completo
+  // Network-first sem cache HTTP antigo para HTML/JS/CSS, com fallback offline completo
+  const isNavOrAsset = req.mode === 'navigate' || /\.(html|js|css)(\?|$)/i.test(url.pathname);
+  const netReq = isNavOrAsset ? new Request(req, { cache: 'no-cache' }) : req;
   event.respondWith(
-    fetch(req)
+    fetch(netReq)
       .then(res => {
         if (res && res.ok) {
           const clone = res.clone();

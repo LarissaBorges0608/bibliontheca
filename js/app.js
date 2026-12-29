@@ -1450,7 +1450,15 @@ window.LibApp.App = (function () {
     const isNativeShell = Boolean(window.AndroidBridge || (window.IndiceDesktop && window.IndiceDesktop.isDesktop));
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       if (!isNativeShell) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        let refreshingSw = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshingSw) return;
+          refreshingSw = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then(reg => { try { reg.update(); } catch { /* ignore */ } })
+          .catch(() => {});
       }
     }
 

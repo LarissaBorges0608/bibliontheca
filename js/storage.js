@@ -63,6 +63,7 @@ window.LibApp.Storage = (function () {
     return JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || {
       presetLinks: {},
       slotLinks: {},
+      bingo5x5: null,
       presetConfig: {
         azMode: 'title',
         worldTarget: 10,
@@ -235,6 +236,7 @@ window.LibApp.Storage = (function () {
       return {
         presetLinks: (parsed && parsed.presetLinks) || {},
         slotLinks: (parsed && parsed.slotLinks) || {},
+        bingo5x5: (parsed && Array.isArray(parsed.bingo5x5) && parsed.bingo5x5.length === 25) ? parsed.bingo5x5 : null,
         presetConfig: { ...defaultChallengesState().presetConfig, ...((parsed && parsed.presetConfig) || {}) },
         custom: Array.isArray(parsed && parsed.custom) ? parsed.custom : []
       };

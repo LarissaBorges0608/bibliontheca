@@ -200,23 +200,54 @@ window.LibApp.ViewChallenges = (function () {
     { id: 'air',   label: 'Ar',    icon: 'wind',    hint: 'Céu, magia, ficção científica, filosofia ou leveza' }
   ];
 
-  const BINGO_9 = [
-    { id: '0', label: 'Nacional',          raffleFilters: {}, autoTest: b => b.origin === 'national' },
-    { id: '1', label: 'Tijolão +500',      raffleFilters: { onlyTijolao: true }, autoTest: b => Number(b.pages) >= 500 },
-    { id: '2', label: 'Capa dura',         raffleFilters: { format: 'physical_hardcover' }, autoTest: b => (b.formats || []).includes('physical_hardcover') },
-    { id: '3', label: 'Releitura',         raffleFilters: {}, autoTest: () => false },
-    { id: '4', label: 'Adaptado',          raffleFilters: {}, autoTest: () => false },
-    { id: '5', label: 'E-book',            raffleFilters: { format: 'group_digital' }, autoTest: b => M.hasFormatGroup(b, 'digital') },
-    { id: '6', label: 'Menos de 200 págs.',raffleFilters: {}, autoTest: b => Number(b.pages) > 0 && Number(b.pages) < 200 },
-    { id: '7', label: 'Novo autor',        raffleFilters: {}, autoTest: () => false },
-    { id: '8', label: 'Favorito',          raffleFilters: {}, autoTest: b => Boolean(b.favorite) }
+  const BINGO_5X5_LINES = [
+    [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
+    [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
+    [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]
   ];
 
-  const BINGO_LINES = [
-    [0, 1, 2], [3, 4, 5], [6, 7, 8],
-    [0, 3, 6], [1, 4, 7], [2, 5, 8],
-    [0, 4, 8], [2, 4, 6]
-  ];
+  function createDefaultBingo5x5() {
+    return Array.from({ length: 25 }, (_, i) => {
+      if (i === 12) {
+        return {
+          index: 12,
+          title: 'Espaço Livre / Leitura Favorita',
+          category: 'Espaço Livre',
+          bankId: null,
+          isFreeSpace: true,
+          stamped: true,
+          bookId: ''
+        };
+      }
+      return {
+        index: i,
+        title: '',
+        category: '',
+        bankId: null,
+        isFreeSpace: false,
+        stamped: false,
+        bookId: ''
+      };
+    });
+  }
+
+  function normalizeBingo5x5(raw) {
+    const base = createDefaultBingo5x5();
+    if (!Array.isArray(raw) || raw.length !== 25) return base;
+    return base.map((def, i) => {
+      const cell = raw[i];
+      if (!cell || typeof cell !== 'object') return def;
+      return {
+        index: i,
+        title: String(cell.title || '').trim(),
+        category: String(cell.category || '').trim(),
+        bankId: cell.bankId ? String(cell.bankId) : null,
+        isFreeSpace: Boolean(cell.isFreeSpace),
+        stamped: Boolean(cell.stamped),
+        bookId: cell.bookId ? String(cell.bookId) : ''
+      };
+    });
+  }
 
   function evaluatePresets(state) {
     const allBooks = state.books.filter(b => !M.isFormer(b));
@@ -300,22 +331,22 @@ window.LibApp.ViewChallenges = (function () {
     });
     const elementsDone = elementSlots.filter(s => s.book).length;
 
-    // 6. Bingo Literário (Cartela 3x3 + detecção de linhas/colunas/diagonais)
-    const bingoSlots = BINGO_9.map((sq, idx) => {
-      const key = `bingo:${sq.id}`;
-      const manual = slotLinks[key] && booksById.has(slotLinks[key]) ? booksById.get(slotLinks[key]) : null;
-      const book = manual || null; // Carimba ao clicar/vincular para manter o jogo interativo!
-      return { ...sq, idx, key, book };
+    // 6. Bingo Literário (Cartela Clássica 5x5 + 12 linhas vencedoras)
+    const bingoCells = normalizeBingo5x5(state.challenges && state.challenges.bingo5x5).map(cell => {
+      const book = cell.bookId && booksById.has(cell.bookId) ? booksById.get(cell.bookId) : null;
+      const isStamped = Boolean(cell.stamped || book);
+      return { ...cell, book, isStamped };
     });
     const winningIndices = new Set();
     let completedBingoLines = 0;
-    BINGO_LINES.forEach(line => {
-      if (line.every(i => Boolean(bingoSlots[i].book))) {
+    BINGO_5X5_LINES.forEach(line => {
+      if (line.every(i => bingoCells[i].isStamped)) {
         completedBingoLines++;
         line.forEach(i => winningIndices.add(i));
       }
     });
-    const bingoDone = bingoSlots.filter(s => s.book).length;
+    const bingoDone = bingoCells.filter(c => c.isStamped).length;
+    const bingoEmptyCount = bingoCells.filter(c => !c.title).length;
 
     // 7. Estante dos Tijolões (+500 págs.)
     const tijolaoPages = Number(cfg.tijolaoPages) || 500;
@@ -413,13 +444,13 @@ window.LibApp.ViewChallenges = (function () {
         kind: 'preset',
         iconName: 'grid',
         title: 'Bingo Literário',
-        subtitle: 'Cartela 3×3 de missões',
+        subtitle: 'Cartela clássica 5×5 conectada ao banco de desafios',
         current: bingoDone,
-        target: 9,
-        unit: 'casas',
-        pct: Math.round((bingoDone / 9) * 100),
-        books: bingoSlots.map(s => s.book).filter(Boolean),
-        extra: { bingoSlots, winningIndices, completedBingoLines }
+        target: 25,
+        unit: 'carimbados',
+        pct: Math.round((bingoDone / 25) * 100),
+        books: bingoCells.map(c => c.book).filter(Boolean),
+        extra: { bingoCells, winningIndices, completedBingoLines, bingoEmptyCount }
       },
       {
         id: 'tijolao',
@@ -808,28 +839,66 @@ window.LibApp.ViewChallenges = (function () {
                   </div>
                 `;
               } else if (p.id === 'bingo') {
-                if (p.extra.completedBingoLines > 0) {
-                  rightBadge = `<span class="badge" style="background:var(--accent);color:var(--on-accent);font-weight:700">Bingo! (${p.extra.completedBingoLines})</span>`;
-                }
+                const linesCount = p.extra.completedBingoLines;
+                rightBadge = `
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+                    <span class="vch-counter tabular"><strong>${p.current}</strong> / 25 carimbados${linesCount > 0 ? ` • ${linesCount} ${linesCount === 1 ? 'linha' : 'linhas'}` : ''}</span>
+                    ${linesCount > 0 ? `<span class="badge bingo-win-pill">${icon('sparkles', 11)} Linha Completa • BINGO</span>` : ''}
+                  </div>
+                `;
                 bodyHtml = `
-                  <div class="bingo-grid-3x3">
-                    ${p.extra.bingoSlots.map(s => {
-                      const inWin = p.extra.winningIndices.has(s.idx);
-                      return `
-                        <button type="button"
-                                class="bingo-cell ${s.book ? 'stamped' : ''} ${inWin ? 'winning-line' : ''}"
-                                data-slot-key="${s.key}"
-                                data-slot-challenge="Bingo Literário"
-                                data-slot-label="${M.escapeHtml(s.label)}"
-                                data-slot-hint="Carimbe esta casa vinculando um livro que cumpra: ${M.escapeHtml(s.label)}"
-                                data-slot-book-id="${s.book ? s.book.id : ''}"
-                                data-slot-raffle="${M.escapeHtml(JSON.stringify(s.raffleFilters || {}))}"
-                                title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}` : `${s.label} — clique para carimbar`}">
-                          <span class="bingo-cell-label">${M.escapeHtml(s.label)}</span>
-                          ${s.book ? `<span class="bingo-cell-book">${icon('check', 10)} ${M.escapeHtml(s.book.title)}</span>` : `<span class="bingo-cell-empty">Carimbar</span>`}
-                        </button>
-                      `;
-                    }).join('')}
+                  <div class="bingo-toolbar">
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      <button type="button" class="btn btn-primary btn-xs" id="btn-bingo-fill-board">
+                        ${icon('shuffle', 13)} Sortear Cartela Completa
+                      </button>
+                      <button type="button" class="btn btn-secondary btn-xs" id="btn-bingo-reset-board">
+                        ${icon('rotateCcw', 13)} Limpar / Nova Cartela
+                      </button>
+                    </div>
+                    <span class="table-meta">${p.extra.bingoEmptyCount > 0 ? `${p.extra.bingoEmptyCount} espaço(s) vazio(s)` : 'Cartela preenchida'}</span>
+                  </div>
+
+                  <div class="bingo-grid-5x5-wrap">
+                    <div class="bingo-grid-5x5" role="grid" aria-label="Cartela 5x5 do Bingo Literário">
+                      ${p.extra.bingoCells.map(cell => {
+                        const inWin = p.extra.winningIndices.has(cell.index);
+                        const hasPrompt = Boolean(cell.title);
+                        const fg = cell.book ? M.getContrastText(cell.book.spineColor) : '#12100e';
+                        const tipText = hasPrompt
+                          ? `${cell.title}${cell.book ? ` — Livro: ${cell.book.title} (${cell.book.author})` : (cell.isStamped ? ' — Carimbado' : ' — Clique para vincular livro')}`
+                          : 'Espaço vazio — clique para sortear ou adicionar desafio';
+
+                        return `
+                          <div class="bingo5-cell ${hasPrompt ? 'has-prompt' : 'is-empty'} ${cell.isStamped ? 'stamped' : ''} ${inWin ? 'winning-line' : ''} ${cell.isFreeSpace ? 'is-free-space' : ''}"
+                               role="gridcell"
+                               tabindex="0"
+                               data-bingo-cell="${cell.index}"
+                               title="${M.escapeHtml(tipText)}">
+                            ${hasPrompt ? `
+                              <button type="button" class="bingo5-edit-btn" data-bingo-edit-cell="${cell.index}" title="Editar ou sortear outro desafio para este quadrado">
+                                ${icon('edit', 11)}
+                              </button>
+                              ${cell.isStamped ? `<span class="bingo5-stamp-seal" aria-hidden="true">${icon(cell.isFreeSpace && !cell.book ? 'starFilled' : 'check', 11)}</span>` : ''}
+                              <div class="bingo5-cell-title">${M.escapeHtml(cell.title)}</div>
+                              ${cell.book ? `
+                                <div class="bingo5-book-chip">
+                                  <span class="bingo5-mini-cover" style="background:${cell.book.spineColor};color:${fg}">
+                                    ${cell.book.coverUrl ? `<img src="${M.escapeHtml(cell.book.coverUrl)}" alt="" />` : M.escapeHtml((cell.book.title || '?')[0].toUpperCase())}
+                                  </span>
+                                  <span class="bingo5-book-name">${M.escapeHtml(cell.book.title)}</span>
+                                </div>
+                              ` : (cell.isStamped
+                                ? `<span class="bingo5-stamped-tag">${cell.isFreeSpace ? 'Espaço Livre' : 'Carimbado'}</span>`
+                                : `<span class="bingo5-empty-hint">Vincular livro</span>`)}
+                            ` : `
+                              <span class="bingo5-plus">${icon('plus', 15)}</span>
+                              <span class="bingo5-empty-hint">Definir</span>
+                            `}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
                   </div>
                 `;
               } else if (p.id === 'tijolao') {
@@ -895,7 +964,7 @@ window.LibApp.ViewChallenges = (function () {
               }
 
               return `
-                <article class="da-challenge-card vch-card vch-${p.id}" data-open-preset="${p.id}">
+                <article class="da-challenge-card vch-card vch-${p.id} ${p.id === 'bingo' ? 'vch-full-span' : ''}" data-open-preset="${p.id}">
                   <div class="vch-card-head">
                     <div style="display:flex;align-items:center;gap:10px;min-width:0">
                       <span class="kpi-icon">${icon(p.iconName, 17)}</span>
@@ -1142,13 +1211,59 @@ window.LibApp.ViewChallenges = (function () {
       });
     });
 
+    const bingoFillBtn = container.querySelector('#btn-bingo-fill-board');
+    if (bingoFillBtn) {
+      bingoFillBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.openBingoFillModal();
+      });
+    }
+
+    const bingoResetBtn = container.querySelector('#btn-bingo-reset-board');
+    if (bingoResetBtn) {
+      bingoResetBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (window.confirm('Limpar a cartela atual do Bingo Literário e começar uma nova cartela 5×5?')) {
+          actions.resetBingoBoard();
+        }
+      });
+    }
+
+    container.querySelectorAll('[data-bingo-edit-cell]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.openBingoCellModal(Number(btn.dataset.bingoEditCell), 'edit');
+      });
+    });
+
+    container.querySelectorAll('[data-bingo-cell]').forEach(cellEl => {
+      const openCell = e => {
+        if (e.target.closest('[data-bingo-edit-cell]')) return;
+        e.stopPropagation();
+        const idx = Number(cellEl.dataset.bingoCell);
+        const mode = cellEl.classList.contains('has-prompt') ? 'book' : 'edit';
+        actions.openBingoCellModal(idx, mode);
+      };
+      cellEl.addEventListener('click', openCell);
+      cellEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCell(e);
+        }
+      });
+    });
+
     container.querySelectorAll('[data-open-preset]').forEach(card => {
       card.addEventListener('click', e => {
         if (
           e.target.closest('[data-az-mode]') ||
           e.target.closest('[data-go-world-map]') ||
           e.target.closest('[data-slot-key]') ||
-          e.target.closest('[data-tijolao-book]')
+          e.target.closest('[data-tijolao-book]') ||
+          e.target.closest('[data-bingo-cell]') ||
+          e.target.closest('[data-bingo-edit-cell]') ||
+          e.target.closest('#btn-bingo-fill-board') ||
+          e.target.closest('#btn-bingo-reset-board')
         ) return;
         actions.openPresetChallengeDetail(card.dataset.openPreset);
       });
@@ -1161,6 +1276,9 @@ window.LibApp.ViewChallenges = (function () {
 
   return {
     ALPHABET,
+    BINGO_5X5_LINES,
+    createDefaultBingo5x5,
+    normalizeBingo5x5,
     resolveGoalCycle,
     evaluateGoal,
     evaluatePresets,

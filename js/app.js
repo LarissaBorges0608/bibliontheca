@@ -805,6 +805,84 @@ window.LibApp.App = (function () {
       showToast(bookId ? 'Livro vinculado ao desafio!' : 'Vínculo removido do slot.');
     },
 
+    // ---- Bingo Literário 5x5 ----
+    openBingoFillModal() {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderBingoFillModal(dialog, state, actions);
+      openModal();
+    },
+
+    openBingoCellModal(cellIndex, mode) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderBingoCellModal(dialog, cellIndex, mode, state, actions);
+      openModal();
+    },
+
+    updateBingoCell(cellIndex, patch) {
+      const board = window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+      if (cellIndex < 0 || cellIndex >= 25) return;
+      board[cellIndex] = { ...board[cellIndex], ...patch, index: cellIndex };
+      state.challenges = { ...state.challenges, bingo5x5: board };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      showToast('Cartela do Bingo atualizada!');
+    },
+
+    fillBingoBoardFromBank(selectedCategories, replaceAll) {
+      const Bank = window.LibApp.ChallengesBank;
+      const baseBoard = replaceAll
+        ? window.LibApp.ViewChallenges.createDefaultBingo5x5()
+        : window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+
+      const usedTitles = new Set(baseBoard.map(c => (c.title || '').toLowerCase()).filter(Boolean));
+      const catSet = Array.isArray(selectedCategories) && selectedCategories.length > 0
+        ? new Set(selectedCategories)
+        : null;
+
+      const pool = Bank.getAllItems(state.challengeBank).filter(it => {
+        if (usedTitles.has(it.title.toLowerCase())) return false;
+        if (catSet && !catSet.has(it.category)) return false;
+        return true;
+      });
+
+      // Embaralhamento Fisher-Yates (sem repetição)
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+
+      let cursor = 0;
+      const filled = baseBoard.map(cell => {
+        if (cell.title) return cell;
+        if (cursor >= pool.length) return cell;
+        const item = pool[cursor++];
+        return {
+          ...cell,
+          title: item.title,
+          category: item.category,
+          bankId: item.id,
+          isFreeSpace: false,
+          stamped: false,
+          bookId: ''
+        };
+      });
+
+      state.challenges = { ...state.challenges, bingo5x5: filled };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      showToast(cursor > 0 ? `${cursor} desafio(s) sorteado(s) na cartela 5×5!` : 'Nenhum espaço vazio para preencher.');
+    },
+
+    resetBingoBoard() {
+      state.challenges = {
+        ...state.challenges,
+        bingo5x5: window.LibApp.ViewChallenges.createDefaultBingo5x5()
+      };
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      showToast('Nova cartela 5×5 pronta!');
+    },
+
     openWorldMap() {
       state.activeTab = 'authors';
       renderActiveView();

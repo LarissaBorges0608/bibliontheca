@@ -778,11 +778,454 @@ window.LibApp.ModalChallengeBank = (function () {
     }
   }
 
+  // ==========================================================
+  // 6. BINGO 5x5: SORTEAR CARTELA COMPLETA (SEM REPETIÇÃO + CATEGORIAS)
+  // ==========================================================
+  let bingoFillCats = [];
+
+  function renderBingoFillModal(dialogEl, state, actions) {
+    const categories = Bank.getAllCategories(state.challengeBank);
+    bingoFillCats = bingoFillCats.filter(c => categories.includes(c));
+    const isAll = bingoFillCats.length === 0;
+
+    const board = window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+    const usedTitles = new Set(board.map(c => (c.title || '').toLowerCase()).filter(Boolean));
+    const emptyCount = board.filter(c => !c.title).length;
+
+    const allItems = Bank.getAllItems(state.challengeBank);
+    const catSet = isAll ? null : new Set(bingoFillCats);
+    const eligibleCount = allItems.filter(it => {
+      if (usedTitles.has(it.title.toLowerCase())) return false;
+      if (catSet && !catSet.has(it.category)) return false;
+      return true;
+    }).length;
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('grid', 12)} Bingo Literário 5×5</span>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+      </div>
+
+      <div class="modal-body">
+        <h2 style="font-size:1.35rem;margin-bottom:4px">Sortear Cartela Completa</h2>
+        <p class="table-meta" style="margin:0 0 14px">
+          ${emptyCount > 0
+            ? `Preenche os <strong>${emptyCount}</strong> espaços vazios sem repetição, ou substitui toda a cartela mantendo o Espaço Livre central.`
+            : 'Sua cartela já está cheia — você pode sortear uma cartela nova mantendo o Espaço Livre.'}
+        </p>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <span class="form-label" style="margin:0">Categorias para o sorteio</span>
+          <span class="table-meta tabular"><strong>${eligibleCount}</strong> desafios disponíveis</span>
+        </div>
+
+        <div class="bank-cat-chips" style="margin-bottom:14px">
+          <button type="button" class="toggle-chip ${isAll ? 'active' : ''}" data-bfill-cat="__all__">Todas as categorias</button>
+          ${categories.map(c => `
+            <button type="button" class="toggle-chip ${!isAll && bingoFillCats.includes(c) ? 'active' : ''}" data-bfill-cat="${M.escapeHtml(c)}">
+              ${M.escapeHtml(c)}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-bfill-cancel">Cancelar</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${emptyCount > 0 ? `
+            <button type="button" class="btn btn-primary btn-sm" id="btn-bfill-empty" ${eligibleCount === 0 ? 'disabled' : ''}>
+              ${icon('shuffle', 14)} Preencher ${emptyCount} vazio(s)
+            </button>
+          ` : ''}
+          <button type="button" class="btn ${emptyCount === 0 ? 'btn-primary' : 'btn-secondary'} btn-sm" id="btn-bfill-all" ${allItems.length === 0 ? 'disabled' : ''}>
+            ${icon('sparkles', 14)} Sortear 24 novos
+          </button>
+        </div>
+      </div>
+    `;
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#btn-bfill-cancel').addEventListener('click', actions.closeModal);
+
+    dialogEl.querySelectorAll('[data-bfill-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.bfillCat;
+        if (v === '__all__') bingoFillCats = [];
+        else if (bingoFillCats.includes(v)) bingoFillCats = bingoFillCats.filter(x => x !== v);
+        else bingoFillCats = [...bingoFillCats, v];
+        renderBingoFillModal(dialogEl, state, actions);
+      });
+    });
+
+    const fillEmptyBtn = dialogEl.querySelector('#btn-bfill-empty');
+    if (fillEmptyBtn) {
+      fillEmptyBtn.addEventListener('click', () => {
+        actions.fillBingoBoardFromBank([...bingoFillCats], false);
+        actions.closeModal();
+      });
+    }
+
+    const fillAllBtn = dialogEl.querySelector('#btn-bfill-all');
+    if (fillAllBtn) {
+      fillAllBtn.addEventListener('click', () => {
+        actions.fillBingoBoardFromBank([...bingoFillCats], true);
+        actions.closeModal();
+      });
+    }
+  }
+
+  // ==========================================================
+  // 7. BINGO 5x5: QUADRADO INDIVIDUAL (DEFINIR/SORTEAR OU VINCULAR LIVRO/CARIMBAR)
+  // ==========================================================
+  function renderBingoCellModal(dialogEl, cellIndex, initialMode, state, actions) {
+    const board = window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+    const cell = board[cellIndex];
+    if (!cell) return actions.closeModal();
+
+    const mode = initialMode === 'edit' || !cell.title ? 'edit' : 'book';
+    const rowNum = Math.floor(cellIndex / 5) + 1;
+    const colNum = (cellIndex % 5) + 1;
+    const categories = Bank.getAllCategories(state.challengeBank);
+    const allItems = Bank.getAllItems(state.challengeBank);
+    const usedTitles = new Set(
+      board.filter(c => c.index !== cellIndex).map(c => (c.title || '').toLowerCase()).filter(Boolean)
+    );
+
+    if (mode === 'edit') {
+      let pickCategory = 'all';
+      let bankQuery = '';
+
+      function drawBankSuggestions() {
+        const listEl = dialogEl.querySelector('#bcell-bank-list');
+        if (!listEl) return;
+        const q = bankQuery.trim().toLowerCase();
+        const matches = allItems.filter(it => {
+          if (pickCategory !== 'all' && it.category !== pickCategory) return false;
+          if (q && !`${it.title} ${it.category}`.toLowerCase().includes(q)) return false;
+          return true;
+        }).slice(0, 40);
+
+        listEl.innerHTML = matches.length === 0
+          ? '<div class="da-empty-box"><p>Nenhum desafio encontrado.</p></div>'
+          : matches.map(it => {
+              const alreadyOnBoard = usedTitles.has(it.title.toLowerCase());
+              return `
+                <div class="bank-item-row" style="cursor:pointer;padding:9px 11px" data-bcell-pick-bank="${it.id}">
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:0.86rem;font-weight:600;line-height:1.3">${M.escapeHtml(it.title)}</div>
+                    <span class="table-meta">${M.escapeHtml(it.category)}${alreadyOnBoard ? ' • já está na cartela' : ''}</span>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-xs">Usar</button>
+                </div>
+              `;
+            }).join('');
+
+        listEl.querySelectorAll('[data-bcell-pick-bank]').forEach(row => {
+          row.addEventListener('click', () => {
+            const chosen = allItems.find(it => it.id === row.dataset.bcellPickBank);
+            if (!chosen) return;
+            actions.updateBingoCell(cellIndex, {
+              title: chosen.title,
+              category: chosen.category,
+              bankId: chosen.id,
+              isFreeSpace: false
+            });
+            actions.closeModal();
+          });
+        });
+      }
+
+      dialogEl.innerHTML = `
+        <div class="modal-header">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('grid', 12)} Bingo 5×5 • L${rowNum} C${colNum}</span>
+          </div>
+          <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Opção 1: Sortear do banco apenas para este quadrado -->
+          <div class="form-section">
+            <div class="form-section-title">${icon('shuffle', 15)} 1. Sortear do banco de desafios</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <select class="form-select" id="bcell-rand-cat" style="flex:1;min-width:200px">
+                <option value="all">Qualquer categoria</option>
+                ${categories.map(c => `<option value="${M.escapeHtml(c)}">${M.escapeHtml(c)}</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-bcell-draw-one">
+                ${icon('shuffle', 14)} Sortear para este quadrado
+              </button>
+            </div>
+          </div>
+
+          <!-- Opção 2: Adicionar manualmente ou escolher item específico do banco -->
+          <form class="form-section" id="bcell-manual-form">
+            <div class="form-section-title">${icon('edit', 15)} 2. Adicionar manualmente</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input class="form-input" style="flex:1;min-width:200px" id="bcell-manual-title" required placeholder="Digite um desafio próprio para este quadrado..." value="${M.escapeHtml(cell.title)}" />
+              <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar</button>
+            </div>
+            ${cellIndex === 12 ? `
+              <div style="margin-top:8px">
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-bcell-restore-free">
+                  ${icon('starFilled', 12)} Restaurar como Espaço Livre / Leitura Favorita
+                </button>
+              </div>
+            ` : ''}
+          </form>
+
+          <!-- Escolher item específico do banco -->
+          <div class="form-section" style="margin-bottom:0">
+            <div class="form-section-title">${icon('bookOpen', 15)} Ou escolher do banco (${allItems.length} ideias)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <div class="search-input-wrap" style="flex:1;min-width:180px">
+                <span class="search-icon">${icon('search', 14)}</span>
+                <input type="search" class="form-input" id="bcell-bank-search" placeholder="Filtrar ideias..." />
+              </div>
+              <select class="form-select" id="bcell-bank-cat" style="width:auto;max-width:220px">
+                <option value="all">Todas as categorias</option>
+                ${categories.map(c => `<option value="${M.escapeHtml(c)}">${M.escapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="bank-items-list" id="bcell-bank-list" style="max-height:220px;overflow-y:auto"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          ${cell.title ? `
+            <button type="button" class="btn btn-danger btn-sm" id="btn-bcell-clear">
+              ${icon('trash', 13)} Esvaziar quadrado
+            </button>
+          ` : '<span></span>'}
+          <div style="display:flex;gap:8px">
+            ${cell.title ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-bcell-go-book">${icon('book', 13)} Vincular livro</button>` : ''}
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bcell-close">Fechar</button>
+          </div>
+        </div>
+      `;
+
+      drawBankSuggestions();
+
+      dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+      dialogEl.querySelector('#btn-bcell-close').addEventListener('click', actions.closeModal);
+
+      dialogEl.querySelector('#btn-bcell-draw-one').addEventListener('click', () => {
+        const cat = dialogEl.querySelector('#bcell-rand-cat').value;
+        const pool = allItems.filter(it => {
+          if (usedTitles.has(it.title.toLowerCase())) return false;
+          if (cat !== 'all' && it.category !== cat) return false;
+          return true;
+        });
+        if (pool.length === 0) {
+          actions.showToast('Nenhum desafio inédito disponível nessa categoria.');
+          return;
+        }
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        actions.updateBingoCell(cellIndex, {
+          title: picked.title,
+          category: picked.category,
+          bankId: picked.id,
+          isFreeSpace: false
+        });
+        actions.closeModal();
+      });
+
+      dialogEl.querySelector('#bcell-manual-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = dialogEl.querySelector('#bcell-manual-title').value.trim();
+        if (!title) return;
+        actions.updateBingoCell(cellIndex, {
+          title,
+          category: 'Personalizado',
+          bankId: null,
+          isFreeSpace: false
+        });
+        actions.closeModal();
+      });
+
+      const restoreFree = dialogEl.querySelector('#btn-bcell-restore-free');
+      if (restoreFree) {
+        restoreFree.addEventListener('click', () => {
+          actions.updateBingoCell(12, {
+            title: 'Espaço Livre / Leitura Favorita',
+            category: 'Espaço Livre',
+            bankId: null,
+            isFreeSpace: true,
+            stamped: true
+          });
+          actions.closeModal();
+        });
+      }
+
+      dialogEl.querySelector('#bcell-bank-search').addEventListener('input', e => {
+        bankQuery = e.target.value;
+        drawBankSuggestions();
+      });
+      dialogEl.querySelector('#bcell-bank-cat').addEventListener('change', e => {
+        pickCategory = e.target.value;
+        drawBankSuggestions();
+      });
+
+      const clearBtn = dialogEl.querySelector('#btn-bcell-clear');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          actions.updateBingoCell(cellIndex, {
+            title: '',
+            category: '',
+            bankId: null,
+            isFreeSpace: false,
+            stamped: false,
+            bookId: ''
+          });
+          actions.closeModal();
+        });
+      }
+
+      const goBookBtn = dialogEl.querySelector('#btn-bcell-go-book');
+      if (goBookBtn) {
+        goBookBtn.addEventListener('click', () => renderBingoCellModal(dialogEl, cellIndex, 'book', state, actions));
+      }
+      return;
+    }
+
+    // ---- MODO 'book': Carimbar quadrado / Vincular livro / Sortear no Pote ----
+    const books = state.books
+      .filter(b => !M.isFormer(b) && b.status !== 'wishlist')
+      .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+    const currentBook = cell.bookId ? state.books.find(b => b.id === cell.bookId) : null;
+    const isStamped = Boolean(cell.stamped || currentBook);
+    let bookSearch = '';
+
+    function drawBookList() {
+      const listEl = dialogEl.querySelector('#bcell-books-list');
+      if (!listEl) return;
+      const q = bookSearch.trim().toLowerCase();
+      const filtered = q
+        ? books.filter(b => `${b.title} ${b.author} ${b.genre || ''}`.toLowerCase().includes(q))
+        : books;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="da-empty-box"><p>${books.length === 0 ? 'Cadastre livros no acervo para vinculá-los aqui.' : 'Nenhum livro encontrado.'}</p></div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(b => {
+        const isPicked = cell.bookId === b.id;
+        const st = M.getStatusMeta(b.status);
+        const fg = M.getContrastText(b.spineColor);
+        return `
+          <div class="bank-item-row ${isPicked ? 'accepted-done-card' : ''}" style="cursor:pointer" data-bcell-link-book="${b.id}">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+              <div class="mini-book-thumb" style="background:${b.spineColor};color:${fg}">
+                ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml((b.title || '?')[0].toUpperCase())}
+              </div>
+              <div style="min-width:0">
+                <div style="font-weight:700;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${M.escapeHtml(b.title)}</div>
+                <div class="table-meta">${M.escapeHtml(b.author)} • ${(b.formats || []).map(f => M.getFormatMeta(f).shortLabel).join(', ')}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <span class="badge badge-${b.status}">${st.shortLabel}</span>
+              <button type="button" class="btn btn-xs ${isPicked ? 'btn-secondary' : 'btn-primary'}">${isPicked ? 'Vinculado' : 'Carimbar'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-bcell-link-book]').forEach(row => {
+        row.addEventListener('click', () => {
+          actions.updateBingoCell(cellIndex, { bookId: row.dataset.bcellLinkBook, stamped: true });
+          actions.closeModal();
+        });
+      });
+    }
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('grid', 12)} Bingo 5×5 • L${rowNum} C${colNum}</span>
+          ${cell.category ? `<span class="badge" style="background:var(--bg-hover);color:var(--text-secondary)">${M.escapeHtml(cell.category)}</span>` : ''}
+        </div>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+      </div>
+
+      <div class="modal-body">
+        <h3 style="font-size:1.25rem;line-height:1.3;margin-bottom:12px">${M.escapeHtml(cell.title)}</h3>
+
+        ${currentBook ? `
+          <div class="info-callout" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <span>Livro vinculado: <strong>${M.escapeHtml(currentBook.title)}</strong> (${M.escapeHtml(currentBook.author)})</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-secondary btn-xs" id="bcell-open-cur-book">${icon('eye', 12)} Ver ficha</button>
+              <button type="button" class="btn btn-danger btn-xs" id="bcell-unlink-cur-book">${icon('x', 12)} Remover</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <div class="search-input-wrap" style="flex:1;min-width:200px">
+            <span class="search-icon">${icon('search', 14)}</span>
+            <input type="search" class="form-input" id="bcell-book-search" placeholder="Buscar livro do acervo (Físico ou Digital)..." />
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="bcell-open-jar">
+            ${icon('sparkles', 14)} Sortear no Pote
+          </button>
+        </div>
+
+        <div class="bank-items-list" id="bcell-books-list" style="max-height:280px;overflow-y:auto"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="bcell-switch-edit">
+          ${icon('edit', 13)} Trocar desafio
+        </button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn ${isStamped ? 'btn-secondary' : 'btn-primary'} btn-sm" id="bcell-toggle-stamp">
+            ${icon(isStamped ? 'rotateCcw' : 'check', 14)} ${isStamped ? 'Remover carimbo' : 'Carimbar sem livro'}
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="bcell-close">Fechar</button>
+        </div>
+      </div>
+    `;
+
+    drawBookList();
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#bcell-close').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#bcell-switch-edit').addEventListener('click', () => renderBingoCellModal(dialogEl, cellIndex, 'edit', state, actions));
+    dialogEl.querySelector('#bcell-open-jar').addEventListener('click', () => actions.openRaffleModal({}));
+    dialogEl.querySelector('#bcell-book-search').addEventListener('input', e => {
+      bookSearch = e.target.value;
+      drawBookList();
+    });
+
+    const openCur = dialogEl.querySelector('#bcell-open-cur-book');
+    if (openCur && currentBook) openCur.addEventListener('click', () => actions.openBookDetail(currentBook.id));
+
+    const unlinkCur = dialogEl.querySelector('#bcell-unlink-cur-book');
+    if (unlinkCur) {
+      unlinkCur.addEventListener('click', () => {
+        actions.updateBingoCell(cellIndex, { bookId: '', stamped: Boolean(cell.isFreeSpace) });
+        actions.closeModal();
+      });
+    }
+
+    dialogEl.querySelector('#bcell-toggle-stamp').addEventListener('click', () => {
+      actions.updateBingoCell(cellIndex, {
+        stamped: !isStamped,
+        bookId: isStamped ? '' : cell.bookId
+      });
+      actions.closeModal();
+    });
+  }
+
   return {
     renderRaffle,
     renderItemForm,
     renderBookPicker,
     renderBankManager,
-    renderSlotPicker
+    renderSlotPicker,
+    renderBingoFillModal,
+    renderBingoCellModal
   };
 })();

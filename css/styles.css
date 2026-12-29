@@ -4832,3 +4832,195 @@ h1, h2, h3 {
   opacity: 0.85;
   margin-top: 2px;
 }
+
+/* 6b. Bingo Literário Clássico 5x5 */
+.vch-full-span {
+  grid-column: 1 / -1;
+}
+
+.bingo-win-pill {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  border: 1px solid rgba(197, 160, 89, 0.8);
+  box-shadow: 0 2px 10px rgba(197, 160, 89, 0.35);
+}
+
+.bingo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bingo-grid-5x5-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.bingo-grid-5x5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(126px, 1fr));
+  gap: 8px;
+}
+
+.bingo5-cell {
+  position: relative;
+  min-height: 104px;
+  padding: 12px 10px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bingo5-cell.is-empty {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: transparent;
+}
+
+.bingo5-cell:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.bingo5-cell.stamped {
+  border-color: rgba(197, 160, 89, 0.65);
+  background: linear-gradient(155deg, var(--bg-surface-alt) 0%, var(--accent-soft) 100%);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px rgba(197, 160, 89, 0.25);
+}
+
+.bingo5-cell.is-free-space.stamped {
+  background: radial-gradient(circle at 50% 35%, rgba(197, 160, 89, 0.24), var(--bg-surface-alt) 85%);
+}
+
+.bingo5-cell.winning-line {
+  border: 2px solid #c5a059;
+  background: linear-gradient(145deg, rgba(197, 160, 89, 0.24) 0%, rgba(197, 160, 89, 0.12) 100%);
+  box-shadow: 0 0 0 2px rgba(197, 160, 89, 0.24), 0 6px 16px rgba(197, 160, 89, 0.18);
+}
+
+.bingo5-edit-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.bingo5-cell:hover .bingo5-edit-btn {
+  opacity: 1;
+}
+
+.bingo5-edit-btn:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+.bingo5-stamp-seal {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #c5a059;
+  color: #12100e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 6px rgba(197, 160, 89, 0.45);
+}
+
+.bingo5-cell-title {
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 6px 4px 0;
+}
+
+.bingo5-book-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(197, 160, 89, 0.5);
+  margin-top: auto;
+}
+
+.bingo5-mini-cover {
+  width: 15px;
+  height: 20px;
+  border-radius: 2px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.58rem;
+  font-weight: 700;
+}
+
+.bingo5-mini-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bingo5-book-name {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bingo5-stamped-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  margin-top: auto;
+}
+
+.bingo5-plus {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.bingo5-empty-hint {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  opacity: 0.8;
+}

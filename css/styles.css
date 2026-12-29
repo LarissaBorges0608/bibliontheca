@@ -5947,3 +5947,247 @@ h1, h2, h3 {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+
+/* ============================================================
+   FORMATOS SIMPLIFICADOS (3 OPÇÕES) & AUDIOLIVROS (PLAYER CLÁSSICO & VINIL)
+   ============================================================ */
+
+.format-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .format-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.audio-extra-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-surface-alt);
+  border: 1px solid rgba(197, 160, 89, 0.4);
+}
+
+.audio-extra-panel.hidden {
+  display: none;
+}
+
+.audio-extra-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+/* Grade unificada da aba Acervo Digital (eBooks Kindle + Audiolivros Vinil juntos) */
+.digital-mixed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 28px 24px;
+  align-items: start;
+}
+
+@media (max-width: 520px) {
+  .digital-mixed-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+}
+
+/* Card de Audiolivro — Estilo Player Clássico & Vinil */
+.audiobook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audiobook-card:hover {
+  transform: translateY(-4px);
+}
+
+/* Palco quadrado da capa + disco de vinil saindo pela direita */
+.vinyl-stage {
+  position: relative;
+  width: 100%;
+  padding-right: 18%;
+  display: flex;
+  align-items: center;
+}
+
+.vinyl-disc {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 78%;
+  aspect-ratio: 1 / 1;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.08), transparent 45%),
+    repeating-radial-gradient(
+      circle at center,
+      #161412 0px,
+      #161412 2px,
+      #221f1c 2.6px,
+      #141210 3.5px
+    );
+  border: 1.5px solid #302a24;
+  box-shadow: 4px 10px 22px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+.audiobook-card:hover .vinyl-disc {
+  transform: translateY(-50%) translateX(6px) rotate(14deg);
+  border-color: rgba(197, 160, 89, 0.65);
+}
+
+.vinyl-label {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9b56c 0%, #b38c42 75%, #8a682a 100%);
+  border: 1px solid rgba(255, 240, 200, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vinyl-spindle {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #12100e;
+}
+
+.vinyl-cover-box {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.audiobook-card:hover .vinyl-cover-box {
+  border-color: #c5a059;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(197, 160, 89, 0.45);
+}
+
+.vinyl-cover-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vinyl-placeholder-icon {
+  opacity: 0.45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Selo dourado com ícone de fone no canto superior da capa */
+.vinyl-audio-seal {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #d7b36b, #b38b40);
+  color: #12100e;
+  border: 1px solid rgba(255, 245, 220, 0.55);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Player clássico abaixo da capa */
+.audio-player-bar-box {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.audio-player-top-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.audio-play-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(197, 160, 89, 0.55);
+  background: rgba(197, 160, 89, 0.14);
+  color: #c5a059;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.audio-progress-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+
+.audio-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b38b40, #dfc07a);
+  transition: width 0.25s ease;
+}
+
+.audio-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.64rem;
+  color: var(--text-muted);
+}
+
+.audio-pct-label {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.audio-narrator-line {
+  font-size: 0.72rem;
+  font-style: italic;
+  color: var(--accent);
+  opacity: 0.88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -139,11 +139,9 @@ window.LibApp.AmazonImport = (function () {
     const slugMatch = input.match(/amazon\.[^/]+\/([^/?#]+)\/(?:dp|gp\/product)\//i);
     if (slugMatch && slugMatch[1] && !/^(dp|gp|product|s)$/i.test(slugMatch[1])) {
       const rawSlug = decodeURIComponent(slugMatch[1]);
-      if (/ebook|kindle/i.test(rawSlug)) formatHint = 'digital_kindle';
+      if (/ebook|kindle/i.test(rawSlug)) formatHint = 'ebook';
       else if (/audible|audiolivro|audiobook/i.test(rawSlug)) formatHint = 'audiobook';
-      else if (/capa-dura|hardcover/i.test(rawSlug)) formatHint = 'physical_hardcover';
-      else if (/box|colecao/i.test(rawSlug)) formatHint = 'physical_box';
-      else if (/capa-comum|brochura|paperback/i.test(rawSlug)) formatHint = 'physical_paperback';
+      else if (/capa-dura|hardcover|box|colecao|capa-comum|brochura|paperback/i.test(rawSlug)) formatHint = 'physical';
 
       slugQuery = rawSlug
         .replace(/-(ebook|kindle|capa-dura|capa-comum|edicao-especial|edicao-de-colecionador|brochura|paperback|hardcover)\b/gi, ' ')
@@ -152,7 +150,7 @@ window.LibApp.AmazonImport = (function () {
         .trim();
     }
 
-    if (!formatHint && /kindle|ebook/i.test(input)) formatHint = 'digital_kindle';
+    if (!formatHint && /kindle|ebook/i.test(input)) formatHint = 'ebook';
 
     const isbn10 = isIsbn10(asin) ? asin : '';
     const isbn13 = isbn10 ? isbn10To13(isbn10) : '';

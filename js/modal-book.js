@@ -130,10 +130,22 @@ window.LibApp.ModalBook = (function () {
             <div class="detail-field-label">Páginas</div>
             <div class="detail-field-val tabular">${book.pages ? `${book.pages} págs.` : '—'}</div>
           </div>
-          ${book.audioDuration ? `
+          ${book.audioNarrator ? `
             <div class="detail-field">
-              <div class="detail-field-label">Duração (Áudio)</div>
-              <div class="detail-field-val">${icon('headphones', 13)} ${M.escapeHtml(book.audioDuration)}</div>
+              <div class="detail-field-label">Narrador</div>
+              <div class="detail-field-val">${icon('user', 13)} ${M.escapeHtml(book.audioNarrator)}</div>
+            </div>
+          ` : ''}
+          ${book.audioPlatform ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Plataforma (Áudio)</div>
+              <div class="detail-field-val">${icon('headphones', 13)} ${M.escapeHtml(book.audioPlatform)}</div>
+            </div>
+          ` : ''}
+          ${(book.audioDuration || book.audioListened) ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Duração / Tempo ouvido</div>
+              <div class="detail-field-val">${icon('clock', 13)} ${book.audioListened ? `${M.escapeHtml(book.audioListened)} / ` : ''}${M.escapeHtml(book.audioDuration || '—')}</div>
             </div>
           ` : ''}
           <div class="detail-field">
@@ -345,8 +357,8 @@ window.LibApp.ModalBook = (function () {
   function renderForm(dialogEl, initialData, allBooks, allCollections, authorsMeta, readingPartnersList, actions) {
     const isEdit = Boolean(initialData && initialData.id);
     const initFormats = (initialData && Array.isArray(initialData.formats) && initialData.formats.length > 0)
-      ? initialData.formats
-      : ['physical_paperback'];
+      ? M.normalizeFormatsList(initialData.formats)
+      : ['physical'];
     const defaultAcq = M.hasFormatGroup(initFormats, 'physical')
       ? 'bought_store'
       : (M.hasFormatGroup(initFormats, 'digital') ? 'bought_digital' : (M.hasFormatGroup(initFormats, 'audio') ? 'bought_audio' : ''));
@@ -527,10 +539,10 @@ window.LibApp.ModalBook = (function () {
             </div>
           </div>
 
-          <!-- 3. Formatos -->
+          <!-- 3. Formatos (Simplificados: Físico, eBook, Audiolivro) -->
           <div class="form-section">
             <div class="form-section-title">${icon('layers', 16)} Formatos</div>
-            <div class="format-checkbox-grid">
+            <div class="format-checkbox-grid format-grid-3">
               ${M.FORMAT_OPTIONS.map(f => `
                 <label class="format-check-pill">
                   <input type="checkbox" name="formats" value="${f.id}" ${data.formats.includes(f.id) ? 'checked' : ''} />
@@ -540,18 +552,41 @@ window.LibApp.ModalBook = (function () {
               `).join('')}
             </div>
 
+            <div class="audio-extra-panel ${data.formats.includes('audiobook') ? '' : 'hidden'}" id="group-audio-fields">
+              <div class="audio-extra-title">${icon('headphones', 14)} Detalhes do Audiolivro (opcional)</div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="f-audioNarrator">Narrador</label>
+                  <input class="form-input" id="f-audioNarrator" name="audioNarrator" placeholder="Ex.: Mauro Ramos, Stephen Fry..." value="${M.escapeHtml(data.audioNarrator)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-audioPlatform">Plataforma / Localização</label>
+                  <input class="form-input" id="f-audioPlatform" name="audioPlatform" list="dl-audio-platforms" placeholder="Ex.: Audible, Storytel, Spotify, Google Drive..." value="${M.escapeHtml(data.audioPlatform)}" />
+                  <datalist id="dl-audio-platforms">
+                    <option value="Audible"></option>
+                    <option value="Storytel"></option>
+                    <option value="Spotify"></option>
+                    <option value="Google Drive"></option>
+                    <option value="Skeelo"></option>
+                    <option value="Tocalivros"></option>
+                    <option value="Apple Books"></option>
+                  </datalist>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-audioListened">Tempo ouvido</label>
+                  <input class="form-input" id="f-audioListened" name="audioListened" placeholder="Ex.: 4h 20m" value="${M.escapeHtml(data.audioListened)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-audioDuration">Duração total</label>
+                  <input class="form-input" id="f-audioDuration" name="audioDuration" placeholder="Ex.: 11h 45m" value="${M.escapeHtml(data.audioDuration)}" />
+                </div>
+              </div>
+            </div>
+
             <div class="form-grid" style="margin-top:12px">
-              <div class="form-group ${data.formats.includes('other') ? '' : 'hidden'}" id="group-custom-format">
-                <label class="form-label" for="f-customFormat">Outro formato</label>
-                <input class="form-input" id="f-customFormat" name="customFormat" placeholder="Ex.: Edição de bolso, Zine, CBZ..." value="${M.escapeHtml(data.customFormat)}" />
-              </div>
-              <div class="form-group ${data.formats.includes('audiobook') ? '' : 'hidden'}" id="group-audio-duration">
-                <label class="form-label" for="f-audioDuration">Duração</label>
-                <input class="form-input" id="f-audioDuration" name="audioDuration" placeholder="Ex.: 12h 30min" value="${M.escapeHtml(data.audioDuration)}" />
-              </div>
               <div class="form-group span-2">
                 <label class="form-label" for="f-location">Localização</label>
-                <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala — Prateleira 2, Google Drive, Kindle..." value="${M.escapeHtml(data.location)}" />
+                <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala — Prateleira 2, Kindle, Google Drive..." value="${M.escapeHtml(data.location)}" />
               </div>
             </div>
           </div>
@@ -917,8 +952,8 @@ window.LibApp.ModalBook = (function () {
 
     function syncFormatDependentFields() {
       const checked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
-      dialogEl.querySelector('#group-custom-format').classList.toggle('hidden', !checked.includes('other'));
-      dialogEl.querySelector('#group-audio-duration').classList.toggle('hidden', !checked.includes('audiobook'));
+      const audioPanel = dialogEl.querySelector('#group-audio-fields');
+      if (audioPanel) audioPanel.classList.toggle('hidden', !checked.includes('audiobook'));
 
       // Condição na chegada: somente quando houver formato Físico
       const hasPhysical = M.hasFormatGroup(checked, 'physical');
@@ -1226,13 +1261,13 @@ window.LibApp.ModalBook = (function () {
         }
       }
 
-      // Formato sugerido pelo link da Amazon (ex: -ebook -> Kindle, capa-dura -> Capa dura)
+      // Formato sugerido pelo link da Amazon (ex: -ebook -> eBook, capa-dura -> Físico)
       if (item.formatHint) {
-        const targetCb = dialogEl.querySelector(`input[name="formats"][value="${item.formatHint}"]`);
+        const mappedFmt = M.normalizeFormatId(item.formatHint) || 'physical';
+        const targetCb = dialogEl.querySelector(`input[name="formats"][value="${mappedFmt}"]`);
         if (targetCb) {
-          // Se apenas o default Capa comum estava marcado em cadastro novo, troca pelo formato do link
           const checkedNow = dialogEl.querySelectorAll('input[name="formats"]:checked');
-          if (!isEdit && checkedNow.length === 1 && checkedNow[0].value === 'physical_paperback' && item.formatHint !== 'physical_paperback') {
+          if (!isEdit && checkedNow.length === 1 && checkedNow[0].value === 'physical' && mappedFmt !== 'physical') {
             checkedNow[0].checked = false;
           }
           targetCb.checked = true;
@@ -1399,10 +1434,13 @@ window.LibApp.ModalBook = (function () {
         amazonUrl: fd.get('amazonUrl'),
         synopsis: fd.get('synopsis'),
         status,
-        formats: selectedFormats.length > 0 ? selectedFormats : [fd.get('wishlistDesiredFormat') || 'physical_paperback'],
-        customFormat: fd.get('customFormat'),
+        formats: selectedFormats.length > 0 ? selectedFormats : [M.normalizeFormatId(fd.get('wishlistDesiredFormat')) || 'physical'],
+        customFormat: '',
         location: fd.get('location'),
         audioDuration: fd.get('audioDuration'),
+        audioListened: fd.get('audioListened'),
+        audioNarrator: fd.get('audioNarrator'),
+        audioPlatform: fd.get('audioPlatform'),
         pages: fd.get('pages'),
         coverUrl: fd.get('coverUrl'),
         spineColor: colorPicker.value || currentColor,

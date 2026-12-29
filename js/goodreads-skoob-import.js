@@ -99,29 +99,18 @@ window.LibApp.GoodreadsSkoobImport = (function () {
 
   function mapFormatFromText(raw, fallbackFormat) {
     const s = stripAccents(raw);
-    if (!s) return [fallbackFormat || 'physical_paperback'];
+    const fallback = M.normalizeFormatId(fallbackFormat) || 'physical';
+    if (!s) return [fallback];
     if (s.includes('audiobook') || s.includes('audible') || s.includes('audiolivro') || s.includes('audio cd') || s.includes('mp3') || s.includes('m4b') || s === 'audio') {
       return ['audiobook'];
     }
-    if (s.includes('kindle') || s.includes('mobi') || s.includes('azw')) {
-      return ['digital_kindle'];
+    if (s.includes('kindle') || s.includes('mobi') || s.includes('azw') || s.includes('pdf') || s.includes('epub') || s.includes('ebook') || s.includes('e-book') || s.includes('digital')) {
+      return ['ebook'];
     }
-    if (s.includes('pdf')) {
-      return ['digital_pdf'];
+    if (s.includes('box') || s.includes('boxed') || s.includes('colecao') || s.includes('kit') || s.includes('hardcover') || s.includes('hardback') || s.includes('capa dura') || s.includes('board book') || s.includes('paperback') || s.includes('brochura') || s.includes('capa comum') || s.includes('fisico') || s.includes('pocket')) {
+      return ['physical'];
     }
-    if (s.includes('epub') || s.includes('ebook') || s.includes('e-book') || s.includes('digital')) {
-      return ['digital_epub'];
-    }
-    if (s.includes('box') || s.includes('boxed') || s.includes('colecao') || s.includes('kit')) {
-      return ['physical_box'];
-    }
-    if (s.includes('hardcover') || s.includes('hardback') || s.includes('capa dura') || s.includes('board book')) {
-      return ['physical_hardcover'];
-    }
-    if (s.includes('paperback') || s.includes('brochura') || s.includes('capa comum') || s.includes('fisico') || s.includes('pocket')) {
-      return ['physical_paperback'];
-    }
-    return [fallbackFormat || 'physical_paperback'];
+    return [fallback];
   }
 
   // ---- Parser CSV/TSV compatível com RFC-4180 (suporta quebras de linha dentro de aspas e ; / , / \t) ----
@@ -303,9 +292,7 @@ window.LibApp.GoodreadsSkoobImport = (function () {
     let formats = mapFormatFromText(binding, options.defaultFormat);
     if (!binding) {
       if (normShelves.some(s => s.includes('audiobook') || s.includes('audible') || s.includes('audio'))) formats = ['audiobook'];
-      else if (normShelves.some(s => s.includes('kindle'))) formats = ['digital_kindle'];
-      else if (normShelves.some(s => s.includes('pdf'))) formats = ['digital_pdf'];
-      else if (normShelves.some(s => s.includes('epub') || s.includes('ebook'))) formats = ['digital_epub'];
+      else if (normShelves.some(s => s.includes('kindle') || s.includes('pdf') || s.includes('epub') || s.includes('ebook'))) formats = ['ebook'];
     }
 
     const systemShelves = new Set(['read', 'to-read', 'currently-reading', 'favorites', 'favorite', 'favoritos', 'favorito', 'owned', 'dnf', 'abandoned']);
@@ -433,7 +420,7 @@ window.LibApp.GoodreadsSkoobImport = (function () {
     const opts = {
       source: 'auto', // 'auto' | 'goodreads' | 'skoob'
       toReadStatus: 'wishlist', // 'wishlist' | 'unread'
-      defaultFormat: 'physical_paperback',
+      defaultFormat: 'physical',
       ...(userOptions || {})
     };
 

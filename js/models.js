@@ -16,15 +16,48 @@ window.LibApp.Models = (function () {
   ];
 
   const FORMAT_OPTIONS = [
-    { id: 'physical_paperback', label: 'Físico — Capa comum', shortLabel: 'Capa comum', group: 'physical', badge: 'Físico', icon: 'book' },
-    { id: 'physical_hardcover', label: 'Físico — Capa dura', shortLabel: 'Capa dura', group: 'physical', badge: 'Capa dura', icon: 'book' },
-    { id: 'physical_box', label: 'Físico — Box / Coleção', shortLabel: 'Box', group: 'physical', badge: 'Box', icon: 'box' },
-    { id: 'digital_pdf', label: 'Digital — PDF', shortLabel: 'PDF', group: 'digital', badge: 'PDF', icon: 'fileText' },
-    { id: 'digital_epub', label: 'Digital — EPUB', shortLabel: 'EPUB', group: 'digital', badge: 'EPUB', icon: 'tablet' },
-    { id: 'digital_kindle', label: 'Digital — MOBI / AZW3 / Kindle', shortLabel: 'Kindle', group: 'digital', badge: 'Kindle', icon: 'tablet' },
-    { id: 'audiobook', label: 'Audiolivro — MP3 / M4B / Áudio', shortLabel: 'Áudio', group: 'audio', badge: 'Áudio', icon: 'headphones' },
-    { id: 'other', label: 'Outro', shortLabel: 'Outro', group: 'other', badge: 'Outro', icon: 'bookmark' }
+    { id: 'physical', label: 'Físico', shortLabel: 'Físico', group: 'physical', badge: 'Físico', icon: 'book' },
+    { id: 'ebook', label: 'eBook', shortLabel: 'eBook', group: 'digital', badge: 'eBook', icon: 'tablet' },
+    { id: 'audiobook', label: 'Audiolivro', shortLabel: 'Audiolivro', group: 'audio', badge: 'Audiolivro', icon: 'headphones' }
   ];
+
+  function normalizeFormatId(id) {
+    const raw = String(id || '').trim().toLowerCase();
+    if (!raw) return '';
+    if (raw === 'physical' || raw.startsWith('physical_')) return 'physical';
+    if (raw === 'ebook' || raw === 'digital' || raw.startsWith('digital_')) return 'ebook';
+    if (raw === 'audiobook' || raw === 'audio') return 'audiobook';
+    return '';
+  }
+
+  function normalizeFormatsList(list) {
+    const arr = Array.isArray(list) ? list : (list ? [list] : []);
+    const out = [];
+    arr.forEach(item => {
+      const norm = normalizeFormatId(item);
+      if (norm && !out.includes(norm)) out.push(norm);
+    });
+    return out.length > 0 ? out : ['physical'];
+  }
+
+  function parseDurationToMinutes(raw) {
+    if (!raw) return 0;
+    const s = String(raw).trim().toLowerCase();
+    if (!s) return 0;
+    // Formato HH:MM
+    const colon = s.match(/^(\d+)\s*:\s*(\d{1,2})$/);
+    if (colon) return (Number(colon[1]) * 60) + Number(colon[2]);
+    let mins = 0;
+    const hMatch = s.match(/(\d+(?:[.,]\d+)?)\s*h/);
+    const mMatch = s.match(/(\d+)\s*m/);
+    if (hMatch) mins += Math.round(Number(hMatch[1].replace(',', '.')) * 60);
+    if (mMatch) mins += Number(mMatch[1]);
+    if (!hMatch && !mMatch) {
+      const pure = Number(s.replace(',', '.'));
+      if (Number.isFinite(pure) && pure > 0) mins = Math.round(pure);
+    }
+    return mins;
+  }
 
   const ACQUISITION_SOURCES = [
     { id: 'bought_store', label: 'Comprado — Loja / Livraria (novo)', shortLabel: 'Loja / Livraria', icon: 'shoppingBag', groups: ['physical'] },
@@ -206,7 +239,8 @@ window.LibApp.Models = (function () {
   }
 
   function getFormatMeta(formatId) {
-    return FORMAT_OPTIONS.find(f => f.id === formatId) || FORMAT_OPTIONS[FORMAT_OPTIONS.length - 1];
+    const norm = normalizeFormatId(formatId);
+    return FORMAT_OPTIONS.find(f => f.id === norm) || FORMAT_OPTIONS[0];
   }
 
   function getPriorityMeta(priorityId) {
@@ -223,7 +257,8 @@ window.LibApp.Models = (function () {
     const list = Array.isArray(formats) ? formats : [];
     const activeGroups = new Set();
     list.forEach(fId => {
-      const meta = FORMAT_OPTIONS.find(f => f.id === fId);
+      const norm = normalizeFormatId(fId);
+      const meta = FORMAT_OPTIONS.find(f => f.id === norm);
       if (meta && (meta.group === 'physical' || meta.group === 'digital' || meta.group === 'audio')) {
         activeGroups.add(meta.group);
       }
@@ -260,7 +295,8 @@ window.LibApp.Models = (function () {
       ? (book && book.formats ? book.formats : book)
       : [];
     return formats.some(fId => {
-      const meta = FORMAT_OPTIONS.find(f => f.id === fId);
+      const norm = normalizeFormatId(fId);
+      const meta = FORMAT_OPTIONS.find(f => f.id === norm);
       return meta && meta.group === group;
     });
   }
@@ -944,10 +980,13 @@ window.LibApp.Models = (function () {
       amazonUrl: (raw.amazonUrl || '').trim(),
       synopsis: (raw.synopsis || '').trim(),
       status: STATUS_OPTIONS.some(s => s.id === raw.status) ? raw.status : 'unread',
-      formats: Array.isArray(raw.formats) && raw.formats.length > 0 ? raw.formats : ['physical_paperback'],
+      formats: normalizeFormatsList(raw.formats),
       customFormat: (raw.customFormat || '').trim(),
       location: (raw.location || '').trim(),
       audioDuration: (raw.audioDuration || '').trim(),
+      audioListened: (raw.audioListened || '').trim(),
+      audioNarrator: (raw.audioNarrator || '').trim(),
+      audioPlatform: (raw.audioPlatform || '').trim(),
       pages: raw.pages ? Number(raw.pages) : 0,
       coverUrl: (raw.coverUrl || '').trim(),
       spineColor: raw.spineColor || '#92400e',
@@ -981,7 +1020,7 @@ window.LibApp.Models = (function () {
       giftFrom: (raw.giftFrom || '').trim(),
       tradeDetails: (raw.tradeDetails || '').trim(),
       arrivalCondition: (() => {
-        const fmts = Array.isArray(raw.formats) && raw.formats.length > 0 ? raw.formats : ['physical_paperback'];
+        const fmts = normalizeFormatsList(raw.formats);
         if (!hasFormatGroup(fmts, 'physical')) return '';
         return ARRIVAL_CONDITIONS.some(c => c.id === raw.arrivalCondition) ? raw.arrivalCondition : '';
       })(),
@@ -998,7 +1037,7 @@ window.LibApp.Models = (function () {
       loanedTo: (raw.loanedTo || '').trim(),
       loanedDate: raw.loanedDate || '',
       wishlistPriority: WISHLIST_PRIORITIES.some(p => p.id === raw.wishlistPriority) ? raw.wishlistPriority : 'no_rush',
-      wishlistDesiredFormat: (raw.wishlistDesiredFormat || 'physical_paperback').trim(),
+      wishlistDesiredFormat: normalizeFormatId(raw.wishlistDesiredFormat) || 'physical',
       forDeclutter: Boolean(raw.forDeclutter),
       declutterType: ['sale', 'trade', 'both'].includes(raw.declutterType) ? raw.declutterType : 'sale',
       declutterPrice: parseOptionalNumber(raw.declutterPrice),
@@ -1032,6 +1071,9 @@ window.LibApp.Models = (function () {
     addDurationToDate,
     getStatusMeta,
     getFormatMeta,
+    normalizeFormatId,
+    normalizeFormatsList,
+    parseDurationToMinutes,
     getPriorityMeta,
     getAcquisitionSourceMeta,
     getValidAcquisitionSourcesForFormats,

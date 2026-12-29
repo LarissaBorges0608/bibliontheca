@@ -367,10 +367,10 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
 
   function bookToRow(b, userId, idx) {
     const fmts = Array.isArray(b.formats) ? b.formats.filter(Boolean) : [];
-    const hasPhysical = fmts.some(f => String(f).startsWith('physical_'));
+    const hasPhysical = fmts.some(f => f === 'physical' || String(f).startsWith('physical_'));
     const hasPdf = fmts.includes('digital_pdf');
-    const hasEpub = fmts.includes('digital_epub');
-    const hasKindle = fmts.includes('digital_kindle');
+    const hasEpub = fmts.includes('digital_epub') || fmts.includes('ebook');
+    const hasKindle = fmts.includes('digital_kindle') || fmts.includes('ebook');
     const hasAudio = fmts.includes('audiobook');
     const hasAnyDigital = hasPdf || hasEpub || hasKindle || hasAudio || fmts.includes('other');
 
@@ -384,6 +384,9 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     const extraData = {
       loanedTo: b.loanedTo || '',
       loanedDate: b.loanedDate || '',
+      audioListened: b.audioListened || '',
+      audioNarrator: b.audioNarrator || '',
+      audioPlatform: b.audioPlatform || '',
       wishlistPriority: b.wishlistPriority || 'no_rush',
       wishlistDesiredFormat: b.wishlistDesiredFormat || '',
       declutterPrice: b.declutterPrice ?? '',

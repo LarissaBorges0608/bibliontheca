@@ -11,7 +11,7 @@ window.LibApp.ModalImportExternal = (function () {
   function render(dialogEl, state, actions, initialSource) {
     let selectedSource = initialSource || 'auto'; // 'auto' | 'goodreads' | 'skoob'
     let toReadStatus = 'wishlist'; // 'wishlist' | 'unread'
-    let defaultFormat = 'physical_paperback';
+    let defaultFormat = 'physical';
     let duplicatePolicy = 'skip'; // 'skip' | 'merge'
     let loadedFileName = '';
     let loadedRawText = '';
@@ -92,11 +92,8 @@ window.LibApp.ModalImportExternal = (function () {
             <div class="form-group" style="margin:0">
               <label class="form-label" for="ext-opt-fmt">Formato padrão (se ausente)</label>
               <select class="form-select" id="ext-opt-fmt">
-                <option value="physical_paperback" ${defaultFormat === 'physical_paperback' ? 'selected' : ''}>Físico — Capa comum</option>
-                <option value="physical_hardcover" ${defaultFormat === 'physical_hardcover' ? 'selected' : ''}>Físico — Capa dura</option>
-                <option value="digital_kindle" ${defaultFormat === 'digital_kindle' ? 'selected' : ''}>Digital — Kindle</option>
-                <option value="digital_epub" ${defaultFormat === 'digital_epub' ? 'selected' : ''}>Digital — EPUB</option>
-                <option value="digital_pdf" ${defaultFormat === 'digital_pdf' ? 'selected' : ''}>Digital — PDF</option>
+                <option value="physical" ${defaultFormat === 'physical' ? 'selected' : ''}>Físico</option>
+                <option value="ebook" ${defaultFormat === 'ebook' ? 'selected' : ''}>eBook</option>
                 <option value="audiobook" ${defaultFormat === 'audiobook' ? 'selected' : ''}>Audiolivro</option>
               </select>
             </div>

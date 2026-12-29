@@ -211,7 +211,7 @@ window.LibApp.App = (function () {
       state.modalBookId = null;
       let effectiveDefaults = defaults || null;
       if (!effectiveDefaults) {
-        if (state.activeTab === 'digital') effectiveDefaults = { formats: ['digital_kindle'] };
+        if (state.activeTab === 'digital') effectiveDefaults = { formats: ['ebook'] };
         else if (state.activeTab === 'read') effectiveDefaults = { status: 'read' };
       }
       const dialog = document.getElementById('modal-dialog');
@@ -448,7 +448,7 @@ window.LibApp.App = (function () {
     acquireWishlistBook(bookId) {
       const target = state.books.find(b => b.id === bookId);
       if (!target) return;
-      const desired = target.wishlistDesiredFormat || 'physical_paperback';
+      const desired = M.normalizeFormatId(target.wishlistDesiredFormat) || 'physical';
       const nextFormats = target.formats && target.formats.length > 0
         ? [...new Set([...target.formats, desired])]
         : [desired];
@@ -726,12 +726,12 @@ window.LibApp.App = (function () {
         publisher: rel.publisher,
         year: rel.expectedDate ? Number(rel.expectedDate.slice(0, 4)) : new Date().getFullYear(),
         status: 'unread',
-        formats: [rel.desiredFormat || 'physical_hardcover'],
+        formats: [M.normalizeFormatId(rel.desiredFormat) || 'physical'],
         seriesType: rel.seriesName ? 'saga' : 'standalone',
         seriesName: rel.seriesName || '',
         volumeNumber: rel.volumeNumber || null,
         acquisitionDate: new Date().toISOString().slice(0, 10),
-        acquisitionSource: M.hasFormatGroup([rel.desiredFormat || 'physical_hardcover'], 'physical')
+        acquisitionSource: M.hasFormatGroup([M.normalizeFormatId(rel.desiredFormat) || 'physical'], 'physical')
           ? 'bought_store'
           : (M.hasFormatGroup([rel.desiredFormat || ''], 'audio') ? 'bought_audio' : 'bought_digital'),
         purchaseLocation: rel.store || (rel.preOrdered ? 'Pré-venda' : ''),

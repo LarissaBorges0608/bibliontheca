@@ -590,7 +590,7 @@ window.LibApp.ViewTools = (function () {
           expectedDate: String(fd.get('expectedDate') || ''),
           preOrdered: fd.get('preOrdered') === 'on',
           store: String(fd.get('store') || '').trim(),
-          desiredFormat: String(fd.get('desiredFormat') || 'physical_hardcover'),
+          desiredFormat: String(fd.get('desiredFormat') || 'physical'),
           notes: String(fd.get('notes') || '').trim()
         });
         showUpcomingForm = false;

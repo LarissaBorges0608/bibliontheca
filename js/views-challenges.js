@@ -9,7 +9,6 @@ window.LibApp.ViewChallenges = (function () {
   const M = window.LibApp.Models;
 
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  let activeSubTab = 'checklist'; // 'checklist' | 'longterm'
   let checklistStatusFilter = 'all'; // 'all' | 'pending' | 'completed'
   let checklistCategoryFilter = 'all';
   let checklistSearch = '';
@@ -515,106 +514,20 @@ window.LibApp.ViewChallenges = (function () {
           <div>
             <h1 class="page-title">Desafios & Metas</h1>
             <p class="page-subtitle">
-              Checklist de desafios de 1 livro, sorteio por categorias e desafios de longo prazo.
+              Metas por período, sorteio por categorias e checklist de desafios literários.
             </p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-primary" id="btn-raffle-challenge">
               ${icon('shuffle', 15)} Sortear Desafio
             </button>
-            ${activeSubTab === 'checklist' ? `
-              <button type="button" class="btn btn-secondary" id="btn-add-checklist-item">
-                ${icon('plus', 15)} Adicionar desafio
-              </button>
-            ` : `
-              <button type="button" class="btn btn-secondary" id="btn-new-challenge-goal">
-                ${icon('plus', 15)} Novo Desafio / Meta
-              </button>
-            `}
+            <button type="button" class="btn btn-secondary" id="btn-new-challenge-goal">
+              ${icon('plus', 15)} Novo Desafio / Meta
+            </button>
           </div>
         </div>
 
-        <!-- Separação Clara: Desafios de 1 Livro vs. Longo Prazo / Coleção -->
-        <div class="subtab-bar" role="tablist" aria-label="Tipo de desafios">
-          <button type="button" role="tab" aria-selected="${activeSubTab === 'checklist'}" class="subtab-btn ${activeSubTab === 'checklist' ? 'active' : ''}" data-ch-subtab="checklist">
-            ${icon('checkSquare', 15)} Desafios de 1 Livro (${completedChecklistCount}/${allChecklistItems.length})
-          </button>
-          <button type="button" role="tab" aria-selected="${activeSubTab === 'longterm'}" class="subtab-btn ${activeSubTab === 'longterm' ? 'active' : ''}" data-ch-subtab="longterm">
-            ${icon('trophy', 15)} Longo Prazo & Metas (${goals.length + presets.length + customList.length})
-          </button>
-        </div>
-
-        ${activeSubTab === 'checklist' ? `
-          <!-- Barra de Progresso Geral do Checklist -->
-          <section class="panel" style="margin-bottom:18px;padding:16px 20px">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-              <div style="display:flex;align-items:center;gap:8px">
-                <strong style="font-family:var(--font-serif);font-size:1.05rem">Progresso do Checklist</strong>
-                <span class="table-meta tabular">${completedChecklistCount} / ${allChecklistItems.length} concluídos (${checklistPct}%)</span>
-              </div>
-              <span class="table-meta tabular">${pendingChecklistCount} pendentes no sorteio</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill ${checklistPct >= 100 ? 'green' : ''}" style="width:${checklistPct}%"></div>
-            </div>
-          </section>
-
-          <!-- Desafios Destacados / Fixados no Topo -->
-          ${pinnedItems.length > 0 ? `
-            <section class="pinned-checklist-section" style="margin-bottom:20px">
-              <div class="da-section-head" style="margin-bottom:10px">
-                <h2 class="da-section-title" style="font-size:1.12rem">
-                  ${icon('sparkles', 16)} Desafio em Destaque
-                </h2>
-              </div>
-              <div class="checklist-rows-stack">
-                ${pinnedItems.map(it => renderChecklistRow(it, true)).join('')}
-              </div>
-            </section>
-          ` : ''}
-
-          <!-- Filtros do Checklist -->
-          <section class="shelf-toolbar" style="margin-bottom:14px" aria-label="Filtros do checklist">
-            <div class="segmented-group" role="group" aria-label="Filtrar por conclusão">
-              <button type="button" class="seg-btn ${checklistStatusFilter === 'all' ? 'active' : ''}" data-chk-status="all">
-                Todos (${allChecklistItems.length})
-              </button>
-              <button type="button" class="seg-btn ${checklistStatusFilter === 'pending' ? 'active' : ''}" data-chk-status="pending">
-                Pendentes (${pendingChecklistCount})
-              </button>
-              <button type="button" class="seg-btn ${checklistStatusFilter === 'completed' ? 'active' : ''}" data-chk-status="completed">
-                Concluídos (${completedChecklistCount})
-              </button>
-            </div>
-
-            <div class="shelf-controls-right" style="flex:1;justify-content:flex-end">
-              <div class="search-input-wrap" style="max-width:250px">
-                <span class="search-icon">${icon('search', 14)}</span>
-                <input type="search" class="form-input" id="chk-search-inp" placeholder="Buscar desafio..." value="${M.escapeHtml(checklistSearch)}" />
-              </div>
-
-              <select class="form-select" id="chk-cat-select" style="width:auto;max-width:260px" aria-label="Filtrar por categoria">
-                <option value="all">Categoria: Todas</option>
-                ${allCategories.map(c => {
-                  const cnt = allChecklistItems.filter(x => x.category === c).length;
-                  return `<option value="${M.escapeHtml(c)}" ${checklistCategoryFilter === c ? 'selected' : ''}>${M.escapeHtml(c)} (${cnt})</option>`;
-                }).join('')}
-              </select>
-            </div>
-          </section>
-
-          <!-- Lista Interativa de Checklist -->
-          ${filteredChecklist.length === 0 ? `
-            <div class="da-empty-box">
-              <p>Nenhum desafio encontrado com esses filtros.</p>
-            </div>
-          ` : `
-            <div class="checklist-rows-stack">
-              ${filteredChecklist.map(it => renderChecklistRow(it, false)).join('')}
-            </div>
-          `}
-        ` : `
-        <!-- 1. METAS POR PERÍODO (Aba Longo Prazo & Metas) -->
+        <!-- 1. METAS POR PERÍODO & DESAFIOS EM DESTAQUE -->
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
@@ -681,9 +594,91 @@ window.LibApp.ViewChallenges = (function () {
               `).join('')}
             </div>
           `}
+
+          ${pinnedItems.length > 0 ? `
+            <div class="pinned-checklist-section" style="margin-top:20px">
+              <div class="da-section-head" style="margin-bottom:10px">
+                <h2 class="da-section-title" style="font-size:1.1rem">
+                  ${icon('sparkles', 16)} Desafios em Destaque
+                </h2>
+              </div>
+              <div class="checklist-rows-stack">
+                ${pinnedItems.map(it => renderChecklistRow(it, true)).join('')}
+              </div>
+            </div>
+          ` : ''}
         </section>
 
-        <!-- 2. DESAFIOS LITERÁRIOS PRONTOS -->
+        <!-- 2. CHECKLIST DE DESAFIOS (1 LIVRO) — NA MESMA TELA -->
+        <section style="margin-bottom:32px">
+          <div class="da-section-head">
+            <div>
+              <h2 class="da-section-title">
+                ${icon('checkSquare', 18)} Checklist de Desafios
+                <span class="da-pill" style="font-family:var(--font-sans)">${completedChecklistCount}/${allChecklistItems.length}</span>
+              </h2>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-add-checklist-item">
+                ${icon('plus', 13)} Adicionar desafio
+              </button>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-inline-raffle-challenge">
+                ${icon('shuffle', 13)} Sortear Desafio
+              </button>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-bottom:14px;padding:14px 18px">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:7px">
+              <span class="table-meta tabular"><strong>${completedChecklistCount} / ${allChecklistItems.length}</strong> concluídos (${checklistPct}%)</span>
+              <span class="table-meta tabular">${pendingChecklistCount} pendentes no sorteio</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill ${checklistPct >= 100 ? 'green' : ''}" style="width:${checklistPct}%"></div>
+            </div>
+          </div>
+
+          <div class="shelf-toolbar" style="margin-bottom:14px" aria-label="Filtros do checklist">
+            <div class="segmented-group" role="group" aria-label="Filtrar por conclusão">
+              <button type="button" class="seg-btn ${checklistStatusFilter === 'all' ? 'active' : ''}" data-chk-status="all">
+                Todos (${allChecklistItems.length})
+              </button>
+              <button type="button" class="seg-btn ${checklistStatusFilter === 'pending' ? 'active' : ''}" data-chk-status="pending">
+                Pendentes (${pendingChecklistCount})
+              </button>
+              <button type="button" class="seg-btn ${checklistStatusFilter === 'completed' ? 'active' : ''}" data-chk-status="completed">
+                Concluídos (${completedChecklistCount})
+              </button>
+            </div>
+
+            <div class="shelf-controls-right" style="flex:1;justify-content:flex-end">
+              <div class="search-input-wrap" style="max-width:250px">
+                <span class="search-icon">${icon('search', 14)}</span>
+                <input type="search" class="form-input" id="chk-search-inp" placeholder="Buscar desafio..." value="${M.escapeHtml(checklistSearch)}" />
+              </div>
+
+              <select class="form-select" id="chk-cat-select" style="width:auto;max-width:260px" aria-label="Filtrar por categoria">
+                <option value="all">Categoria: Todas</option>
+                ${allCategories.map(c => {
+                  const cnt = allChecklistItems.filter(x => x.category === c).length;
+                  return `<option value="${M.escapeHtml(c)}" ${checklistCategoryFilter === c ? 'selected' : ''}>${M.escapeHtml(c)} (${cnt})</option>`;
+                }).join('')}
+              </select>
+            </div>
+          </div>
+
+          ${filteredChecklist.length === 0 ? `
+            <div class="da-empty-box">
+              <p>Nenhum desafio encontrado com esses filtros.</p>
+            </div>
+          ` : `
+            <div class="checklist-rows-stack">
+              ${filteredChecklist.map(it => renderChecklistRow(it, false)).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- 3. DESAFIOS DE COLEÇÃO / LONGO PRAZO -->
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
@@ -824,18 +819,13 @@ window.LibApp.ViewChallenges = (function () {
             </div>
           `}
         </section>
-        `}
       </div>
     `;
 
     // Bindings comuns
     container.querySelector('#btn-raffle-challenge').addEventListener('click', () => actions.openChallengeRaffle());
-    container.querySelectorAll('[data-ch-subtab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeSubTab = btn.dataset.chSubtab;
-        render(container, state, actions);
-      });
-    });
+    const inlineRaffleBtn = container.querySelector('#btn-inline-raffle-challenge');
+    if (inlineRaffleBtn) inlineRaffleBtn.addEventListener('click', () => actions.openChallengeRaffle());
 
     const addChkBtn = container.querySelector('#btn-add-checklist-item');
     if (addChkBtn) addChkBtn.addEventListener('click', () => actions.openChecklistItemForm(null));

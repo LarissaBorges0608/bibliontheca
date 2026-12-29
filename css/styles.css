@@ -3025,3 +3025,39 @@ h1, h2, h3 {
   border: 1px solid var(--border-strong);
   font-size: 0.82rem;
 }
+
+
+/* ============================================================
+   V8 ADDITIONS — Importador via Link da Amazon (ou ISBN)
+   ============================================================ */
+
+.amazon-import-box {
+  border: 1px solid rgba(201, 162, 39, 0.45);
+  background: linear-gradient(135deg, rgba(201, 162, 39, 0.08) 0%, rgba(146, 64, 14, 0.05) 100%);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.amazon-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.amazon-result-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.amazon-result-item:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}

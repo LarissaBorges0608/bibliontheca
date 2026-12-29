@@ -18,6 +18,7 @@ window.LibApp.ViewCatalog = (function () {
     origin: 'all',
     series: 'all',
     acqSource: 'all',
+    condition: 'all',
     collection: 'all',
     readingMode: 'all',
     partner: 'all',
@@ -37,6 +38,7 @@ window.LibApp.ViewCatalog = (function () {
     filters.origin = 'all';
     filters.series = 'all';
     filters.acqSource = 'all';
+    filters.condition = 'all';
     filters.collection = 'all';
     filters.readingMode = 'all';
     filters.partner = 'all';
@@ -72,6 +74,7 @@ window.LibApp.ViewCatalog = (function () {
         if (filters.series !== '__standalone__' && b.seriesName !== filters.series) return false;
       }
       if (filters.acqSource !== 'all' && b.acquisitionSource !== filters.acqSource) return false;
+      if (filters.condition !== 'all' && (b.arrivalCondition || '') !== filters.condition) return false;
       if (filters.collection !== 'all' && !(b.collections || []).includes(filters.collection)) return false;
       if (filters.readingMode !== 'all' && (b.readingMode || 'individual') !== filters.readingMode) return false;
       if (filters.partner !== 'all' && !(b.readingPartners || []).includes(filters.partner)) return false;
@@ -116,7 +119,7 @@ window.LibApp.ViewCatalog = (function () {
     const activeFilterCount = [
       filters.query, filters.status !== 'all', filters.author !== 'all', filters.format !== 'all', filters.genre !== 'all',
       filters.color !== 'all', filters.language !== 'all', filters.origin !== 'all',
-      filters.series !== 'all', filters.acqSource !== 'all', filters.collection !== 'all',
+      filters.series !== 'all', filters.acqSource !== 'all', filters.condition !== 'all', filters.collection !== 'all',
       filters.readingMode !== 'all', filters.partner !== 'all',
       filters.onlySpecial, filters.onlyFavorites, filters.onlyDeclutter
     ].filter(Boolean).length;
@@ -205,8 +208,13 @@ window.LibApp.ViewCatalog = (function () {
           </select>
 
           <select class="form-select" id="flt-acq" aria-label="Filtrar por origem da aquisição">
-            <option value="all">Aquisição: Todas</option>
+            <option value="all">Origem aquisição: Todas</option>
             ${M.ACQUISITION_SOURCES.map(a => `<option value="${a.id}" ${filters.acqSource === a.id ? 'selected' : ''}>${a.label}</option>`).join('')}
+          </select>
+
+          <select class="form-select" id="flt-condition" aria-label="Filtrar por condição na chegada">
+            <option value="all">Condição: Todas</option>
+            ${M.ARRIVAL_CONDITIONS.map(c => `<option value="${c.id}" ${filters.condition === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
           </select>
 
           <select class="form-select" id="flt-collection" aria-label="Filtrar por coleção personalizada">
@@ -280,6 +288,7 @@ window.LibApp.ViewCatalog = (function () {
     bindSelect('#flt-origin', 'origin');
     bindSelect('#flt-series', 'series');
     bindSelect('#flt-acq', 'acqSource');
+    bindSelect('#flt-condition', 'condition');
     bindSelect('#flt-collection', 'collection');
     bindSelect('#flt-reading-mode', 'readingMode');
     bindSelect('#flt-partner', 'partner');

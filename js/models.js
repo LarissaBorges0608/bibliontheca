@@ -27,10 +27,21 @@ window.LibApp.Models = (function () {
   ];
 
   const ACQUISITION_SOURCES = [
-    { id: 'bought', label: 'Comprado', icon: 'shoppingBag' },
-    { id: 'gift', label: 'Ganhado de presente', icon: 'heart' },
-    { id: 'traded', label: 'Trocado', icon: 'shuffle' },
-    { id: 'book_club_box', label: 'Recebido em box de clube do livro', icon: 'box' }
+    { id: 'bought_store', label: 'Comprado — Loja / Livraria (novo)', shortLabel: 'Loja / Livraria', icon: 'shoppingBag' },
+    { id: 'bought_used_store', label: 'Comprado — Sebo / Livraria usada', shortLabel: 'Sebo / Usada', icon: 'book' },
+    { id: 'bought_person', label: 'Comprado — Seminovo de outra pessoa', shortLabel: 'Seminovo (pessoa)', icon: 'user' },
+    { id: 'gift', label: 'Ganhado de presente', shortLabel: 'Presente', icon: 'gift' },
+    { id: 'traded', label: 'Trocado', shortLabel: 'Trocado', icon: 'shuffle' },
+    { id: 'book_club_box', label: 'Recebido em box / Clube do livro', shortLabel: 'Box / Clube', icon: 'box' },
+    { id: 'borrowed_not_mine', label: 'Emprestado (não é meu)', shortLabel: 'Emprestado p/ mim', icon: 'users' },
+    { id: 'other', label: 'Outro', shortLabel: 'Outro', icon: 'bookmark' }
+  ];
+
+  const ARRIVAL_CONDITIONS = [
+    { id: 'new', label: 'Novo' },
+    { id: 'like_new', label: 'Seminovo' },
+    { id: 'used_marks', label: 'Usado com marcas' },
+    { id: 'damaged', label: 'Avariado' }
   ];
 
   const SERIES_TYPES = [
@@ -197,7 +208,12 @@ window.LibApp.Models = (function () {
   }
 
   function getAcquisitionSourceMeta(sourceId) {
-    return ACQUISITION_SOURCES.find(s => s.id === sourceId) || ACQUISITION_SOURCES[0];
+    const normalized = sourceId === 'bought' ? 'bought_store' : sourceId;
+    return ACQUISITION_SOURCES.find(s => s.id === normalized) || ACQUISITION_SOURCES[0];
+  }
+
+  function getArrivalConditionMeta(condId) {
+    return ARRIVAL_CONDITIONS.find(c => c.id === condId) || null;
   }
 
   function getSeriesReleaseMeta(statusId) {
@@ -776,13 +792,14 @@ window.LibApp.Models = (function () {
   }
 
   const CSV_COLUMNS = [
-    'id', 'title', 'author', 'publisher', 'year', 'isbn', 'status',
+    'id', 'title', 'author', 'publisher', 'year', 'isbn', 'amazonUrl', 'synopsis', 'status',
     'formats', 'customFormat', 'location', 'audioDuration', 'pages',
     'spineColor', 'coverUrl', 'genre', 'tags', 'language', 'origin', 'country',
     'seriesType', 'seriesName', 'volumeNumber', 'seriesTotalVolumes',
     'readingOrder', 'publicationOrder', 'recommendedOrder', 'isSeriesExtra', 'extraLabel',
     'universe', 'collections',
-    'acquisitionDate', 'acquisitionSource', 'giftFrom', 'price', 'purchaseLocation',
+    'acquisitionDate', 'acquisitionSource', 'acquisitionSourceOther', 'giftFrom', 'tradeDetails',
+    'arrivalCondition', 'price', 'purchaseLocation',
     'readDate', 'readingMode', 'readingPartners', 'specialEdition', 'favorite', 'rating',
     'loanedTo', 'loanedDate', 'wishlistPriority', 'wishlistDesiredFormat',
     'forDeclutter', 'declutterType', 'declutterPrice', 'declutterReservedTrade',
@@ -882,6 +899,8 @@ window.LibApp.Models = (function () {
       publisher: (raw.publisher || '').trim(),
       year: parseOptionalNumber(raw.year),
       isbn: (raw.isbn || '').trim(),
+      amazonUrl: (raw.amazonUrl || '').trim(),
+      synopsis: (raw.synopsis || '').trim(),
       status: STATUS_OPTIONS.some(s => s.id === raw.status) ? raw.status : 'unread',
       formats: Array.isArray(raw.formats) && raw.formats.length > 0 ? raw.formats : ['physical_paperback'],
       customFormat: (raw.customFormat || '').trim(),
@@ -911,8 +930,14 @@ window.LibApp.Models = (function () {
         ? raw.collections.map(c => String(c).trim()).filter(Boolean)
         : (typeof raw.collections === 'string' ? raw.collections.split(',').map(c => c.trim()).filter(Boolean) : []),
       acquisitionDate: raw.acquisitionDate || '',
-      acquisitionSource: ACQUISITION_SOURCES.some(a => a.id === raw.acquisitionSource) ? raw.acquisitionSource : 'bought',
+      acquisitionSource: (() => {
+        const src = raw.acquisitionSource === 'bought' ? 'bought_store' : raw.acquisitionSource;
+        return ACQUISITION_SOURCES.some(a => a.id === src) ? src : 'bought_store';
+      })(),
+      acquisitionSourceOther: (raw.acquisitionSourceOther || '').trim(),
       giftFrom: (raw.giftFrom || '').trim(),
+      tradeDetails: (raw.tradeDetails || '').trim(),
+      arrivalCondition: ARRIVAL_CONDITIONS.some(c => c.id === raw.arrivalCondition) ? raw.arrivalCondition : '',
       price: parseOptionalNumber(raw.price),
       purchaseLocation: (raw.purchaseLocation || '').trim(),
       readDate: raw.readDate || '',
@@ -943,6 +968,7 @@ window.LibApp.Models = (function () {
     STATUS_OPTIONS,
     FORMAT_OPTIONS,
     ACQUISITION_SOURCES,
+    ARRIVAL_CONDITIONS,
     SERIES_TYPES,
     SERIES_RELEASE_STATUSES,
     WISHLIST_PRIORITIES,
@@ -961,6 +987,7 @@ window.LibApp.Models = (function () {
     getFormatMeta,
     getPriorityMeta,
     getAcquisitionSourceMeta,
+    getArrivalConditionMeta,
     getSeriesReleaseMeta,
     isFormer,
     isOwned,

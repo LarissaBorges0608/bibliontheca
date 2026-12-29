@@ -157,6 +157,19 @@ window.LibApp.ViewStats = (function () {
       tooltip: `<strong>${M.escapeHtml(s.name)}</strong><br>${s.ownedMainCount} de ${s.expectedTotal} volumes principais no acervo (${s.ownedPct}%) • ${s.readCount} lido(s)`
     }));
 
+    // 12. Origem da Aquisição & Condição na Chegada
+    const acquisitionSourceData = M.ACQUISITION_SOURCES.map((src, idx) => ({
+      label: src.label,
+      value: owned.filter(b => b.acquisitionSource === src.id).length,
+      color: DA[idx % DA.length]
+    })).filter(x => x.value > 0).sort((a, b) => b.value - a.value);
+
+    const conditionData = M.ARRIVAL_CONDITIONS.map((cond, idx) => ({
+      label: cond.label,
+      value: owned.filter(b => b.arrivalCondition === cond.id).length,
+      color: [DA[2], DA[0], DA[3], DA[1]][idx % 4]
+    })).filter(x => x.value > 0);
+
     container.innerHTML = `
       <div class="da-stats-shell">
         <div class="page-header da-header">
@@ -344,12 +357,32 @@ window.LibApp.ViewStats = (function () {
               : '<p class="da-detail" style="text-align:center;padding:24px 0">Nenhuma saga cadastrada ainda.</p>'}
           </article>
 
+          <article class="chart-card da-card">
+            <div class="chart-header">
+              <div>
+                <h2 class="chart-title da-title">11. Origem da Aquisição</h2>
+                <div class="chart-subtitle da-detail">Lojas, sebos, seminovos, presentes, trocas e clubes</div>
+              </div>
+            </div>
+            ${C.renderHorizontalBars(acquisitionSourceData, 'livro(s)')}
+          </article>
+
+          <article class="chart-card da-card">
+            <div class="chart-header">
+              <div>
+                <h2 class="chart-title da-title">12. Condição na Chegada</h2>
+                <div class="chart-subtitle da-detail">Estado físico dos exemplares ao entrar no acervo</div>
+              </div>
+            </div>
+            ${C.renderDonut(conditionData, 'registrados', conditionData.reduce((s, i) => s + i.value, 0))}
+          </article>
+
           <article class="chart-card da-card full-span" id="stats-world-map-slot" style="padding:0;border:none;background:transparent !important;box-shadow:none !important"></article>
 
           <article class="chart-card da-card full-span">
             <div class="chart-header">
               <div>
-                <h2 class="chart-title da-title">11. Evolução das Aquisições</h2>
+                <h2 class="chart-title da-title">13. Evolução das Aquisições</h2>
                 <div class="chart-subtitle da-detail">Barras em bordô = aquisições no período • Linha dourada = crescimento acumulado do acervo</div>
               </div>
               <div class="segmented-group da-seg">

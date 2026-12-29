@@ -158,8 +158,24 @@ window.LibApp.ModalBook = (function () {
           </div>
           <div class="detail-field">
             <div class="detail-field-label">Origem da Aquisição</div>
-            <div class="detail-field-val">${icon(acqMeta.icon, 13)} ${acqMeta.label}${book.acquisitionSource === 'gift' && book.giftFrom ? ` (${M.escapeHtml(book.giftFrom)})` : ''}</div>
+            <div class="detail-field-val">
+              ${icon(acqMeta.icon, 13)} ${book.acquisitionSource === 'other' && book.acquisitionSourceOther ? M.escapeHtml(book.acquisitionSourceOther) : acqMeta.label}
+              ${book.acquisitionSource === 'gift' && book.giftFrom ? ` (${M.escapeHtml(book.giftFrom)})` : ''}
+              ${book.acquisitionSource === 'traded' && book.tradeDetails ? ` (${M.escapeHtml(book.tradeDetails)})` : ''}
+            </div>
           </div>
+          ${book.purchaseLocation ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Onde / De quem adquiriu</div>
+              <div class="detail-field-val">${M.escapeHtml(book.purchaseLocation)}</div>
+            </div>
+          ` : ''}
+          ${book.arrivalCondition ? `
+            <div class="detail-field">
+              <div class="detail-field-label">Condição na Chegada</div>
+              <div class="detail-field-val">${M.escapeHtml((M.getArrivalConditionMeta(book.arrivalCondition) || {}).label || book.arrivalCondition)}</div>
+            </div>
+          ` : ''}
           <div class="detail-field">
             <div class="detail-field-label">Cor da Lombada</div>
             <div class="detail-field-val" style="display:flex;align-items:center;gap:6px">
@@ -197,9 +213,16 @@ window.LibApp.ModalBook = (function () {
           </div>
         ` : ''}
 
+        ${book.synopsis ? `
+          <div style="margin-top:14px;padding:13px 15px;border-radius:10px;background:var(--bg-surface-alt);border:1px solid var(--border)">
+            <div class="detail-field-label" style="margin-bottom:4px">Sinopse</div>
+            <p style="margin:0;font-size:0.88rem;line-height:1.55;white-space:pre-wrap;color:var(--text-secondary)">${M.escapeHtml(book.synopsis)}</p>
+          </div>
+        ` : ''}
+
         ${book.notes ? `
           <div style="margin-top:14px;padding:13px 15px;border-radius:10px;background:var(--bg-surface-alt);border:1px solid var(--border)">
-            <div class="detail-field-label" style="margin-bottom:4px">Notas e Observações</div>
+            <div class="detail-field-label" style="margin-bottom:4px">Notas e Observações Pessoais</div>
             <p style="margin:0;font-size:0.9rem;white-space:pre-wrap;color:var(--text-secondary)">${M.escapeHtml(book.notes)}</p>
           </div>
         ` : ''}
@@ -214,6 +237,11 @@ window.LibApp.ModalBook = (function () {
             <button type="button" class="btn btn-secondary btn-sm" id="detail-archive-btn" title="Mover para histórico de livros que já foram seus">
               ${icon('archive', 14)} Já foi meu
             </button>
+          ` : ''}
+          ${book.amazonUrl && /^https?:\/\//i.test(book.amazonUrl) ? `
+            <a class="btn btn-secondary btn-sm" href="${M.escapeHtml(book.amazonUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+              ${icon('externalLink', 14)} Ver na Amazon
+            </a>
           ` : ''}
         </div>
         <div style="display:flex;gap:8px">
@@ -321,7 +349,7 @@ window.LibApp.ModalBook = (function () {
       origin: 'national',
       country: 'Brasil',
       language: 'Português',
-      acquisitionSource: 'bought',
+      acquisitionSource: 'bought_store',
       readingMode: 'individual',
       readingPartners: [],
       acquisitionDate: new Date().toISOString().slice(0, 10)
@@ -349,6 +377,29 @@ window.LibApp.ModalBook = (function () {
 
       <form id="book-form" style="display:flex;flex-direction:column;flex:1;min-height:0">
         <div class="modal-body">
+
+          <!-- 0. Importação Rápida via Link da Amazon (ou ISBN) -->
+          <div class="amazon-import-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <div style="font-family:var(--font-serif);font-size:0.98rem;font-weight:700;display:flex;align-items:center;gap:7px">
+                ${icon('externalLink', 15)} Preencher automaticamente via link da Amazon (ou ISBN)
+              </div>
+              <span class="table-meta">Puxa título, autor, capa, idioma, editora, páginas, sinopse e saga</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="text"
+                     class="form-input"
+                     style="flex:1;min-width:220px"
+                     id="f-amazon-import-input"
+                     placeholder="Cole o link da Amazon (ex.: amazon.com.br/.../dp/6580309313) ou ISBN..."
+                     value="${M.escapeHtml(data.amazonUrl)}" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-amazon-lookup">
+                ${icon('search', 14)} Buscar Dados
+              </button>
+            </div>
+            <div id="amazon-import-status" class="table-meta" style="margin-top:6px"></div>
+            <div id="amazon-import-results" class="amazon-results-list hidden"></div>
+          </div>
 
           <!-- 1. Posse / Status -->
           <div class="form-section">
@@ -455,6 +506,14 @@ window.LibApp.ModalBook = (function () {
               <div class="form-group">
                 <label class="form-label" for="f-isbn">ISBN (opcional)</label>
                 <input class="form-input" id="f-isbn" name="isbn" placeholder="Ex.: 978-6580309313" value="${M.escapeHtml(data.isbn)}" />
+              </div>
+              <div class="form-group span-2">
+                <label class="form-label" for="f-amazonUrl">Link da Amazon (opcional)</label>
+                <input class="form-input" id="f-amazonUrl" name="amazonUrl" placeholder="https://www.amazon.com.br/..." value="${M.escapeHtml(data.amazonUrl)}" />
+              </div>
+              <div class="form-group span-2">
+                <label class="form-label" for="f-synopsis">Sinopse (opcional — preenchida automaticamente pela Amazon)</label>
+                <textarea class="form-textarea" id="f-synopsis" name="synopsis" rows="3" placeholder="Sinopse ou descrição oficial da obra...">${M.escapeHtml(data.synopsis)}</textarea>
               </div>
             </div>
           </div>
@@ -637,17 +696,38 @@ window.LibApp.ModalBook = (function () {
 
           <!-- 7. Origem da Aquisição, Desapego e Dados de Coleção -->
           <div class="form-section">
-            <div class="form-section-title">${icon('gift', 16)} Origem da Aquisição, Desapego e Coleção</div>
+            <div class="form-section-title">${icon('gift', 16)} Origem da Aquisição, Condição, Desapego e Coleção</div>
             <div class="form-grid form-grid-3">
-              <div class="form-group">
-                <label class="form-label" for="f-acquisitionSource">Como entrou no acervo?</label>
+              <div class="form-group span-2">
+                <label class="form-label" for="f-acquisitionSource">Origem da aquisição</label>
                 <select class="form-select" id="f-acquisitionSource" name="acquisitionSource">
                   ${M.ACQUISITION_SOURCES.map(src => `<option value="${src.id}" ${data.acquisitionSource === src.id ? 'selected' : ''}>${src.label}</option>`).join('')}
                 </select>
               </div>
-              <div class="form-group ${data.acquisitionSource === 'gift' ? '' : 'hidden'}" id="group-gift-from">
+              <div class="form-group">
+                <label class="form-label" for="f-arrivalCondition">Condição na chegada (opcional)</label>
+                <select class="form-select" id="f-arrivalCondition" name="arrivalCondition">
+                  <option value="">Não informada</option>
+                  ${M.ARRIVAL_CONDITIONS.map(c => `<option value="${c.id}" ${data.arrivalCondition === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="form-group span-2 ${data.acquisitionSource === 'gift' ? '' : 'hidden'}" id="group-gift-from">
                 <label class="form-label" for="f-giftFrom">Quem presenteou? (memória afetiva)</label>
                 <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara (aniversário)..." value="${M.escapeHtml(data.giftFrom)}" />
+              </div>
+              <div class="form-group span-2 ${data.acquisitionSource === 'traded' ? '' : 'hidden'}" id="group-trade-details">
+                <label class="form-label" for="f-tradeDetails">Com quem ou por qual livro trocou? (opcional)</label>
+                <input class="form-input" id="f-tradeDetails" name="tradeDetails" placeholder="Ex.: Troca no Skoob com Lucas pelo livro X..." value="${M.escapeHtml(data.tradeDetails)}" />
+              </div>
+              <div class="form-group span-2 ${data.acquisitionSource === 'other' ? '' : 'hidden'}" id="group-acq-other">
+                <label class="form-label" for="f-acquisitionSourceOther">Especifique a origem</label>
+                <input class="form-input" id="f-acquisitionSourceOther" name="acquisitionSourceOther" placeholder="Ex.: Sorteio, cortesia da editora, herança de família..." value="${M.escapeHtml(data.acquisitionSourceOther)}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="f-purchaseLocation">Onde / De quem adquiriu (opcional)</label>
+                <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Sebo do Messias, Amazon, Enjoei, amigo..." value="${M.escapeHtml(data.purchaseLocation)}" />
               </div>
               <div class="form-group">
                 <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
@@ -656,10 +736,6 @@ window.LibApp.ModalBook = (function () {
               <div class="form-group">
                 <label class="form-label" for="f-price">Preço pago (R$)</label>
                 <input class="form-input" type="number" step="0.01" min="0" id="f-price" name="price" placeholder="Ex.: 59.90" value="${data.price !== null && data.price !== undefined ? data.price : ''}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="f-purchaseLocation">Local / Clube / Troca</label>
-                <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Amazon, TAG, Sebo..." value="${M.escapeHtml(data.purchaseLocation)}" />
               </div>
 
               <div class="form-group">
@@ -957,10 +1033,13 @@ window.LibApp.ModalBook = (function () {
       dialogEl.querySelector('#group-former-note').classList.toggle('hidden', !isF);
     });
 
-    // ---- Acquisition Source -> Gift From ----
+    // ---- Acquisition Source -> Gift / Trade / Other ----
     const acqSel = dialogEl.querySelector('#f-acquisitionSource');
     acqSel.addEventListener('change', () => {
-      dialogEl.querySelector('#group-gift-from').classList.toggle('hidden', acqSel.value !== 'gift');
+      const v = acqSel.value;
+      dialogEl.querySelector('#group-gift-from').classList.toggle('hidden', v !== 'gift');
+      dialogEl.querySelector('#group-trade-details').classList.toggle('hidden', v !== 'traded');
+      dialogEl.querySelector('#group-acq-other').classList.toggle('hidden', v !== 'other');
     });
 
     // ---- Reading Mode (Individual vs Conjunta) ----
@@ -1068,6 +1147,146 @@ window.LibApp.ModalBook = (function () {
       runColorExtraction(url, false);
     });
 
+    // ---- Amazon Link / ISBN Automatic Import ----
+    const amzInp = dialogEl.querySelector('#f-amazon-import-input');
+    const amzBtn = dialogEl.querySelector('#btn-amazon-lookup');
+    const amzStatus = dialogEl.querySelector('#amazon-import-status');
+    const amzResults = dialogEl.querySelector('#amazon-import-results');
+
+    function applyImportedBookData(item) {
+      if (item.title) dialogEl.querySelector('#f-title').value = item.title;
+      if (item.publisher) dialogEl.querySelector('#f-publisher').value = item.publisher;
+      if (item.year) dialogEl.querySelector('#f-year').value = item.year;
+      if (item.isbn) dialogEl.querySelector('#f-isbn').value = item.isbn;
+      if (item.pages) dialogEl.querySelector('#f-pages').value = item.pages;
+      if (item.language) dialogEl.querySelector('#f-language').value = item.language;
+      if (item.genre) dialogEl.querySelector('#f-genre').value = item.genre;
+      if (item.synopsis) dialogEl.querySelector('#f-synopsis').value = item.synopsis;
+      if (item.amazonUrl) dialogEl.querySelector('#f-amazonUrl').value = item.amazonUrl;
+
+      // Autor: seleciona se já existe ou cadastra automaticamente na lista de autores
+      if (item.author) {
+        const existing = registeredAuthors.find(a => a.name.toLowerCase() === item.author.toLowerCase());
+        if (existing) {
+          selectAuthorOption(existing);
+        } else {
+          const created = actions.quickRegisterAuthor(item.author, '');
+          if (created) {
+            registeredAuthors = [...registeredAuthors, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+            selectAuthorOption(created);
+          }
+        }
+      }
+
+      // Saga / Volume detectados
+      if (item.seriesName || item.volumeNumber !== null) {
+        const stSel = dialogEl.querySelector('#f-seriesType');
+        stSel.value = item.seriesType && item.seriesType !== 'standalone' ? item.seriesType : 'saga';
+        stSel.dispatchEvent(new Event('change'));
+        if (item.seriesName) dialogEl.querySelector('#f-seriesName').value = item.seriesName;
+        if (item.volumeNumber !== null && item.volumeNumber !== undefined) {
+          dialogEl.querySelector('#f-volumeNumber').value = item.volumeNumber;
+        }
+      }
+
+      // Formato sugerido pelo link da Amazon (ex: -ebook -> Kindle, capa-dura -> Capa dura)
+      if (item.formatHint) {
+        const targetCb = dialogEl.querySelector(`input[name="formats"][value="${item.formatHint}"]`);
+        if (targetCb) {
+          // Se apenas o default Capa comum estava marcado em cadastro novo, troca pelo formato do link
+          const checkedNow = dialogEl.querySelectorAll('input[name="formats"]:checked');
+          if (!isEdit && checkedNow.length === 1 && checkedNow[0].value === 'physical_paperback' && item.formatHint !== 'physical_paperback') {
+            checkedNow[0].checked = false;
+          }
+          targetCb.checked = true;
+          targetCb.dispatchEvent(new Event('change'));
+        }
+      }
+
+      // Capa + extração automática da cor da lombada
+      if (item.coverUrl) {
+        coverUrlInp.value = item.coverUrl;
+        runColorExtraction(item.coverUrl, true);
+      }
+
+      // Roda alerta de duplicidade automaticamente após preencher o título
+      updateDuplicateAlert();
+
+      amzResults.classList.add('hidden');
+      amzResults.innerHTML = '';
+      const filledFields = [
+        item.title && 'título',
+        item.author && 'autor',
+        item.coverUrl && 'capa',
+        item.language && 'idioma',
+        item.publisher && 'editora',
+        item.pages && 'páginas',
+        item.synopsis && 'sinopse',
+        item.seriesName && 'saga'
+      ].filter(Boolean).join(', ');
+      amzStatus.innerHTML = `<span style="color:var(--success);font-weight:600">Dados importados (${M.escapeHtml(item.source)}): ${M.escapeHtml(filledFields)}. Revise os campos antes de salvar.</span>`;
+      actions.showToast('Dados do livro preenchidos a partir do link!');
+    }
+
+    async function handleAmazonLookup() {
+      const val = amzInp.value.trim();
+      if (!val) {
+        amzStatus.innerHTML = '<span style="color:var(--warning)">Cole um link da Amazon ou digite um ISBN para buscar.</span>';
+        return;
+      }
+      amzBtn.disabled = true;
+      amzBtn.textContent = 'Buscando...';
+      amzStatus.textContent = 'Consultando dados do livro a partir do link...';
+      amzResults.classList.add('hidden');
+      amzResults.innerHTML = '';
+
+      try {
+        const res = await window.LibApp.AmazonImport.lookupFromAmazon(val);
+        if (!res.ok) {
+          amzStatus.innerHTML = `<span style="color:var(--danger)">${M.escapeHtml(res.error)}</span>`;
+          return;
+        }
+
+        if (res.results.length === 1) {
+          applyImportedBookData(res.results[0]);
+        } else {
+          amzStatus.innerHTML = `<strong>${res.results.length} edições encontradas</strong> — escolha a que melhor corresponde ao seu livro:`;
+          amzResults.classList.remove('hidden');
+          amzResults.innerHTML = res.results.map((r, idx) => `
+            <div class="amazon-result-item" data-pick-amz="${idx}">
+              <div class="mini-book-thumb" style="background:var(--bg-hover)">
+                ${r.coverUrl ? `<img src="${M.escapeHtml(r.coverUrl)}" alt="" />` : icon('book', 15)}
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:0.86rem;line-height:1.2">${M.escapeHtml(r.title)}</div>
+                <div class="table-meta">
+                  ${M.escapeHtml(r.author || 'Autor não inf.')}${r.publisher ? ` • ${M.escapeHtml(r.publisher)}` : ''}${r.year ? ` (${r.year})` : ''}${r.pages ? ` • ${r.pages} págs.` : ''}${r.language ? ` • ${M.escapeHtml(r.language)}` : ''}
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs">Usar</button>
+            </div>
+          `).join('');
+
+          amzResults.querySelectorAll('[data-pick-amz]').forEach(el => {
+            el.addEventListener('click', () => applyImportedBookData(res.results[Number(el.dataset.pickAmz)]));
+          });
+        }
+      } catch (err) {
+        amzStatus.innerHTML = `<span style="color:var(--danger)">Erro ao buscar dados: ${M.escapeHtml(err.message || 'verifique sua conexão')}</span>`;
+      } finally {
+        amzBtn.disabled = false;
+        amzBtn.innerHTML = `${icon('search', 14)} Buscar Dados`;
+      }
+    }
+
+    amzBtn.addEventListener('click', handleAmazonLookup);
+    amzInp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleAmazonLookup();
+      }
+    });
+
     // ---- Interactive Star Rating (suporta 0,5 estrelas; 100% independente de Favoritado) ----
     const exactRatingSel = dialogEl.querySelector('#f-rating-exact');
     const renderFormStars = () => {
@@ -1150,6 +1369,8 @@ window.LibApp.ModalBook = (function () {
         publisher: fd.get('publisher'),
         year: fd.get('year'),
         isbn: fd.get('isbn'),
+        amazonUrl: fd.get('amazonUrl'),
+        synopsis: fd.get('synopsis'),
         status,
         formats: selectedFormats.length > 0 ? selectedFormats : [fd.get('wishlistDesiredFormat') || 'physical_paperback'],
         customFormat: fd.get('customFormat'),
@@ -1175,7 +1396,10 @@ window.LibApp.ModalBook = (function () {
         universe: fd.get('universe'),
         collections: mergedCollections,
         acquisitionSource: fd.get('acquisitionSource'),
+        acquisitionSourceOther: fd.get('acquisitionSource') === 'other' ? fd.get('acquisitionSourceOther') : '',
         giftFrom: fd.get('acquisitionSource') === 'gift' ? fd.get('giftFrom') : '',
+        tradeDetails: fd.get('acquisitionSource') === 'traded' ? fd.get('tradeDetails') : '',
+        arrivalCondition: fd.get('arrivalCondition'),
         acquisitionDate: fd.get('acquisitionDate'),
         readDate: status === 'read' ? (fd.get('readDate') || data.readDate || new Date().toISOString().slice(0, 10)) : fd.get('readDate'),
         readingMode,

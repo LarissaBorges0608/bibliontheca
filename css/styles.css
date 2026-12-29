@@ -5593,3 +5593,111 @@ h1, h2, h3 {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   IMPORTADOR GOODREADS & SKOOB
+   ============================================================ */
+
+.ext-import-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.ext-import-guide svg {
+  flex-shrink: 0;
+  color: var(--accent);
+  margin-top: 2px;
+}
+
+.ext-import-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 680px) {
+  .ext-import-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ext-dropzone {
+  padding: 20px 16px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-surface-alt);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ext-dropzone:hover,
+.ext-dropzone.drag-active {
+  border-color: #c5a059;
+  background: var(--accent-soft);
+}
+
+.ext-dropzone-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.ext-preview-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid rgba(197, 160, 89, 0.45);
+}
+
+.ext-preview-list {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.ext-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.ext-preview-row.is-dup {
+  opacity: 0.72;
+}
+
+.ext-preview-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

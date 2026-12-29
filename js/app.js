@@ -1197,6 +1197,81 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    openExternalImportModal(initialSource) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalImportExternal.render(dialog, state, actions, initialSource || 'auto');
+      openModal();
+    },
+
+    applyExternalImport({ freshBooks, duplicatePairs, sourceLabel }) {
+      const toAdd = Array.isArray(freshBooks) ? freshBooks : [];
+      const toMerge = Array.isArray(duplicatePairs) ? duplicatePairs : [];
+      let nextBooks = [...state.books];
+      let mergedCount = 0;
+
+      if (toMerge.length > 0) {
+        const mergeById = new Map(toMerge.map(p => [p.existing.id, p.imported]));
+        nextBooks = nextBooks.map(existing => {
+          const imp = mergeById.get(existing.id);
+          if (!imp) return existing;
+          mergedCount++;
+          return M.normalizeBook({
+            ...existing,
+            status: existing.status === 'read' ? 'read' : imp.status,
+            rating: imp.rating > 0 ? imp.rating : existing.rating,
+            readDate: existing.readDate || imp.readDate,
+            coverUrl: existing.coverUrl || imp.coverUrl,
+            pages: existing.pages || imp.pages,
+            isbn: existing.isbn || imp.isbn,
+            publisher: existing.publisher || imp.publisher,
+            favorite: Boolean(existing.favorite || imp.favorite),
+            notes: existing.notes || imp.notes,
+            formats: [...new Set([...(existing.formats || []), ...(imp.formats || [])])]
+          });
+        });
+      }
+
+      const startOrder = nextBooks.length;
+      const stampedNew = toAdd.map((b, i) => M.normalizeBook({
+        ...b,
+        manualOrder: startOrder + i
+      }));
+
+      state.books = [...nextBooks, ...stampedNew];
+
+      // Registra autores novos automaticamente para o seletor dinâmico
+      const nextAuthors = { ...state.authorsMeta };
+      let authorsAdded = false;
+      [...stampedNew, ...toMerge.map(p => p.imported)].forEach(b => {
+        const cleanAuthor = (b.author || '').trim();
+        if (!cleanAuthor || cleanAuthor.toLowerCase() === 'autor desconhecido') return;
+        const key = cleanAuthor.toLowerCase();
+        if (!nextAuthors[key]) {
+          nextAuthors[key] = {
+            name: cleanAuthor,
+            photoUrl: '',
+            country: '',
+            bio: '',
+            links: '',
+            favorite: false
+          };
+          authorsAdded = true;
+        }
+      });
+
+      Storage.saveBooks(state.books);
+      if (authorsAdded) {
+        state.authorsMeta = nextAuthors;
+        Storage.saveAuthorsMeta(state.authorsMeta);
+      }
+      renderActiveView();
+
+      const parts = [];
+      if (stampedNew.length > 0) parts.push(`${stampedNew.length} adicionado(s)`);
+      if (mergedCount > 0) parts.push(`${mergedCount} atualizado(s)`);
+      showToast(`${sourceLabel || 'Importação'}: ${parts.join(' e ') || 'nenhuma alteração'}.`);
+    },
+
     exportFullBackup() {
       const res = Storage.exportBackupJSON();
       updateBackupIndicator();

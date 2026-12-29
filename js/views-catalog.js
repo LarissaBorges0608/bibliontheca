@@ -136,6 +136,7 @@ window.LibApp.ViewCatalog = (function () {
           <p class="page-subtitle">${books.length} ${books.length === 1 ? 'livro registrado' : 'livros registrados'}.</p>
         </div>
         <div class="page-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-import-goodreads-skoob">${icon('bookOpen', 15)} Goodreads / Skoob</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-manage-partners-cat">${icon('users', 15)} Clubes & Parceiros</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">${icon('download', 15)} Exportar CSV</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">${icon('download', 15)} Exportar JSON</button>
@@ -350,6 +351,9 @@ window.LibApp.ViewCatalog = (function () {
         actions.updatePrefs({ catalogViewMode: btn.dataset.catView });
       });
     });
+
+    const extImportBtn = container.querySelector('#btn-import-goodreads-skoob');
+    if (extImportBtn) extImportBtn.addEventListener('click', () => actions.openExternalImportModal('auto'));
 
     const catPartnersBtn = container.querySelector('#btn-manage-partners-cat');
     if (catPartnersBtn) catPartnersBtn.addEventListener('click', () => actions.openPartnersManager());

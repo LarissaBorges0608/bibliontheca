@@ -190,6 +190,22 @@ window.LibApp.ModalBackup = (function () {
           </div>
         </div>
 
+        <!-- 5. Migração do Goodreads & Skoob -->
+        <div class="backup-status-card" style="margin-top:14px;margin-bottom:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
+              <span class="backup-shield-icon">${icon('bookOpen', 17)}</span>
+              <div>
+                <div style="font-weight:700;font-size:0.9rem">Migrar do Goodreads ou Skoob</div>
+                <div class="table-meta">Importe seus livros lidos, notas, datas, resenhas e desejos via CSV ou JSON.</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-goodreads-skoob-from-backup">
+              ${icon('upload', 14)} Goodreads / Skoob
+            </button>
+          </div>
+        </div>
+
         <!-- Prévia antes de confirmar a restauração -->
         <div id="backup-import-preview" class="backup-import-preview hidden"></div>
       </div>
@@ -408,6 +424,11 @@ window.LibApp.ModalBackup = (function () {
           }
         });
       }
+    }
+
+    const openExtBtn = dialogEl.querySelector('#btn-open-goodreads-skoob-from-backup');
+    if (openExtBtn) {
+      openExtBtn.addEventListener('click', () => actions.openExternalImportModal('auto'));
     }
 
     dialogEl.querySelector('#btn-export-full-backup').addEventListener('click', () => {

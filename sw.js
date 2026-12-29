@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'indice-pwa-v20261228-2';
+const CACHE_NAME = 'indice-pwa-v20261229';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261228',
+  './css/styles.css?v=20261229',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -23,23 +23,25 @@ const CORE_ASSETS = [
   './js/supabase-config.js?v=20261228b',
   './js/supabase-sync.js?v=20261228b',
   './js/storage.js?v=20261228b',
-  './js/amazon-import.js?v=20261228b',
-  './js/author-import.js?v=20261228b',
-  './js/charts.js?v=20261228b',
-  './js/world-map.js?v=20261228b',
-  './js/raffle-jar.js?v=20261228b',
-  './js/views-home.js?v=20261228b',
-  './js/views-catalog.js?v=20261228b',
-  './js/views-tools.js?v=20261228b',
-  './js/views-authors.js?v=20261228b',
-  './js/views-challenges.js?v=20261228b',
-  './js/views-stats.js?v=20261228b',
-  './js/modal-book.js?v=20261228b',
-  './js/modal-author.js?v=20261228b',
-  './js/modal-challenge.js?v=20261228b',
-  './js/modal-challenge-bank.js?v=20261228b',
-  './js/modal-backup.js?v=20261228b',
-  './js/app.js?v=20261228b'
+  './js/amazon-import.js?v=20261229',
+  './js/author-import.js?v=20261229',
+  './js/goodreads-skoob-import.js?v=20261229',
+  './js/charts.js?v=20261229',
+  './js/world-map.js?v=20261229',
+  './js/raffle-jar.js?v=20261229',
+  './js/views-home.js?v=20261229',
+  './js/views-catalog.js?v=20261229',
+  './js/views-tools.js?v=20261229',
+  './js/views-authors.js?v=20261229',
+  './js/views-challenges.js?v=20261229',
+  './js/views-stats.js?v=20261229',
+  './js/modal-book.js?v=20261229',
+  './js/modal-author.js?v=20261229',
+  './js/modal-challenge.js?v=20261229',
+  './js/modal-challenge-bank.js?v=20261229',
+  './js/modal-backup.js?v=20261229',
+  './js/modal-import-external.js?v=20261229',
+  './js/app.js?v=20261229'
 ];
 
 self.addEventListener('install', event => {

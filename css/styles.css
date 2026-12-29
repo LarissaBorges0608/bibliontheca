@@ -973,7 +973,7 @@ h1, h2, h3 {
 
 .shelf-drop-end {
   flex: 1;
-  min-width: 36px;
+  min-width: 12px;
   height: 160px;
   border-radius: 8px;
   transition: background 0.15s ease;

@@ -81,15 +81,19 @@ window.LibApp.ViewHome = (function () {
     return items.join('');
   }
 
+  function getSpineWidth(book, realProportion) {
+    if (!realProportion) return 44;
+    const pages = Number(book.pages) || 280;
+    return Math.max(28, Math.min(74, Math.round(20 + pages * 0.072)));
+  }
+
   function renderSpineBook(book, realProportion) {
     const bg = book.spineColor || '#92400e';
     const fg = M.getContrastText(bg);
     const pages = Number(book.pages) || 280;
-    let width = 44;
+    const width = getSpineWidth(book, realProportion);
     let height = 192;
     if (realProportion) {
-      // Proporção real física: livros curtos fininhos (~28px) e calhamaços gordinhos (~74px)
-      width = Math.max(28, Math.min(74, Math.round(20 + pages * 0.072)));
       const hash = (book.title || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
       height = 176 + ((hash + Math.round(pages / 14)) % 36);
     }
@@ -149,19 +153,46 @@ window.LibApp.ViewHome = (function () {
     `;
   }
 
-  function computeShelfChunkSize(viewMode) {
-    const w = window.innerWidth;
-    if (viewMode === 'cover') {
-      if (w >= 1280) return 6;
-      if (w >= 960) return 5;
-      if (w >= 640) return 4;
-      return 2;
+  function getAvailableShelfWidth(container) {
+    const isMobile = window.innerWidth <= 640;
+    const horizontalChrome = isMobile ? (12 + 24 + 14) : (20 + 52 + 16);
+    let innerW = 0;
+    if (container && container.clientWidth > 0) {
+      let padX = 0;
+      if (window.getComputedStyle) {
+        const cs = window.getComputedStyle(container);
+        padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      }
+      innerW = container.clientWidth - padX;
+    } else {
+      const sidebarW = window.innerWidth > 900 ? 250 : 0;
+      innerW = Math.max(300, window.innerWidth - sidebarW - (isMobile ? 24 : 64));
     }
-    // Spine mode
-    if (w >= 1280) return 15;
-    if (w >= 960) return 12;
-    if (w >= 640) return 9;
-    return 6;
+    return Math.max(220, Math.floor(innerW - horizontalChrome));
+  }
+
+  function packBooksIntoShelves(books, viewMode, realProportion, container) {
+    if (!books || books.length === 0) return [];
+    const availableW = getAvailableShelfWidth(container);
+    const gap = viewMode === 'cover' ? 18 : 7;
+    const rows = [];
+    let currentRow = [];
+    let usedW = 0;
+
+    books.forEach(book => {
+      const itemW = viewMode === 'cover' ? 132 : getSpineWidth(book, realProportion);
+      const needed = currentRow.length === 0 ? itemW : (gap + itemW);
+      if (currentRow.length > 0 && usedW + needed > availableW) {
+        rows.push(currentRow);
+        currentRow = [book];
+        usedW = itemW;
+      } else {
+        currentRow.push(book);
+        usedW += needed;
+      }
+    });
+    if (currentRow.length > 0) rows.push(currentRow);
+    return rows;
   }
 
   function render(container, state, actions, forcedSpace) {
@@ -202,13 +233,9 @@ window.LibApp.ViewHome = (function () {
     if (shelfOnlyFavorites) filtered = filtered.filter(b => b.favorite);
     const ordered = sortOwnedBooks(filtered, shelfSort);
 
-    const perShelf = computeShelfChunkSize(shelfViewMode);
-    const rows = [];
-    if (shelfSpace === 'physical') {
-      for (let i = 0; i < ordered.length; i += perShelf) {
-        rows.push(ordered.slice(i, i + perShelf));
-      }
-    }
+    const rows = shelfSpace === 'physical'
+      ? packBooksIntoShelves(ordered, shelfViewMode, realProportion, container)
+      : [];
 
     function getDigitalStatusInfo(book) {
       if (book.status === 'read') {
@@ -803,13 +830,9 @@ window.LibApp.ViewHome = (function () {
     if (readOnlyFavorites) filtered = filtered.filter(b => b.favorite);
 
     const ordered = sortReadBooks(filtered, readSort);
-    const spinePerShelf = computeShelfChunkSize('spine');
-    const spineRows = [];
-    if (readViewMode === 'spine') {
-      for (let i = 0; i < ordered.length; i += spinePerShelf) {
-        spineRows.push(ordered.slice(i, i + spinePerShelf));
-      }
-    }
+    const spineRows = readViewMode === 'spine'
+      ? packBooksIntoShelves(ordered, 'spine', realProportion, container)
+      : [];
 
     container.innerHTML = `
       <div class="page-header">

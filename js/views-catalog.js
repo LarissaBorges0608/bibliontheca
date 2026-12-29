@@ -211,7 +211,7 @@ window.LibApp.ViewCatalog = (function () {
         <div class="search-row">
           <div class="search-input-wrap">
             <span class="search-icon">${icon('search', 16)}</span>
-            <input type="search" class="form-input" id="cat-search" placeholder="Buscar título, autor, editora, ISBN ou localização..." value="${M.escapeHtml(filters.query)}" />
+            <input type="search" class="form-input" id="cat-search" placeholder="Buscar título, autor, editora ou saga..." value="${M.escapeHtml(filters.query)}" />
           </div>
           <label class="select-inline" style="flex-shrink:0">
             <span>Ordenar:</span>
@@ -495,7 +495,7 @@ window.LibApp.ViewCatalog = (function () {
                   <div class="table-meta">
                     ${M.escapeHtml(b.genre)}${b.pages ? ` • ${b.pages} págs.` : ''}${b.rating ? ` • <span style="color:#c9a227;font-weight:700">${M.formatRating(b.rating)} ★</span>` : ''}
                   </div>
-                  ${b.location ? `<div class="table-meta" style="display:flex;align-items:center;gap:4px">${icon('mapPin', 11)} ${M.escapeHtml(b.location)}</div>` : ''}
+                  ${b.readDate ? `<div class="table-meta" style="display:flex;align-items:center;gap:4px">${icon('calendar', 11)} ${M.formatDateBR(b.readDate)}</div>` : ''}
                   <div class="card-formats">
                     ${M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read') ? `<span class="badge badge-shared" style="font-size:0.68rem;padding:2px 6px">${icon('users', 10)} ${M.escapeHtml(M.formatReadingBadgeText(b.readingMode, b.readingPartners, b.status === 'read'))}</span>` : ''}
                     ${renderBookFormats(b)}
@@ -518,7 +518,7 @@ window.LibApp.ViewCatalog = (function () {
               <th>Status</th>
               <th>Formatos / Arquivos</th>
               <th>Gênero & Saga</th>
-              <th>Localização</th>
+              <th>Data de conclusão</th>
               <th>Cor / Págs.</th>
               <th>Nota</th>
               <th style="text-align:center">Fav.</th>
@@ -558,8 +558,8 @@ window.LibApp.ViewCatalog = (function () {
                       ${b.seriesName ? `${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}` : 'Volume único'} • ${b.origin === 'national' ? 'Nacional' : M.escapeHtml(b.country || 'Internacional')}
                     </div>
                   </td>
-                  <td>
-                    <div class="table-meta" style="color:var(--text-secondary)">${M.escapeHtml(b.location || '—')}</div>
+                  <td class="tabular">
+                    <div class="table-meta" style="color:var(--text-secondary);white-space:nowrap">${b.readDate ? M.formatDateBR(b.readDate) : '—'}</div>
                   </td>
                   <td class="tabular">
                     <div style="display:flex;align-items:center;gap:6px">

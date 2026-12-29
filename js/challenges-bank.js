@@ -1,5 +1,6 @@
 /* ============================================================
-   ÍNDICE — Banco Interno de 150 Desafios Literários + Personalizados
+   ÍNDICE — Checklist Base de Desafios de 1 Livro (190 itens / 11 categorias)
+   + Desafios personalizados do usuário, progresso e destaques fixados
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -11,9 +12,11 @@ window.LibApp.ChallengesBank = (function () {
     'Tempo, Épocas e Publicação',
     'Sagas, Desencalha e Acervo',
     'Títulos (Estrutura e Palavras)',
-    'Cenários, Vibe Dark Academia e Temas',
+    'Cenários & Ambientações',
+    'Gêneros Literários',
+    'Temas & Elementos da História',
     'Recomendações, Adaptações e Curiosidades',
-    'Experiências & Rituais de Leitura'
+    'Fora da Caixinha / Aleatórios'
   ];
 
   const RAW_BY_CATEGORY = [
@@ -79,7 +82,7 @@ window.LibApp.ChallengesBank = (function () {
         'Um livro de um autor do Oriente Médio.',
         'Um livro de um autor indígena.',
         'Um livro de um autor que você nunca leu nada antes.',
-        'Um livro de um autor que você já ama (para reler ou completar a obra dele).',
+        'Um livro de um autor que você já ama.',
         'Um livro escrito por uma mulher.',
         'Um livro escrito por um autor LGBTQIA+.',
         'Um livro escrito por dois ou mais autores em coautoria.',
@@ -101,7 +104,7 @@ window.LibApp.ChallengesBank = (function () {
         'Um livro publicado no exato ano do seu nascimento.',
         'Um livro publicado há mais de 100 anos.',
         'Um lançamento do ano atual.',
-        'Um lançamento do ano passado que você ainda não conseguiu ler.',
+        'Um lançamento do ano passado que você ainda não leu.',
         'Um livro que se passa na Antiguidade ou Idade Média.',
         'Um livro que se passa na Era Vitoriana (século XIX).',
         'Um livro que se passa nos anos 1920 ou 1950.',
@@ -130,10 +133,10 @@ window.LibApp.ChallengesBank = (function () {
         'Um livro emprestado de um amigo ou familiar.',
         'Um livro lido em leitura conjunta (com o José ou em grupo).',
         'Um livro que estava na sua Wishlist há mais de um ano.',
-        'Um livro com o qual você já tem outro volume do mesmo autor na estante.',
+        'Um livro de um autor do qual você já tem outro volume na estante.',
         'Um livro que você escolheu usando o Pote de Sorteio do app.',
         'Um livro que você tem em dois formatos (ex.: físico e digital).',
-        'Uma duologia inteira no mesmo mês.',
+        'Um livro de uma duologia que você ainda não começou.',
         'Um livro de um gênero que você quase nunca lê.'
       ]
     ],
@@ -158,20 +161,55 @@ window.LibApp.ChallengesBank = (function () {
       ]
     ],
     [
-      'Cenários, Vibe Dark Academia e Temas',
+      'Cenários & Ambientações',
       [
-        'Um livro ambientado em uma universidade, colégio interno ou academia secreta (Dark Academia).',
-        'Um livro que se passa dentro ou ao redor de uma biblioteca ou livraria.',
+        'Um livro que se passa em uma cidade pequena onde todo mundo se conhece.',
+        'Um livro que se passa em uma metrópole movimentada (ex.: Nova York, Londres, Tóquio ou São Paulo).',
+        'Um livro ambientado em uma ilha isolada ou perto do mar.',
+        'Um livro que se passa em uma viagem de estrada (road trip), trem ou navio.',
+        'Um livro que se passa em uma cafeteria, padaria ou restaurante.',
+        'Um livro que se passa em uma fazenda, sítio ou no meio do campo.',
+        'Um livro que se passa na floresta, montanha ou em meio à natureza selvagem.',
+        'Um livro ambientado em um hotel, pousada ou mansão isolada.',
+        'Um livro que se passa em uma universidade, colégio ou ambiente acadêmico.',
+        'Um livro que se passa em uma biblioteca, livraria ou sebo.',
+        'Um livro ambientado em um ambiente de trabalho (escritório, hospital, estúdio, redação).',
+        'Um livro que se passa em um teatro, museu, galeria de arte ou bastidores de um filme.',
+        'Um livro que se passa em um reino ou mundo totalmente inventado.',
+        'Um livro ambientado no espaço, em outro planeta ou em uma estação espacial.',
+        'Um livro que se passa em um deserto ou em uma região extremamente gelada.'
+      ]
+    ],
+    [
+      'Gêneros Literários',
+      [
+        'Um romance contemporâneo ou comédia romântica.',
+        'Um romance histórico.',
+        'Uma fantasia (alta fantasia, urbana ou sombria).',
+        'Uma ficção científica (sci-fi) ou distopia.',
+        'Um suspense psicológico ou thriller.',
+        'Um livro de mistério ou investigação policial.',
+        'Um cozy mystery (mistério aconchegante/leve).',
+        'Um livro de terror, horror cósmico ou sobrenatural.',
+        'Uma ficção literária / drama contemporâneo.',
+        'Um livro de realismo mágico.',
+        'Um clássico da literatura mundial ou brasileira.',
+        'Uma aventura ou ficção de ação.',
+        'Um livro de não ficção (ciência, história, psicologia ou atualidades).',
+        'Uma biografia, autobiografia ou livro de memórias (memoir).',
+        'Uma coletânea de humor, crônicas ou sátira.'
+      ]
+    ],
+    [
+      'Temas & Elementos da História',
+      [
         'Um livro que envolve uma sociedade secreta ou culto misterioso.',
         'Um livro com um assassinato ou mistério em "ambiente fechado" (ex.: mansão isolada, trem, ilha).',
-        'Um livro de realismo mágico ou fantasia urbana.',
         'Um livro baseado em mitologia (grega, nórdica, egípcia, brasileira, etc.).',
         'Um livro que seja uma releitura (retelling) de um conto de fadas ou clássico.',
         'Um livro com dragões, fadas ou criaturas mágicas.',
         'Um livro sobre fantasmas, casas mal-assombradas ou sobrenatural leve.',
-        'Um livro de suspense psicológico com uma grande reviravolta (plot twist).',
-        'Um livro que se passa em uma cidade real que você conhece.',
-        'Um livro que se passa em um mundo totalmente inventado.',
+        'Um livro com uma grande reviravolta (plot twist).',
         'Um livro em que a comida ou a culinária tem um papel importante.',
         'Um livro com protagonistas irmãos ou foco em laços familiares.',
         'Um livro sobre amizade profunda ou grupo de amigos (found family).',
@@ -198,18 +236,33 @@ window.LibApp.ChallengesBank = (function () {
       ]
     ],
     [
-      'Experiências & Rituais de Leitura',
+      'Fora da Caixinha / Aleatórios',
       [
-        'Um livro lido em um dia de chuva acompanhado de chá ou café.',
-        'Um livro em que você faz marcações, grifos ou anotações nas margens.',
-        'Um livro que você escolhe sem ler a sinopse antes.',
-        'Um livro lido no idioma original (ou em outro idioma que você estuda).',
-        'Um livro cujo prólogo ou primeira frase te fisgou imediatamente.',
-        'Um livro lido durante uma viagem, feriado ou fim de semana fora.',
-        'Um livro que você começa e termina no mesmo fim de semana.',
-        'Um livro de uma editora independente ou pequena que você admira.',
-        'Um livro que conversa com outro livro que você leu recentemente.',
-        'Um livro para ler à luz de abajur antes de dormir.'
+        'Peça para alguém da sua família escolher o seu próximo livro na sua estante (só pela capa ou título, sem dar dicas).',
+        'Peça para um amigo mandar um número de 1 a 50 e leia o livro correspondente na sua lista de desejos ou estante.',
+        'Pesquise uma palavra aleatória na Amazon (ou Kindle Unlimited) e leia o primeiro livro de ficção que aparecer.',
+        'Feche os olhos, ande até a estante (ou role sua biblioteca digital rápido) e pare o dedo: esse é o livro.',
+        'Leia um livro sem ler a sinopse antes (só pela capa, título ou recomendação cega).',
+        'Abra o aplicativo de música no modo aleatório e escolha um livro cuja capa ou vibe combine com a primeira música que tocar.',
+        'Pergunte para alguém (sem contexto): "me diz uma cor". Leia um livro cuja capa seja principalmente dessa cor.',
+        'Escolha um livro em que o sobrenome do autor comece com a última letra do seu nome.',
+        'Leia um livro que alguém abandonou, criticou ou disse que "não gostou muito" (para tirar a prova).',
+        'Leia um livro que esteja disponível no Kindle Unlimited e tenha menos de 50 avaliações na Amazon.',
+        'Use o sorteio de um "livro às cegas" (ou peça para alguém embrulhar um livro seu e escrever 3 pistas).',
+        'Leia o livro que está mais próximo da cor do seu celular, da sua roupa atual ou de uma planta da sua casa.',
+        'Leia um livro cuja capa você nunca reparou direito ou que está escondido atrás de outros.',
+        'Deixe o José escolher um livro seu (ou da wishlist) com base apenas no que ele acha que combina com você.',
+        'Entre em uma livraria ou sebo e compre/escolha o primeiro livro com menos de R$ 20 (ou o primeiro em promoção) que chamar sua atenção.',
+        'Pesquise o seu mês de nascimento + a palavra "livro" no Google/Amazon e leia o primeiro resultado que te interessar.',
+        'Leia um livro cujo título forme uma frase que parece um conselho ou uma fofoca.',
+        'Abra o primeiro livro que encontrar na sua estante na página 17, leia a primeira frase e decida ler o livro inteiro a partir dali.',
+        'Peça para alguém escolher uma página aleatória de um livro seu: se a frase for intrigante, você lê o livro.',
+        'Leia um livro de um gênero que você jura que não gosta.',
+        'Leia o livro com a nota média mais baixa da sua lista de desejos ou da sua estante.',
+        'Leia um livro que tenha um número exato de letras no título igual à sua idade (ou um número bem parecido).',
+        'Escolha um livro baseado no último filme ou série que você assistiu (mesma vibe, época ou cenário).',
+        'Leia um livro cujo autor tenha o mesmo primeiro nome de alguém que você conhece bem.',
+        'Leia um livro que você baixou/comprou numa promoção maluca e nem lembra sobre o que é.'
       ]
     ]
   ];
@@ -219,7 +272,7 @@ window.LibApp.ChallengesBank = (function () {
   RAW_BY_CATEGORY.forEach(([category, titles]) => {
     titles.forEach(title => {
       BASE_ITEMS.push({
-        id: 'bank_' + seq,
+        id: 'chk_' + seq,
         number: seq,
         title,
         category,
@@ -232,7 +285,8 @@ window.LibApp.ChallengesBank = (function () {
   function defaultState() {
     return {
       customItems: [],
-      accepted: []
+      progress: {},   // { [itemId]: { completed: boolean, linkedBookId: string, completedAt: string } }
+      pinnedIds: []   // Desafios destacados no topo do checklist
     };
   }
 
@@ -250,24 +304,43 @@ window.LibApp.ChallengesBank = (function () {
           }))
       : [];
 
-    const accepted = Array.isArray(src.accepted)
-      ? src.accepted
-          .filter(a => a && a.title)
-          .map(a => ({
-            id: String(a.id || ('acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6))),
-            bankId: a.bankId ? String(a.bankId) : null,
-            title: String(a.title).trim(),
-            category: String(a.category || 'Personalizado').trim(),
-            status: a.status === 'completed' ? 'completed' : 'active',
-            linkedBookIds: Array.isArray(a.linkedBookIds) ? [...new Set(a.linkedBookIds)] : [],
-            durationType: a.durationType || 'continuous',
-            deadlineDate: a.deadlineDate || '',
-            acceptedAt: a.acceptedAt || new Date().toISOString(),
-            completedAt: a.completedAt || ''
-          }))
-      : [];
+    const progress = {};
+    if (src.progress && typeof src.progress === 'object') {
+      Object.entries(src.progress).forEach(([id, entry]) => {
+        if (!entry || typeof entry !== 'object') return;
+        progress[id] = {
+          completed: Boolean(entry.completed),
+          linkedBookId: entry.linkedBookId ? String(entry.linkedBookId) : '',
+          completedAt: entry.completedAt || ''
+        };
+      });
+    }
 
-    return { customItems, accepted };
+    const pinnedSet = new Set(Array.isArray(src.pinnedIds) ? src.pinnedIds.map(String) : []);
+
+    // Migração suave de dados anteriores (accepted -> progress/pinnedIds)
+    if (Array.isArray(src.accepted) && src.accepted.length > 0) {
+      src.accepted.forEach(acc => {
+        if (!acc || !acc.title) return;
+        const match = BASE_ITEMS.find(b => b.title.toLowerCase() === acc.title.toLowerCase())
+          || customItems.find(c => c.id === acc.bankId || c.title.toLowerCase() === acc.title.toLowerCase());
+        if (!match) return;
+        if (!progress[match.id]) {
+          progress[match.id] = {
+            completed: acc.status === 'completed',
+            linkedBookId: Array.isArray(acc.linkedBookIds) && acc.linkedBookIds[0] ? acc.linkedBookIds[0] : '',
+            completedAt: acc.completedAt || ''
+          };
+        }
+        if (acc.status !== 'completed') pinnedSet.add(match.id);
+      });
+    }
+
+    return {
+      customItems,
+      progress,
+      pinnedIds: [...pinnedSet]
+    };
   }
 
   function getAllItems(bankState) {
@@ -283,45 +356,25 @@ window.LibApp.ChallengesBank = (function () {
     return [...set];
   }
 
-  function getAcceptedByBankId(bankState) {
-    const norm = normalizeState(bankState);
-    const map = new Map();
-    norm.accepted.forEach(a => {
-      if (a.bankId) map.set(a.bankId, a);
-    });
-    return map;
+  function getItemProgress(bankState, itemId) {
+    const p = bankState && bankState.progress && bankState.progress[itemId];
+    return p || { completed: false, linkedBookId: '', completedAt: '' };
   }
 
-  // Retorna desafios do banco disponíveis para sorteio (exclui já ativos ou concluídos)
+  // Sorteio exclusivo entre desafios de 1 livro que AINDA NÃO foram concluídos no checklist
   function getAvailableForRaffle(bankState, selectedCategories) {
-    const all = getAllItems(bankState);
-    const taken = getAcceptedByBankId(bankState);
+    const norm = normalizeState(bankState);
+    const all = getAllItems(norm);
     const catSet = Array.isArray(selectedCategories) && selectedCategories.length > 0
       ? new Set(selectedCategories)
       : null;
 
     return all.filter(item => {
-      if (taken.has(item.id)) return false;
+      const p = norm.progress[item.id];
+      if (p && p.completed) return false;
       if (catSet && !catSet.has(item.category)) return false;
       return true;
     });
-  }
-
-  function formatAcceptedDeadline(acc) {
-    const M = window.LibApp.Models;
-    if (!acc) return 'Sem prazo';
-    switch (acc.durationType) {
-      case 'recurring_annual':
-        return 'Recorrente anual';
-      case 'recurring_monthly':
-        return 'Recorrente mensal';
-      case 'recurring_semestral':
-        return 'Recorrente semestral';
-      case 'specific_dates':
-        return acc.deadlineDate ? `Até ${M.formatDateBR(acc.deadlineDate)}` : 'Prazo específico';
-      default:
-        return 'Sem prazo';
-    }
   }
 
   return {
@@ -331,8 +384,7 @@ window.LibApp.ChallengesBank = (function () {
     normalizeState,
     getAllItems,
     getAllCategories,
-    getAcceptedByBankId,
-    getAvailableForRaffle,
-    formatAcceptedDeadline
+    getItemProgress,
+    getAvailableForRaffle
   };
 })();

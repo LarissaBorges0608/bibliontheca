@@ -9,6 +9,10 @@ window.LibApp.ViewChallenges = (function () {
   const M = window.LibApp.Models;
 
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  let activeSubTab = 'checklist'; // 'checklist' | 'longterm'
+  let checklistStatusFilter = 'all'; // 'all' | 'pending' | 'completed'
+  let checklistCategoryFilter = 'all';
+  let checklistSearch = '';
 
   function isBookInDateRange(book, startDate, endDate) {
     const ref = book.readDate || book.acquisitionDate || '';
@@ -433,10 +437,77 @@ window.LibApp.ViewChallenges = (function () {
     const totalCompletedPresets = presets.filter(p => p.pct >= 100).length;
     const totalCompletedCustom = customList.filter(c => c.pct >= 100).length;
     const Bank = window.LibApp.ChallengesBank;
-    const bankItemsTotal = Bank ? Bank.getAllItems(state.challengeBank).length : 150;
-    const acceptedList = (state.challengeBank && state.challengeBank.accepted) || [];
-    const acceptedCompleted = acceptedList.filter(a => a.status === 'completed').length;
+    const bankNorm = Bank ? Bank.normalizeState(state.challengeBank) : { customItems: [], progress: {}, pinnedIds: [] };
+    const allChecklistItems = Bank ? Bank.getAllItems(bankNorm) : [];
+    const allCategories = Bank ? Bank.getAllCategories(bankNorm) : [];
     const booksById = new Map(state.books.map(b => [b.id, b]));
+
+    const completedChecklistCount = allChecklistItems.filter(it => (bankNorm.progress[it.id] || {}).completed).length;
+    const pendingChecklistCount = allChecklistItems.length - completedChecklistCount;
+    const checklistPct = allChecklistItems.length > 0 ? Math.round((completedChecklistCount / allChecklistItems.length) * 100) : 0;
+
+    const pinnedItems = (bankNorm.pinnedIds || [])
+      .map(id => allChecklistItems.find(it => it.id === id))
+      .filter(Boolean);
+
+    const q = checklistSearch.trim().toLowerCase();
+    const filteredChecklist = allChecklistItems.filter(it => {
+      const p = bankNorm.progress[it.id] || { completed: false };
+      if (checklistStatusFilter === 'pending' && p.completed) return false;
+      if (checklistStatusFilter === 'completed' && !p.completed) return false;
+      if (checklistCategoryFilter !== 'all' && it.category !== checklistCategoryFilter) return false;
+      if (q && !`${it.title} ${it.category}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    function renderChecklistRow(it, isPinnedCard) {
+      const p = bankNorm.progress[it.id] || { completed: false, linkedBookId: '' };
+      const linkedBook = p.linkedBookId ? booksById.get(p.linkedBookId) : null;
+      const isPinned = (bankNorm.pinnedIds || []).includes(it.id);
+      const fg = linkedBook ? M.getContrastText(linkedBook.spineColor) : '#fff';
+
+      return `
+        <div class="checklist-item-row ${p.completed ? 'is-completed' : ''} ${isPinnedCard ? 'is-pinned-row' : ''}">
+          <label class="chk-box-wrap" title="${p.completed ? 'Desmarcar conclusão' : 'Marcar como concluído'}">
+            <input type="checkbox" class="chk-native-input" data-chk-toggle="${it.id}" ${p.completed ? 'checked' : ''} />
+            <span class="chk-custom-box">${p.completed ? icon('check', 12) : ''}</span>
+          </label>
+
+          <div class="chk-main-col">
+            <div class="chk-title-text">${M.escapeHtml(it.title)}</div>
+            <div class="chk-meta-row">
+              <span class="da-mini-chip">${M.escapeHtml(it.category)}</span>
+              ${it.isCustom ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-size:0.68rem">Personalizado</span>` : ''}
+            </div>
+          </div>
+
+          <div class="chk-right-col">
+            ${linkedBook ? `
+              <div class="chk-linked-book-pill" data-chk-open-book="${linkedBook.id}" title="Abrir ficha de ${M.escapeHtml(linkedBook.title)}">
+                <div class="chk-book-mini-thumb" style="background:${linkedBook.spineColor};color:${fg}">
+                  ${linkedBook.coverUrl ? `<img src="${M.escapeHtml(linkedBook.coverUrl)}" alt="" />` : M.escapeHtml((linkedBook.title || '?')[0].toUpperCase())}
+                </div>
+                <span class="chk-book-mini-title">${M.escapeHtml(linkedBook.title)}</span>
+                <button type="button" class="chk-unlink-btn" data-chk-unlink="${it.id}" title="Desvincular livro">${icon('x', 11)}</button>
+              </div>
+            ` : `
+              <button type="button" class="btn btn-secondary btn-xs" data-chk-pick-book="${it.id}">
+                ${icon('book', 12)} Vincular livro
+              </button>
+            `}
+
+            <button type="button" class="icon-btn chk-action-icon ${isPinned ? 'active' : ''}" data-chk-pin="${it.id}" title="${isPinned ? 'Desafixar do topo' : 'Destacar no topo'}">
+              ${icon('bookmark', 13)}
+            </button>
+
+            ${it.isCustom ? `
+              <button type="button" class="icon-btn chk-action-icon" data-chk-edit="${it.id}" title="Editar desafio">${icon('edit', 13)}</button>
+              <button type="button" class="icon-btn chk-action-icon" style="color:var(--danger)" data-chk-del="${it.id}" title="Excluir desafio">${icon('trash', 13)}</button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
 
     container.innerHTML = `
       <div class="challenges-view">
@@ -444,87 +515,106 @@ window.LibApp.ViewChallenges = (function () {
           <div>
             <h1 class="page-title">Desafios & Metas</h1>
             <p class="page-subtitle">
-              Metas por período, banco de desafios literários e sorteio por categorias.
+              Checklist de desafios de 1 livro, sorteio por categorias e desafios de longo prazo.
             </p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-secondary" id="btn-explore-challenge-bank">
-              ${icon('bookOpen', 15)} Explorar Banco (${bankItemsTotal})
-            </button>
             <button type="button" class="btn btn-primary" id="btn-raffle-challenge">
               ${icon('shuffle', 15)} Sortear Desafio
             </button>
-            <button type="button" class="btn btn-secondary" id="btn-new-challenge-goal">
-              ${icon('plus', 15)} Novo Desafio / Meta
-            </button>
+            ${activeSubTab === 'checklist' ? `
+              <button type="button" class="btn btn-secondary" id="btn-add-checklist-item">
+                ${icon('plus', 15)} Adicionar desafio
+              </button>
+            ` : `
+              <button type="button" class="btn btn-secondary" id="btn-new-challenge-goal">
+                ${icon('plus', 15)} Novo Desafio / Meta
+              </button>
+            `}
           </div>
         </div>
 
-        <!-- 0. DESAFIOS ACEITOS (BANCO & SORTEIO) -->
-        <section style="margin-bottom:28px">
-          <div class="da-section-head">
-            <div>
-              <h2 class="da-section-title">
-                ${icon('sparkles', 18)} Meus Desafios do Banco
-                <span class="da-pill" style="font-family:var(--font-sans)">${acceptedCompleted}/${acceptedList.length}</span>
-              </h2>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-quick-add-bank-idea">
-                ${icon('plus', 13)} Adicionar ao banco de sorteio
-              </button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-quick-raffle-bank">
-                ${icon('shuffle', 13)} Sortear
-              </button>
-            </div>
-          </div>
+        <!-- Separação Clara: Desafios de 1 Livro vs. Longo Prazo / Coleção -->
+        <div class="subtab-bar" role="tablist" aria-label="Tipo de desafios">
+          <button type="button" role="tab" aria-selected="${activeSubTab === 'checklist'}" class="subtab-btn ${activeSubTab === 'checklist' ? 'active' : ''}" data-ch-subtab="checklist">
+            ${icon('checkSquare', 15)} Desafios de 1 Livro (${completedChecklistCount}/${allChecklistItems.length})
+          </button>
+          <button type="button" role="tab" aria-selected="${activeSubTab === 'longterm'}" class="subtab-btn ${activeSubTab === 'longterm' ? 'active' : ''}" data-ch-subtab="longterm">
+            ${icon('trophy', 15)} Longo Prazo & Metas (${goals.length + presets.length + customList.length})
+          </button>
+        </div>
 
-          ${acceptedList.length === 0 ? `
-            <div class="da-empty-box">
-              <p style="margin:0 0 10px">Nenhum desafio sorteado ou adicionado do banco ainda. Explore as ${bankItemsTotal} ideias ou sorteie um desafio por categoria.</p>
-              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-                <button type="button" class="btn btn-primary btn-xs" id="btn-empty-raffle-bank">${icon('shuffle', 13)} Sortear Desafio</button>
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-empty-explore-bank">${icon('bookOpen', 13)} Explorar Banco</button>
+        ${activeSubTab === 'checklist' ? `
+          <!-- Barra de Progresso Geral do Checklist -->
+          <section class="panel" style="margin-bottom:18px;padding:16px 20px">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <strong style="font-family:var(--font-serif);font-size:1.05rem">Progresso do Checklist</strong>
+                <span class="table-meta tabular">${completedChecklistCount} / ${allChecklistItems.length} concluídos (${checklistPct}%)</span>
               </div>
+              <span class="table-meta tabular">${pendingChecklistCount} pendentes no sorteio</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill ${checklistPct >= 100 ? 'green' : ''}" style="width:${checklistPct}%"></div>
+            </div>
+          </section>
+
+          <!-- Desafios Destacados / Fixados no Topo -->
+          ${pinnedItems.length > 0 ? `
+            <section class="pinned-checklist-section" style="margin-bottom:20px">
+              <div class="da-section-head" style="margin-bottom:10px">
+                <h2 class="da-section-title" style="font-size:1.12rem">
+                  ${icon('sparkles', 16)} Desafio em Destaque
+                </h2>
+              </div>
+              <div class="checklist-rows-stack">
+                ${pinnedItems.map(it => renderChecklistRow(it, true)).join('')}
+              </div>
+            </section>
+          ` : ''}
+
+          <!-- Filtros do Checklist -->
+          <section class="shelf-toolbar" style="margin-bottom:14px" aria-label="Filtros do checklist">
+            <div class="segmented-group" role="group" aria-label="Filtrar por conclusão">
+              <button type="button" class="seg-btn ${checklistStatusFilter === 'all' ? 'active' : ''}" data-chk-status="all">
+                Todos (${allChecklistItems.length})
+              </button>
+              <button type="button" class="seg-btn ${checklistStatusFilter === 'pending' ? 'active' : ''}" data-chk-status="pending">
+                Pendentes (${pendingChecklistCount})
+              </button>
+              <button type="button" class="seg-btn ${checklistStatusFilter === 'completed' ? 'active' : ''}" data-chk-status="completed">
+                Concluídos (${completedChecklistCount})
+              </button>
+            </div>
+
+            <div class="shelf-controls-right" style="flex:1;justify-content:flex-end">
+              <div class="search-input-wrap" style="max-width:250px">
+                <span class="search-icon">${icon('search', 14)}</span>
+                <input type="search" class="form-input" id="chk-search-inp" placeholder="Buscar desafio..." value="${M.escapeHtml(checklistSearch)}" />
+              </div>
+
+              <select class="form-select" id="chk-cat-select" style="width:auto;max-width:260px" aria-label="Filtrar por categoria">
+                <option value="all">Categoria: Todas</option>
+                ${allCategories.map(c => {
+                  const cnt = allChecklistItems.filter(x => x.category === c).length;
+                  return `<option value="${M.escapeHtml(c)}" ${checklistCategoryFilter === c ? 'selected' : ''}>${M.escapeHtml(c)} (${cnt})</option>`;
+                }).join('')}
+              </select>
+            </div>
+          </section>
+
+          <!-- Lista Interativa de Checklist -->
+          ${filteredChecklist.length === 0 ? `
+            <div class="da-empty-box">
+              <p>Nenhum desafio encontrado com esses filtros.</p>
             </div>
           ` : `
-            <div class="da-challenges-grid">
-              ${acceptedList.map(acc => {
-                const isDone = acc.status === 'completed';
-                const linkedBooks = (acc.linkedBookIds || []).map(id => booksById.get(id)).filter(Boolean);
-                const deadlineText = Bank ? Bank.formatAcceptedDeadline(acc) : 'Sem prazo';
-                return `
-                  <article class="da-challenge-card ${isDone ? 'accepted-done-card' : ''}" data-open-accepted="${acc.id}">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
-                      <span class="da-pill">${M.escapeHtml(acc.category)}</span>
-                      <span class="da-days-pill">${icon('calendar', 12)} ${M.escapeHtml(deadlineText)}</span>
-                    </div>
-
-                    <h3 class="ch-card-title" style="font-size:1.06rem;line-height:1.3">${M.escapeHtml(acc.title)}</h3>
-
-                    ${linkedBooks.length > 0 ? `
-                      <div class="da-mini-chips">
-                        ${linkedBooks.slice(0, 3).map(b => `
-                          <span class="da-mini-chip ${b.status === 'read' ? 'done' : ''}">${M.escapeHtml(b.title)}</span>
-                        `).join('')}
-                        ${linkedBooks.length > 3 ? `<span class="da-mini-chip">+${linkedBooks.length - 3}</span>` : ''}
-                      </div>
-                    ` : `<span class="ch-card-sub" style="font-size:0.78rem">Nenhum livro vinculado ainda</span>`}
-
-                    <div class="da-card-footer">
-                      <button type="button" class="btn btn-xs ${isDone ? 'btn-secondary' : 'btn-primary'}" data-toggle-accepted-done="${acc.id}">
-                        ${icon(isDone ? 'checkCircle' : 'check', 12)} ${isDone ? 'Concluído' : 'Concluir'}
-                      </button>
-                      <span style="color:var(--accent);font-size:0.76rem;font-weight:700">Vincular livros →</span>
-                    </div>
-                  </article>
-                `;
-              }).join('')}
+            <div class="checklist-rows-stack">
+              ${filteredChecklist.map(it => renderChecklistRow(it, false)).join('')}
             </div>
           `}
-        </section>
-
-        <!-- 1. METAS POR PERÍODO -->
+        ` : `
+        <!-- 1. METAS POR PERÍODO (Aba Longo Prazo & Metas) -->
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
@@ -734,45 +824,99 @@ window.LibApp.ViewChallenges = (function () {
             </div>
           `}
         </section>
+        `}
       </div>
     `;
 
-    // Bindings
-    container.querySelector('#btn-new-challenge-goal').addEventListener('click', () => actions.openChallengeCreator('goal'));
+    // Bindings comuns
     container.querySelector('#btn-raffle-challenge').addEventListener('click', () => actions.openChallengeRaffle());
-    container.querySelector('#btn-explore-challenge-bank').addEventListener('click', () => actions.openChallengeBank(false));
-    const quickAddIdea = container.querySelector('#btn-quick-add-bank-idea');
-    if (quickAddIdea) quickAddIdea.addEventListener('click', () => actions.openChallengeBank(true));
-    const quickRaffle = container.querySelector('#btn-quick-raffle-bank');
-    if (quickRaffle) quickRaffle.addEventListener('click', () => actions.openChallengeRaffle());
-    const emptyRaffle = container.querySelector('#btn-empty-raffle-bank');
-    if (emptyRaffle) emptyRaffle.addEventListener('click', () => actions.openChallengeRaffle());
-    const emptyExplore = container.querySelector('#btn-empty-explore-bank');
-    if (emptyExplore) emptyExplore.addEventListener('click', () => actions.openChallengeBank(false));
+    container.querySelectorAll('[data-ch-subtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeSubTab = btn.dataset.chSubtab;
+        render(container, state, actions);
+      });
+    });
 
-    container.querySelectorAll('[data-toggle-accepted-done]').forEach(btn => {
+    const addChkBtn = container.querySelector('#btn-add-checklist-item');
+    if (addChkBtn) addChkBtn.addEventListener('click', () => actions.openChecklistItemForm(null));
+
+    const newGoalHeaderBtn = container.querySelector('#btn-new-challenge-goal');
+    if (newGoalHeaderBtn) newGoalHeaderBtn.addEventListener('click', () => actions.openChallengeCreator('goal'));
+
+    // Bindings do Checklist de 1 Livro
+    container.querySelectorAll('[data-chk-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        checklistStatusFilter = btn.dataset.chkStatus;
+        render(container, state, actions);
+      });
+    });
+
+    const chkCatSel = container.querySelector('#chk-cat-select');
+    if (chkCatSel) {
+      chkCatSel.addEventListener('change', () => {
+        checklistCategoryFilter = chkCatSel.value;
+        render(container, state, actions);
+      });
+    }
+
+    const chkSearchInp = container.querySelector('#chk-search-inp');
+    if (chkSearchInp) {
+      chkSearchInp.addEventListener('input', () => {
+        checklistSearch = chkSearchInp.value;
+        render(container, state, actions);
+        const refocused = container.querySelector('#chk-search-inp');
+        if (refocused) {
+          refocused.focus();
+          refocused.setSelectionRange(refocused.value.length, refocused.value.length);
+        }
+      });
+    }
+
+    container.querySelectorAll('[data-chk-toggle]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        actions.toggleChecklistItem(cb.dataset.chkToggle, cb.checked);
+      });
+    });
+
+    container.querySelectorAll('[data-chk-pick-book]').forEach(btn => {
+      btn.addEventListener('click', () => actions.openChecklistBookPicker(btn.dataset.chkPickBook));
+    });
+
+    container.querySelectorAll('[data-chk-unlink]').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
-        const id = btn.dataset.toggleAcceptedDone;
-        const found = acceptedList.find(a => a.id === id);
-        if (!found) return;
-        const nextStatus = found.status === 'completed' ? 'active' : 'completed';
-        actions.updateAcceptedChallenge(id, {
-          status: nextStatus,
-          completedAt: nextStatus === 'completed' ? new Date().toISOString() : ''
-        }, false);
+        actions.linkBookToChecklistItem(btn.dataset.chkUnlink, '');
       });
     });
 
-    container.querySelectorAll('[data-open-accepted]').forEach(card => {
-      card.addEventListener('click', e => {
-        if (e.target.closest('[data-toggle-accepted-done]')) return;
-        actions.openAcceptedChallengeDetail(card.dataset.openAccepted);
+    container.querySelectorAll('[data-chk-open-book]').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('[data-chk-unlink]')) return;
+        actions.openBookDetail(el.dataset.chkOpenBook);
       });
     });
 
-    container.querySelector('#btn-quick-new-goal').addEventListener('click', () => actions.openChallengeCreator('goal'));
-    container.querySelector('#btn-quick-new-custom').addEventListener('click', () => actions.openChallengeCreator('custom'));
+    container.querySelectorAll('[data-chk-pin]').forEach(btn => {
+      btn.addEventListener('click', () => actions.togglePinChecklistItem(btn.dataset.chkPin));
+    });
+
+    container.querySelectorAll('[data-chk-edit]').forEach(btn => {
+      btn.addEventListener('click', () => actions.openChecklistItemForm(btn.dataset.chkEdit));
+    });
+
+    container.querySelectorAll('[data-chk-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (window.confirm('Deseja excluir este desafio personalizado do checklist e do sorteio?')) {
+          actions.deleteBankCustomItem(btn.dataset.chkDel);
+        }
+      });
+    });
+
+    // Bindings da aba Longo Prazo & Metas
+    const quickGoalBtn = container.querySelector('#btn-quick-new-goal');
+    if (quickGoalBtn) quickGoalBtn.addEventListener('click', () => actions.openChallengeCreator('goal'));
+    const quickCustomBtn = container.querySelector('#btn-quick-new-custom');
+    if (quickCustomBtn) quickCustomBtn.addEventListener('click', () => actions.openChallengeCreator('custom'));
 
     container.querySelectorAll('[data-az-mode]').forEach(btn => {
       btn.addEventListener('click', e => {

@@ -458,24 +458,79 @@ window.LibApp.Models = (function () {
       .trim();
   }
 
+  function stripEditionNoise(rawTitle) {
+    return String(rawTitle || '')
+      .replace(/\s*\((?:edi[cç][aã]o[^)]*|capa\s+(?:dura|comum)|box|colecionador|ilustrad[ao]|comentad[ao]|vers[aã]o[^)]*|kindle|ebook)\)/gi, '')
+      .replace(/\s*[-–—:]\s*(?:edi[cç][aã]o\s+(?:especial|limitada|de\s+colecionador|ilustrada|comentada|definitiva|de\s+luxo)|capa\s+(?:dura|comum))$/gi, '')
+      .trim();
+  }
+
+  function stripLeadingArticle(normStr) {
+    return String(normStr || '').replace(/^(?:o|a|os|as|um|uma|uns|umas|the|an)\s+/i, '').trim();
+  }
+
+  function extractTitleNumerals(normStr) {
+    const tokens = String(normStr || '').split(' ').filter(Boolean);
+    return tokens.filter(t => /^\d+$/.test(t) || /^(?:ii|iii|iv|vi|vii|viii|ix|xi|xii)$/.test(t));
+  }
+
+  function levenshteinDistance(a, b) {
+    if (a === b) return 0;
+    const la = a.length;
+    const lb = b.length;
+    if (la === 0) return lb;
+    if (lb === 0) return la;
+    let prev = new Array(lb + 1);
+    let curr = new Array(lb + 1);
+    for (let j = 0; j <= lb; j++) prev[j] = j;
+    for (let i = 1; i <= la; i++) {
+      curr[0] = i;
+      for (let j = 1; j <= lb; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      }
+      const tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+    return prev[lb];
+  }
+
   function findPotentialDuplicates(title, allBooks, excludeBookId) {
     const clean = normalizeForSearch(title);
     if (clean.length < 3) return [];
-    const tokens = clean.split(' ').filter(w => w.length >= 2);
+    const core = normalizeForSearch(stripEditionNoise(title)) || clean;
+    const coreNoArt = stripLeadingArticle(core);
+    const nums = extractTitleNumerals(core).join('|');
 
     return allBooks.filter(b => {
       if (excludeBookId && b.id === excludeBookId) return false;
       if (isFormer(b)) return false;
       const other = normalizeForSearch(b.title);
       if (!other) return false;
-      if (other === clean) return true;
-      if (clean.length >= 5 && (other.includes(clean) || clean.includes(other))) return true;
-      if (tokens.length >= 2) {
-        const otherTokens = new Set(other.split(' ').filter(w => w.length >= 2));
-        const shared = tokens.filter(t => otherTokens.has(t)).length;
-        const ratio = shared / Math.max(tokens.length, otherTokens.size);
-        if (ratio >= 0.6) return true;
+      const otherCore = normalizeForSearch(stripEditionNoise(b.title)) || other;
+      const otherNoArt = stripLeadingArticle(otherCore);
+
+      // Se um título possui numeração/volume diferente (ex.: "Duna" vs "Duna 2"), nunca é duplicado
+      const otherNums = extractTitleNumerals(otherCore).join('|');
+      if (nums !== otherNums) return false;
+
+      // 1. Correspondência exata (ou diferindo apenas por rótulo de edição como "(Edição Especial)")
+      if (other === clean || otherCore === core) return true;
+
+      // 2. Diferindo apenas por artigo inicial (ex.: "Hobbit" vs "O Hobbit", "Empregada" vs "A Empregada")
+      if (coreNoArt.length >= 4 && coreNoArt === otherNoArt) return true;
+
+      // 3. Pequeno erro de digitação (somente se tamanhos forem muito próximos, evitando falsos positivos em sequências de sagas)
+      const maxLen = Math.max(coreNoArt.length, otherNoArt.length);
+      const minLen = Math.min(coreNoArt.length, otherNoArt.length);
+      if (minLen >= 6 && (minLen / maxLen) >= 0.85) {
+        const maxEdits = Math.min(2, Math.floor(maxLen * 0.14));
+        if (maxEdits >= 1 && levenshteinDistance(coreNoArt, otherNoArt) <= maxEdits) {
+          return true;
+        }
       }
+
       return false;
     });
   }

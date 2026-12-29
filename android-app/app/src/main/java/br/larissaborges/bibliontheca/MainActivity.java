@@ -1,4 +1,4 @@
-﻿package br.larissaborges.bibliontheca;
+package br.larissaborges.bibliontheca;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;

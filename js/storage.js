@@ -14,11 +14,12 @@ window.LibApp.Storage = (function () {
     GOALS: 'bibliotheca_v4_goals',
     CHALLENGES: 'bibliotheca_v4_challenges',
     PARTNERS: 'bibliotheca_v5_reading_partners',
-    CLEAN_SLATE_DONE: 'bibliotheca_clean_slate_v1'
+    CLEAN_SLATE_DONE: 'bibliotheca_clean_slate_v1',
+    ICON_PALETTE_DONE: 'bibliotheca_icon_palette_v1'
   };
 
   const DEFAULT_PREFS = {
-    theme: 'light',            // 'light' | 'dark'
+    theme: 'dark',             // 'dark' (paleta oficial do ícone #12100E + #C5A059) | 'light'
     shelfViewMode: 'spine',    // 'spine' | 'cover'
     realSpineProportion: true, // Proporção real por quantidade de páginas
     shelfSort: 'rainbow',      // 'rainbow' | 'author' | 'title' | 'genre' | 'series' | 'pages' | 'manual'
@@ -104,8 +105,13 @@ window.LibApp.Storage = (function () {
   function loadPrefs() {
     try {
       const raw = localStorage.getItem(KEYS.PREFS);
-      if (!raw) return { ...DEFAULT_PREFS };
-      return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+      const merged = raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS };
+      if (!localStorage.getItem(KEYS.ICON_PALETTE_DONE)) {
+        merged.theme = 'dark';
+        localStorage.setItem(KEYS.PREFS, JSON.stringify(merged));
+        localStorage.setItem(KEYS.ICON_PALETTE_DONE, '1');
+      }
+      return merged;
     } catch {
       return { ...DEFAULT_PREFS };
     }

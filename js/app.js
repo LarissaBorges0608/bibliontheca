@@ -179,6 +179,13 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    openRaffleModal(initialFilters) {
+      state.modalBookId = null;
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.RaffleJar.renderModal(dialog, state, actions, initialFilters || {});
+      openModal();
+    },
+
     openEditBook(bookId, overrides) {
       const book = state.books.find(b => b.id === bookId);
       if (!book) return;

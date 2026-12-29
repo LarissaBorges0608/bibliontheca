@@ -416,7 +416,11 @@ window.LibApp.ViewHome = (function () {
     const btnEmptyAdd = container.querySelector('#empty-add-book');
     if (btnEmptyAdd) btnEmptyAdd.addEventListener('click', () => actions.openAddBook(addDefaults));
     const btnRaffle = container.querySelector('#home-go-raffle');
-    if (btnRaffle) btnRaffle.addEventListener('click', () => actions.navigate('raffle'));
+    if (btnRaffle) {
+      btnRaffle.addEventListener('click', () => {
+        actions.openRaffleModal({ format: shelfSpace === 'digital' ? 'group_digital' : 'group_physical' });
+      });
+    }
 
     // Bind Format Filter Buttons
     container.querySelectorAll('[data-shelf-fmt]').forEach(btn => {

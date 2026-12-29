@@ -29,6 +29,7 @@ window.LibApp.ViewTools = (function () {
 
   const raffleFilters = {
     onlyStale: false,
+    onlyTijolao: false,
     format: 'all',
     genre: 'all',
     color: 'all'
@@ -617,65 +618,23 @@ window.LibApp.ViewTools = (function () {
   }
 
   // ==========================================================
-  // 3. SORTEIO INTELIGENTE DA ESTANTE
+  // 3. SORTEIO INTELIGENTE — O POTE DAS LEITURAS
   // ==========================================================
-  function applyRaffleQuickFilters(eligibleBooks, staleMonths) {
-    return eligibleBooks.filter(b => {
-      if (raffleFilters.onlyStale && !M.isBookStale(b, staleMonths)) return false;
-      if (raffleFilters.format !== 'all') {
-        if (raffleFilters.format === 'group_physical' && !M.hasFormatGroup(b, 'physical')) return false;
-        else if (raffleFilters.format === 'group_digital' && !M.hasFormatGroup(b, 'digital')) return false;
-        else if (raffleFilters.format === 'group_audio' && !M.hasFormatGroup(b, 'audio')) return false;
-        else if (!raffleFilters.format.startsWith('group_') && !(b.formats || []).includes(raffleFilters.format)) return false;
-      }
-      if (raffleFilters.genre !== 'all' && b.genre !== raffleFilters.genre) return false;
-      if (raffleFilters.color !== 'all' && M.getColorFamily(b.spineColor) !== raffleFilters.color) return false;
-      return true;
-    });
-  }
-
-  function renderRaffleWinnerMarkup(book, isSpinningState) {
-    if (!book) {
-      return `
-        <div style="color:var(--text-muted)">
-          ${icon('shuffle', 34)}
-          <p style="margin:10px 0 0;font-weight:600">Clique em "Sortear da Estante" para escolher seu próximo livro do acervo!</p>
-        </div>
-      `;
-    }
-    const fg = M.getContrastText(book.spineColor);
-    return `
-      <div class="raffle-winner-card">
-        <div class="card-cover-thumb" style="width:86px;height:128px;background:${book.spineColor};color:${fg}">
-          ${book.coverUrl ? `<img src="${M.escapeHtml(book.coverUrl)}" alt="" />` : M.escapeHtml(book.title)}
-        </div>
-        <div style="flex:1;min-width:0">
-          ${!isSpinningState ? `<span class="badge badge-read" style="margin-bottom:6px">${icon('sparkles', 12)} Livro sorteado!</span>` : '<span class="badge badge-unread" style="margin-bottom:6px">Embaralhando estante...</span>'}
-          <h3 style="font-size:1.35rem;line-height:1.2">${M.escapeHtml(book.title)}</h3>
-          <div style="color:var(--text-secondary);font-weight:500;margin:3px 0 8px">${M.escapeHtml(book.author)}</div>
-          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">
-            ${(book.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 11)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
-            ${book.pages ? `<span class="format-pill">${book.pages} págs.</span>` : ''}
-          </div>
-          ${book.location ? `<div class="table-meta" style="color:var(--text-secondary)">${icon('mapPin', 12)} Onde está: <strong>${M.escapeHtml(book.location)}</strong></div>` : ''}
-        </div>
-      </div>
-    `;
-  }
-
   function renderRaffle(container, state, actions) {
     const staleMonths = state.prefs.staleMonths || 12;
-    const { unreadBooks, eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books);
-    const pool = applyRaffleQuickFilters(baseEligible, staleMonths);
-
+    const { eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books);
     const genres = [...new Set(baseEligible.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const winnerBook = lastWinnerId ? pool.find(b => b.id === lastWinnerId) || state.books.find(b => b.id === lastWinnerId) : null;
 
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Sorteio da Estante</h1>
-          <p class="page-subtitle">Escolha sua próxima leitura entre os livros disponíveis do acervo.</p>
+          <h1 class="page-title">O Pote das Leituras</h1>
+          <p class="page-subtitle">Sacuda o pote para descobrir sua próxima leitura.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-jar-overlay">
+            ${icon('sparkles', 15)} Modo Imersivo
+          </button>
         </div>
       </div>
 
@@ -692,12 +651,18 @@ window.LibApp.ViewTools = (function () {
               <span>Apenas encalhados (+${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`})</span>
             </label>
 
+            <label class="format-check-pill">
+              <input type="checkbox" id="raf-only-tijolao" ${raffleFilters.onlyTijolao ? 'checked' : ''} />
+              ${icon('bookOpen', 15)}
+              <span>Apenas tijolões (500+ páginas)</span>
+            </label>
+
             <div class="form-group">
-              <label class="form-label" for="raf-format">Formato / Tipo de arquivo</label>
+              <label class="form-label" for="raf-format">Formato</label>
               <select class="form-select" id="raf-format">
                 <option value="all">Qualquer formato</option>
                 <option value="group_physical" ${raffleFilters.format === 'group_physical' ? 'selected' : ''}>Apenas Físicos</option>
-                <option value="group_digital" ${raffleFilters.format === 'group_digital' ? 'selected' : ''}>Apenas Digitais (PDF/EPUB/Kindle)</option>
+                <option value="group_digital" ${raffleFilters.format === 'group_digital' ? 'selected' : ''}>Apenas Digitais / Áudio</option>
                 <option value="group_audio" ${raffleFilters.format === 'group_audio' ? 'selected' : ''}>Apenas Audiolivros</option>
                 ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${raffleFilters.format === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
               </select>
@@ -712,7 +677,7 @@ window.LibApp.ViewTools = (function () {
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="raf-color">Cor da lombada / capa</label>
+              <label class="form-label" for="raf-color">Cor</label>
               <select class="form-select" id="raf-color">
                 <option value="all">Qualquer cor</option>
                 ${M.COLOR_FAMILIES.map(c => `<option value="${c.id}" ${raffleFilters.color === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
@@ -720,7 +685,7 @@ window.LibApp.ViewTools = (function () {
             </div>
 
             <button type="button" class="btn btn-ghost btn-sm" id="raf-reset-filters">
-              ${icon('rotateCcw', 14)} Limpar filtros do sorteio
+              ${icon('rotateCcw', 14)} Limpar filtros
             </button>
           </div>
 
@@ -745,73 +710,35 @@ window.LibApp.ViewTools = (function () {
           </div>
         </aside>
 
-        <section class="raffle-stage">
-          <div class="raffle-counter-pill tabular">
-            ${icon('sparkles', 16)}
-            <span><strong>${pool.length} elegíveis</strong> de ${unreadBooks.length} não lidos no acervo</span>
-          </div>
-
-          <div class="raffle-reel ${winnerBook ? 'winner' : ''}" id="raffle-reel">
-            ${pool.length === 0 ? `
-              <div style="color:var(--text-muted)">
-                ${icon('alertTriangle', 32)}
-                <p style="margin:10px 0 0;font-weight:600">Nenhum livro elegível com os filtros atuais.</p>
-                <p style="margin:4px 0 0;font-size:0.84rem">Experimente flexibilizar os filtros ao lado.</p>
-              </div>
-            ` : renderRaffleWinnerMarkup(winnerBook, false)}
-          </div>
-
-          <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">
-            <button type="button" class="btn btn-primary" id="btn-run-raffle" ${pool.length === 0 ? 'disabled' : ''} style="padding:12px 24px;font-size:0.96rem">
-              ${icon('shuffle', 18)} ${winnerBook ? 'Sortear Outro Livro' : 'Sortear da Estante'}
-            </button>
-            ${winnerBook ? `
-              <button type="button" class="btn btn-secondary" id="btn-winner-detail">
-                ${icon('eye', 16)} Ver Ficha Completa
-              </button>
-            ` : ''}
-          </div>
-        </section>
+        <section class="raffle-stage jar-panel-stage" id="raffle-jar-stage"></section>
       </div>
     `;
 
-    container.querySelector('#raf-only-stale').addEventListener('change', e => { raffleFilters.onlyStale = e.target.checked; lastWinnerId = null; renderRaffle(container, state, actions); });
-    container.querySelector('#raf-format').addEventListener('change', e => { raffleFilters.format = e.target.value; lastWinnerId = null; renderRaffle(container, state, actions); });
-    container.querySelector('#raf-genre').addEventListener('change', e => { raffleFilters.genre = e.target.value; lastWinnerId = null; renderRaffle(container, state, actions); });
-    container.querySelector('#raf-color').addEventListener('change', e => { raffleFilters.color = e.target.value; lastWinnerId = null; renderRaffle(container, state, actions); });
-    container.querySelector('#raf-reset-filters').addEventListener('click', () => {
-      raffleFilters.onlyStale = false; raffleFilters.format = 'all'; raffleFilters.genre = 'all'; raffleFilters.color = 'all'; lastWinnerId = null;
-      renderRaffle(container, state, actions);
+    const stageEl = container.querySelector('#raffle-jar-stage');
+    window.LibApp.RaffleJar.mount(stageEl, {
+      state,
+      actions,
+      filters: raffleFilters,
+      isOverlay: false
     });
 
-    const detailBtn = container.querySelector('#btn-winner-detail');
-    if (detailBtn && winnerBook) detailBtn.addEventListener('click', () => actions.openBookDetail(winnerBook.id));
+    container.querySelector('#btn-open-jar-overlay').addEventListener('click', () => {
+      actions.openRaffleModal({ ...raffleFilters });
+    });
 
-    const spinBtn = container.querySelector('#btn-run-raffle');
-    if (spinBtn && pool.length > 0) {
-      spinBtn.addEventListener('click', () => {
-        if (isSpinning) return;
-        isSpinning = true;
-        spinBtn.disabled = true;
-        const reel = container.querySelector('#raffle-reel');
-        reel.classList.remove('winner');
-        reel.classList.add('spinning');
-        const candidates = pool.length > 1 ? pool.filter(b => b.id !== lastWinnerId) : pool;
-        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-        let ticks = 0;
-        const timer = setInterval(() => {
-          const preview = pool[Math.floor(Math.random() * pool.length)];
-          reel.innerHTML = renderRaffleWinnerMarkup(preview, true);
-          ticks++;
-          if (ticks >= 12) {
-            clearInterval(timer);
-            isSpinning = false;
-            lastWinnerId = chosen.id;
-            renderRaffle(container, state, actions);
-          }
-        }, 70);
-      });
-    }
+    container.querySelector('#raf-only-stale').addEventListener('change', e => { raffleFilters.onlyStale = e.target.checked; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-only-tijolao').addEventListener('change', e => { raffleFilters.onlyTijolao = e.target.checked; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-format').addEventListener('change', e => { raffleFilters.format = e.target.value; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-genre').addEventListener('change', e => { raffleFilters.genre = e.target.value; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-color').addEventListener('change', e => { raffleFilters.color = e.target.value; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-reset-filters').addEventListener('click', () => {
+      raffleFilters.onlyStale = false;
+      raffleFilters.onlyTijolao = false;
+      raffleFilters.format = 'all';
+      raffleFilters.genre = 'all';
+      raffleFilters.color = 'all';
+      renderRaffle(container, state, actions);
+    });
   }
 
   // ==========================================================

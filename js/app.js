@@ -200,6 +200,8 @@ window.LibApp.App = (function () {
     }
   }
 
+  let pendingSwReload = false;
+
   function openModal() {
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.classList.remove('hidden');
@@ -212,6 +214,10 @@ window.LibApp.App = (function () {
     document.body.style.overflow = '';
     state.modalBookId = null;
     state.modalAuthorName = null;
+    if (pendingSwReload) {
+      pendingSwReload = false;
+      window.location.reload();
+    }
   }
 
   const actions = {
@@ -1799,6 +1805,11 @@ window.LibApp.App = (function () {
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (refreshingSw) return;
           refreshingSw = true;
+          const bd = document.getElementById('modal-backdrop');
+          if (bd && !bd.classList.contains('hidden')) {
+            pendingSwReload = true;
+            return;
+          }
           window.location.reload();
         });
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
@@ -1900,13 +1911,27 @@ window.LibApp.App = (function () {
     }
 
     const backdrop = document.getElementById('modal-backdrop');
+    let backdropMouseDownOnSelf = false;
+    backdrop.addEventListener('mousedown', e => {
+      backdropMouseDownOnSelf = e.target === backdrop;
+    });
     backdrop.addEventListener('click', e => {
-      if (e.target === backdrop) closeModal();
+      const clickedOutsideCleanly = backdropMouseDownOnSelf && e.target === backdrop;
+      backdropMouseDownOnSelf = false;
+      if (!clickedOutsideCleanly) return;
+      // Evita fechar formulários de cadastro/edição ao arrastar seleção (Ctrl+C/Ctrl+V) ou clicar fora por engano
+      if (backdrop.querySelector('#book-form, #author-profile-form, #challenge-form')) return;
+      closeModal();
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !backdrop.classList.contains('hidden')) {
-        closeModal();
+      if (e.key !== 'Escape' || backdrop.classList.contains('hidden')) return;
+      const openDd = backdrop.querySelector('.combobox-dropdown:not(.hidden)');
+      if (openDd) {
+        openDd.classList.add('hidden');
+        return;
       }
+      if (backdrop.querySelector('#book-form, #author-profile-form, #challenge-form')) return;
+      closeModal();
     });
 
     window.addEventListener('resize', () => {

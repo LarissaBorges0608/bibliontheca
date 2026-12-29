@@ -813,7 +813,10 @@ window.LibApp.WorldMap = (function () {
           pick(matches[0].name);
         }
       } else if (e.key === 'Escape') {
-        dropdownEl.classList.add('hidden');
+        if (!dropdownEl.classList.contains('hidden')) {
+          e.stopPropagation();
+          dropdownEl.classList.add('hidden');
+        }
       }
     });
 

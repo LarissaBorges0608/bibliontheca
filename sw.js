@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229aa';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229ab';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ const CORE_ASSETS = [
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229g',
   './js/charts.js?v=20261229',
-  './js/world-map.js?v=20261229aa',
+  './js/world-map.js?v=20261229ab',
   './js/raffle-jar.js?v=20261229',
   './js/views-home.js?v=20261229y',
   './js/views-catalog.js?v=20261229v',
@@ -42,7 +42,7 @@ const CORE_ASSETS = [
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229aa'
+  './js/app.js?v=20261229ab'
 ];
 
 self.addEventListener('install', event => {

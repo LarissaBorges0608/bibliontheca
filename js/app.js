@@ -302,9 +302,15 @@ window.LibApp.App = (function () {
       }
       const allPartnersInBook = [...(newlyCreatedPartners || []), ...(bookPayload.readingPartners || [])].filter(Boolean);
       if (allPartnersInBook.length > 0) {
-        const mergedP = [...new Set([...state.readingPartners, ...allPartnersInBook])];
-        state.readingPartners = mergedP;
-        Storage.saveReadingPartners(mergedP);
+        const existingMap = new Map(state.readingPartners.map(p => [M.normalizePartnerEntry(p).name.toLowerCase(), M.normalizePartnerEntry(p)]));
+        allPartnersInBook.forEach(name => {
+          const clean = String(name).trim();
+          if (clean && !existingMap.has(clean.toLowerCase())) {
+            existingMap.set(clean.toLowerCase(), M.normalizePartnerEntry(clean));
+          }
+        });
+        state.readingPartners = [...existingMap.values()];
+        Storage.saveReadingPartners(state.readingPartners);
       }
       if (isEdit) {
         state.books = state.books.map(b => (b.id === bookPayload.id ? bookPayload : b));
@@ -416,7 +422,14 @@ window.LibApp.App = (function () {
 
       const allNewPartners = [...(newlyCreatedPartners || []), ...(metaPatch.readingPartners || [])].filter(Boolean);
       if (allNewPartners.length > 0) {
-        state.readingPartners = [...new Set([...state.readingPartners, ...allNewPartners])];
+        const existingMap = new Map(state.readingPartners.map(p => [M.normalizePartnerEntry(p).name.toLowerCase(), M.normalizePartnerEntry(p)]));
+        allNewPartners.forEach(name => {
+          const clean = String(name).trim();
+          if (clean && !existingMap.has(clean.toLowerCase())) {
+            existingMap.set(clean.toLowerCase(), M.normalizePartnerEntry(clean));
+          }
+        });
+        state.readingPartners = [...existingMap.values()];
         Storage.saveReadingPartners(state.readingPartners);
       }
 
@@ -434,6 +447,140 @@ window.LibApp.App = (function () {
 
       renderActiveView();
       showToast(applyToVolumes ? 'Configurações da saga aplicadas a todos os volumes!' : 'Configurações da saga salvas!');
+    },
+
+    // ---- Gerenciamento de Clubes & Parceiros de Leitura ----
+    openPartnersManager() {
+      window.LibApp.ViewTools.setSeriesSubTab('partners');
+      actions.navigate('series');
+    },
+
+    saveReadingPartner(partnerObj, oldName) {
+      const normalized = M.normalizePartnerEntry(partnerObj);
+      if (!normalized.name) return;
+      const oldKey = oldName ? oldName.trim().toLowerCase() : null;
+      const newKey = normalized.name.toLowerCase();
+
+      const map = new Map(state.readingPartners.map(p => {
+        const np = M.normalizePartnerEntry(p);
+        return [np.name.toLowerCase(), np];
+      }));
+      if (oldKey && oldKey !== newKey) map.delete(oldKey);
+      map.set(newKey, normalized);
+      state.readingPartners = [...map.values()];
+      Storage.saveReadingPartners(state.readingPartners);
+
+      // Se renomeou uma pessoa/clube, atualiza automaticamente em todos os livros e sagas
+      if (oldName && oldName !== normalized.name) {
+        state.books = state.books.map(b => {
+          if (!(b.readingPartners || []).includes(oldName)) return b;
+          return {
+            ...b,
+            readingPartners: [...new Set(b.readingPartners.map(x => (x === oldName ? normalized.name : x)))]
+          };
+        });
+        Storage.saveBooks(state.books);
+
+        const nextMeta = { ...state.seriesMeta };
+        Object.keys(nextMeta).forEach(k => {
+          if (nextMeta[k] && Array.isArray(nextMeta[k].readingPartners) && nextMeta[k].readingPartners.includes(oldName)) {
+            nextMeta[k] = {
+              ...nextMeta[k],
+              readingPartners: [...new Set(nextMeta[k].readingPartners.map(x => (x === oldName ? normalized.name : x)))]
+            };
+          }
+        });
+        state.seriesMeta = nextMeta;
+        Storage.saveSeriesMeta(state.seriesMeta);
+      }
+
+      renderActiveView();
+      showToast(oldName ? `"${normalized.name}" atualizado!` : `"${normalized.name}" adicionado aos Clubes & Parceiros!`);
+    },
+
+    deleteReadingPartner(partnerName) {
+      const key = (partnerName || '').trim().toLowerCase();
+      state.readingPartners = state.readingPartners
+        .map(M.normalizePartnerEntry)
+        .filter(p => p.name.toLowerCase() !== key);
+      Storage.saveReadingPartners(state.readingPartners);
+
+      state.books = state.books.map(b => {
+        if (!(b.readingPartners || []).some(x => x.toLowerCase() === key)) return b;
+        const remaining = b.readingPartners.filter(x => x.toLowerCase() !== key);
+        return {
+          ...b,
+          readingPartners: remaining,
+          readingMode: remaining.length > 0 ? 'shared' : 'individual'
+        };
+      });
+      Storage.saveBooks(state.books);
+
+      const nextMeta = { ...state.seriesMeta };
+      Object.keys(nextMeta).forEach(k => {
+        if (nextMeta[k] && Array.isArray(nextMeta[k].readingPartners)) {
+          const remaining = nextMeta[k].readingPartners.filter(x => x.toLowerCase() !== key);
+          nextMeta[k] = {
+            ...nextMeta[k],
+            readingPartners: remaining,
+            readingMode: remaining.length > 0 ? 'shared' : 'individual'
+          };
+        }
+      });
+      state.seriesMeta = nextMeta;
+      Storage.saveSeriesMeta(state.seriesMeta);
+
+      renderActiveView();
+      showToast(`"${partnerName}" removido.`);
+    },
+
+    linkPartnerToSeries(partnerName, seriesKey, add) {
+      const curMeta = (state.seriesMeta && state.seriesMeta[seriesKey]) || { releaseStatus: 'completed', nextVolumeYear: '' };
+      const curPartners = curMeta.readingPartners || [];
+      const nextPartners = add
+        ? [...new Set([...curPartners, partnerName])]
+        : curPartners.filter(x => x !== partnerName);
+
+      state.seriesMeta = {
+        ...state.seriesMeta,
+        [seriesKey]: {
+          ...curMeta,
+          readingPartners: nextPartners,
+          readingMode: nextPartners.length > 0 ? 'shared' : 'individual'
+        }
+      };
+      Storage.saveSeriesMeta(state.seriesMeta);
+
+      state.books = state.books.map(b => {
+        if (!b.seriesName || b.seriesName.trim().toLowerCase() !== seriesKey) return b;
+        const bp = b.readingPartners || [];
+        const nextBp = add ? [...new Set([...bp, partnerName])] : bp.filter(x => x !== partnerName);
+        return {
+          ...b,
+          readingPartners: nextBp,
+          readingMode: nextBp.length > 0 ? 'shared' : 'individual'
+        };
+      });
+      Storage.saveBooks(state.books);
+
+      renderActiveView();
+      showToast(add ? `Saga vinculada a "${partnerName}"!` : `Saga desvinculada de "${partnerName}".`);
+    },
+
+    linkPartnerToBook(partnerName, bookId, add) {
+      state.books = state.books.map(b => {
+        if (b.id !== bookId) return b;
+        const bp = b.readingPartners || [];
+        const nextBp = add ? [...new Set([...bp, partnerName])] : bp.filter(x => x !== partnerName);
+        return {
+          ...b,
+          readingPartners: nextBp,
+          readingMode: nextBp.length > 0 ? 'shared' : 'individual'
+        };
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(add ? `Livro vinculado a "${partnerName}"!` : `Livro desvinculado de "${partnerName}".`);
     },
 
     addCustomCollection(name) {

@@ -16,11 +16,16 @@ window.LibApp.ViewTools = (function () {
   let upcomingFilter = 'all'; // 'all' | 'preordered' | 'watching'
   let showUpcomingForm = false;
 
-  let seriesSubTab = 'series'; // 'series' | 'universes' | 'authors' | 'collections'
+  let seriesSubTab = 'series'; // 'series' | 'universes' | 'collections' | 'partners' | 'authors'
   const seriesOrderMap = {}; // seriesKey -> 'reading' | 'publication' | 'recommended'
   let editingSeriesMetaKey = null;
+  let editingPartnerName = null;
   let seriesReadingModeFilter = 'all'; // 'all' | 'individual' | 'shared'
   let seriesPartnerFilter = 'all';
+
+  function setSeriesSubTab(tab) {
+    seriesSubTab = tab || 'series';
+  }
 
   const raffleFilters = {
     onlyStale: false,
@@ -819,11 +824,8 @@ window.LibApp.ViewTools = (function () {
   // ==========================================================
   function renderSeries(container, state, actions) {
     const rawGroups = M.groupSeries(state.books, state.seriesMeta, 'reading');
-    const allPartners = [...new Set([
-      ...(state.readingPartners || []),
-      ...state.books.flatMap(b => b.readingPartners || []),
-      ...Object.values(state.seriesMeta || {}).flatMap(m => (m && m.readingPartners) || [])
-    ])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const partnerObjects = M.getPartnerObjects(state.readingPartners, state.books, state.seriesMeta);
+    const allPartners = partnerObjects.map(p => p.name);
 
     function matchesReadingFilterForSeries(g) {
       const meta = (state.seriesMeta && state.seriesMeta[g.key]) || {};
@@ -871,8 +873,11 @@ window.LibApp.ViewTools = (function () {
         <button type="button" class="subtab-btn ${seriesSubTab === 'collections' ? 'active' : ''}" data-ser-tab="collections">
           ${icon('folder', 15)} Coleções Personalizadas (${collections.length})
         </button>
+        <button type="button" class="subtab-btn ${seriesSubTab === 'partners' ? 'active' : ''}" data-ser-tab="partners">
+          ${icon('users', 15)} Clubes & Parceiros (${partnerObjects.length})
+        </button>
         <button type="button" class="subtab-btn ${seriesSubTab === 'authors' ? 'active' : ''}" data-ser-tab="authors">
-          ${icon('users', 15)} Por Autor (${authors.length})
+          ${icon('user', 15)} Por Autor (${authors.length})
         </button>
       </div>
 
@@ -883,19 +888,25 @@ window.LibApp.ViewTools = (function () {
             <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
             <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Leituras Conjuntas</button>
           </div>
-          <label class="select-inline">
-            <span>Parceiro(a):</span>
-            <select class="form-select" id="flt-series-partner">
-              <option value="all">Todas as pessoas</option>
-              ${allPartners.map(p => `<option value="${M.escapeHtml(p)}" ${seriesPartnerFilter === p ? 'selected' : ''}>${M.escapeHtml(p)}</option>`).join('')}
-            </select>
-          </label>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+            <label class="select-inline">
+              <span>Parceiro / Clube:</span>
+              <select class="form-select" id="flt-series-partner">
+                <option value="all">Todas as pessoas e clubes</option>
+                ${partnerObjects.map(p => `<option value="${M.escapeHtml(p.name)}" ${seriesPartnerFilter === p.name ? 'selected' : ''}>${M.escapeHtml(p.name)} (${p.type === 'club' ? 'Clube' : 'Pessoa'})</option>`).join('')}
+              </select>
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-jump-partners-tab">
+              ${icon('users', 14)} Gerenciar Clubes & Parceiros
+            </button>
+          </div>
         </div>
       ` : ''}
 
       ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners) : ''}
       ${seriesSubTab === 'universes' ? renderUniversesTab(universes) : ''}
       ${seriesSubTab === 'collections' ? renderCollectionsTab(state, collections) : ''}
+      ${seriesSubTab === 'partners' ? renderPartnersTab(state, partnerObjects, rawGroups) : ''}
       ${seriesSubTab === 'authors' ? renderSeriesAuthorsTab(authors) : ''}
     `;
 
@@ -921,6 +932,94 @@ window.LibApp.ViewTools = (function () {
         renderSeries(container, state, actions);
       });
     }
+
+    const jumpPartnersBtn = container.querySelector('#btn-jump-partners-tab');
+    if (jumpPartnersBtn) {
+      jumpPartnersBtn.addEventListener('click', () => {
+        seriesSubTab = 'partners';
+        renderSeries(container, state, actions);
+      });
+    }
+
+    // ---- Bindings da sub-aba Clubes & Parceiros ----
+    const newPartnerForm = container.querySelector('#new-partner-form');
+    if (newPartnerForm) {
+      newPartnerForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(newPartnerForm);
+        const name = String(fd.get('partnerName') || '').trim();
+        if (!name) return;
+        actions.saveReadingPartner({
+          id: M.generateId('prt_'),
+          name,
+          type: fd.get('partnerType') === 'club' ? 'club' : 'person',
+          notes: String(fd.get('partnerNotes') || '').trim()
+        }, null);
+      });
+    }
+
+    container.querySelectorAll('[data-edit-partner]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.editPartner;
+        editingPartnerName = editingPartnerName === name ? null : name;
+        renderSeries(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-save-partner-form]').forEach(form => {
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const oldName = form.dataset.savePartnerForm;
+        const fd = new FormData(form);
+        const newName = String(fd.get('partnerName') || oldName).trim();
+        if (!newName) return;
+        actions.saveReadingPartner({
+          name: newName,
+          type: fd.get('partnerType') === 'club' ? 'club' : 'person',
+          notes: String(fd.get('partnerNotes') || '').trim()
+        }, oldName);
+        editingPartnerName = null;
+      });
+    });
+
+    container.querySelectorAll('[data-del-partner]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.delPartner;
+        if (window.confirm(`Remover "${name}" dos seus clubes/parceiros? Os livros e sagas continuam intactos no acervo.`)) {
+          actions.deleteReadingPartner(name);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-link-partner-series]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        if (!sel.value) return;
+        actions.linkPartnerToSeries(sel.dataset.linkPartnerSeries, sel.value, true);
+      });
+    });
+
+    container.querySelectorAll('[data-unlink-partner-series]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const [partnerName, seriesKey] = btn.dataset.unlinkPartnerSeries.split('||');
+        actions.linkPartnerToSeries(partnerName, seriesKey, false);
+      });
+    });
+
+    container.querySelectorAll('[data-link-partner-book]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        if (!sel.value) return;
+        actions.linkPartnerToBook(sel.dataset.linkPartnerBook, sel.value, true);
+      });
+    });
+
+    container.querySelectorAll('[data-unlink-partner-book]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const [partnerName, bookId] = btn.dataset.unlinkPartnerBook.split('||');
+        actions.linkPartnerToBook(partnerName, bookId, false);
+      });
+    });
 
     container.querySelector('#series-add-book').addEventListener('click', () => {
       actions.openAddBook({ seriesType: 'trilogy' });
@@ -1041,7 +1140,7 @@ window.LibApp.ViewTools = (function () {
     // Card & Slot Clicks
     container.querySelectorAll('[data-open-book]').forEach(el => {
       el.addEventListener('click', e => {
-        if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]')) return;
+        if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]') || e.target.closest('[data-unlink-partner-book]')) return;
         actions.openBookDetail(el.dataset.openBook);
       });
     });
@@ -1399,6 +1498,168 @@ window.LibApp.ViewTools = (function () {
     `;
   }
 
+  function renderPartnersTab(state, partnerObjects, allSeriesGroups) {
+    const activeBooks = state.books.filter(b => !M.isFormer(b)).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+
+    return `
+      <form class="panel" id="new-partner-form" style="margin-bottom:20px">
+        <div class="panel-header" style="margin-bottom:12px">
+          <h2 class="panel-title">${icon('users', 18)} Cadastrar Novo Parceiro ou Clube do Livro</h2>
+        </div>
+        <div class="form-grid form-grid-3">
+          <div class="form-group">
+            <label class="form-label" for="np-name">Nome da pessoa ou clube *</label>
+            <input class="form-input" id="np-name" name="partnerName" required placeholder="Ex.: José, Clube de Fantasia..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="np-type">Tipo</label>
+            <select class="form-select" id="np-type" name="partnerType">
+              <option value="person">Pessoa / Amigo(a)</option>
+              <option value="club">Clube do Livro / Grupo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="np-notes">Observação (opcional)</label>
+            <input class="form-input" id="np-notes" name="partnerNotes" placeholder="Ex.: Encontros mensais, dupla de fantasia..." />
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:flex-end">
+          <button type="submit" class="btn btn-primary btn-sm">${icon('plus', 15)} Adicionar Parceiro / Clube</button>
+        </div>
+      </form>
+
+      ${partnerObjects.length === 0 ? `
+        <div class="empty-state">
+          ${icon('users', 36)}
+          <h3>Nenhum clube ou parceiro de leitura cadastrado</h3>
+          <p>Cadastre amigos ou clubes do livro acima para vincular facilmente sagas inteiras e livros únicos lidos em conjunto.</p>
+        </div>
+      ` : `
+        <div class="series-list">
+          ${partnerObjects.map(p => {
+            const isClub = p.type === 'club';
+            const isEditing = editingPartnerName === p.name;
+
+            // Sagas vinculadas a este parceiro/clube
+            const linkedSeries = allSeriesGroups.filter(g => {
+              const smeta = (state.seriesMeta && state.seriesMeta[g.key]) || {};
+              const inMeta = smeta.readingMode === 'shared' && (smeta.readingPartners || []).includes(p.name);
+              const inAnyVol = g.books.some(b => b.readingMode === 'shared' && (b.readingPartners || []).includes(p.name));
+              return inMeta || inAnyVol;
+            });
+            const linkedSeriesKeys = new Set(linkedSeries.map(g => g.key));
+            const availableSeries = allSeriesGroups.filter(g => !linkedSeriesKeys.has(g.key));
+
+            // Todos os livros vinculados (separando livros únicos e volumes de saga)
+            const linkedBooks = activeBooks.filter(b => b.readingMode === 'shared' && (b.readingPartners || []).includes(p.name));
+            const standaloneLinked = linkedBooks.filter(b => !b.seriesName || b.seriesType === 'standalone');
+            const seriesVolLinked = linkedBooks.filter(b => b.seriesName && b.seriesType !== 'standalone');
+            const linkedBookIds = new Set(linkedBooks.map(b => b.id));
+            const availableBooks = activeBooks.filter(b => !linkedBookIds.has(b.id));
+
+            return `
+              <article class="series-card">
+                <div class="series-header">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:5px">
+                      <span class="badge badge-shared">${icon(isClub ? 'users' : 'user', 12)} ${isClub ? 'Clube do Livro / Grupo' : 'Parceiro(a) de Leitura'}</span>
+                      <span class="table-meta">${linkedSeries.length} saga(s) • ${linkedBooks.length} livro(s) no total</span>
+                    </div>
+                    <h2 style="font-size:1.35rem">${M.escapeHtml(p.name)}</h2>
+                    ${p.notes ? `<div class="text-secondary" style="font-size:0.86rem;margin-top:3px">${M.escapeHtml(p.notes)}</div>` : ''}
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-xs" data-edit-partner="${M.escapeHtml(p.name)}">
+                      ${icon('edit', 12)} Editar
+                    </button>
+                    <button type="button" class="btn btn-danger btn-xs" data-del-partner="${M.escapeHtml(p.name)}" title="Excluir parceiro/clube">
+                      ${icon('trash', 13)}
+                    </button>
+                  </div>
+                </div>
+
+                ${isEditing ? `
+                  <form class="series-meta-editor" data-save-partner-form="${M.escapeHtml(p.name)}" style="grid-template-columns:1fr 1fr 1fr auto">
+                    <div class="form-group">
+                      <label class="form-label">Nome</label>
+                      <input class="form-input" name="partnerName" required value="${M.escapeHtml(p.name)}" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Tipo</label>
+                      <select class="form-select" name="partnerType">
+                        <option value="person" ${!isClub ? 'selected' : ''}>Pessoa / Amigo(a)</option>
+                        <option value="club" ${isClub ? 'selected' : ''}>Clube do Livro / Grupo</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Observação</label>
+                      <input class="form-input" name="partnerNotes" value="${M.escapeHtml(p.notes)}" />
+                    </div>
+                    <div style="display:flex;align-items:flex-end">
+                      <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar</button>
+                    </div>
+                  </form>
+                ` : ''}
+
+                <!-- Ações rápidas: vincular saga inteira OU livro único/volume -->
+                <div style="display:flex;flex-wrap:wrap;gap:10px;padding:12px;border-radius:10px;background:var(--bg-surface-alt);border:1px solid var(--border);margin-bottom:16px">
+                  <div style="flex:1;min-width:210px">
+                    <label class="form-label" style="display:block;margin-bottom:4px">Vincular saga inteira com ${M.escapeHtml(p.name)}</label>
+                    <select class="form-select" style="width:100%;font-size:0.83rem" data-link-partner-series="${M.escapeHtml(p.name)}" ${availableSeries.length === 0 ? 'disabled' : ''}>
+                      <option value="">${availableSeries.length === 0 ? 'Todas as sagas já estão vinculadas' : '+ Escolher saga inteira...'}</option>
+                      ${availableSeries.map(g => `<option value="${M.escapeHtml(g.key)}">${M.escapeHtml(g.name)} (${g.author || ''})</option>`).join('')}
+                    </select>
+                  </div>
+                  <div style="flex:1;min-width:210px">
+                    <label class="form-label" style="display:block;margin-bottom:4px">Vincular livro único ou volume específico</label>
+                    <select class="form-select" style="width:100%;font-size:0.83rem" data-link-partner-book="${M.escapeHtml(p.name)}" ${availableBooks.length === 0 ? 'disabled' : ''}>
+                      <option value="">${availableBooks.length === 0 ? 'Todos os livros já estão vinculados' : '+ Escolher livro único ou volume...'}</option>
+                      ${availableBooks.map(b => `<option value="${b.id}">${M.escapeHtml(b.title)}${b.seriesName ? ` (${M.escapeHtml(b.seriesName)})` : ' (Volume único)'}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Sagas Compartilhadas -->
+                <div style="margin-bottom:14px">
+                  <div class="detail-field-label" style="margin-bottom:8px">${icon('layers', 12)} Sagas em conjunto (${linkedSeries.length})</div>
+                  ${linkedSeries.length === 0 ? `<p class="text-muted" style="font-size:0.83rem;margin:0">Nenhuma saga vinculada ainda.</p>` : `
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      ${linkedSeries.map(g => `
+                        <div class="partner-linked-pill">
+                          <span><strong>${M.escapeHtml(g.name)}</strong> (${g.readCount}/${g.expectedTotal} lidos)</span>
+                          <button type="button" class="icon-btn" style="width:22px;height:22px" title="Desvincular saga inteira" data-unlink-partner-series="${M.escapeHtml(p.name)}||${M.escapeHtml(g.key)}">${icon('x', 11)}</button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+
+                <!-- Livros Únicos e Volumes Vinculados -->
+                <div>
+                  <div class="detail-field-label" style="margin-bottom:8px">${icon('book', 12)} Livros únicos (${standaloneLinked.length}) e volumes de saga (${seriesVolLinked.length})</div>
+                  ${linkedBooks.length === 0 ? `<p class="text-muted" style="font-size:0.83rem;margin:0">Nenhum livro vinculado ainda.</p>` : `
+                    <div class="series-slots">
+                      ${linkedBooks.map(b => `
+                        <div class="volume-slot" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                            <span class="badge badge-${b.status}">${M.getStatusMeta(b.status).shortLabel}</span>
+                            <button type="button" class="icon-btn" style="width:24px;height:24px" title="Remover ${M.escapeHtml(p.name)} deste livro" data-unlink-partner-book="${M.escapeHtml(p.name)}||${b.id}">${icon('x', 12)}</button>
+                          </div>
+                          <div style="font-family:var(--font-serif);font-weight:700;font-size:0.94rem">${M.escapeHtml(b.title)}</div>
+                          <div class="table-meta">${b.seriesName ? `${M.escapeHtml(b.seriesName)}${b.volumeNumber !== null ? ` #${b.volumeNumber}` : ''}` : 'Volume único'} • ${M.escapeHtml(b.author)}</div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+  }
+
   function renderSeriesAuthorsTab(authors) {
     return `
       <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
@@ -1432,6 +1693,7 @@ window.LibApp.ViewTools = (function () {
   }
 
   return {
+    setSeriesSubTab,
     renderWishlistAndStale,
     renderUpcoming,
     renderRaffle,

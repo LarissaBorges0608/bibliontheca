@@ -109,7 +109,7 @@ window.LibApp.ViewCatalog = (function () {
     const languages = [...new Set(books.map(b => b.language).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const seriesNames = [...new Set(books.map(b => b.seriesName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const collectionNames = [...new Set([...(state.collections || []), ...books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const partnerNames = [...new Set([...(state.readingPartners || []), ...books.flatMap(b => b.readingPartners || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const partnerNames = M.getPartnerNames(state.readingPartners, books, state.seriesMeta);
     const viewMode = state.prefs.catalogViewMode || 'table';
     const filtered = applyFilters(books);
 
@@ -128,6 +128,7 @@ window.LibApp.ViewCatalog = (function () {
           <p class="page-subtitle">Busca instantânea e filtros combináveis em toda a coleção (${books.length} registros).</p>
         </div>
         <div class="page-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-manage-partners-cat">${icon('users', 15)} Clubes & Parceiros</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">${icon('download', 15)} Exportar CSV</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">${icon('download', 15)} Exportar JSON</button>
           <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer">
@@ -308,6 +309,9 @@ window.LibApp.ViewCatalog = (function () {
         actions.updatePrefs({ catalogViewMode: btn.dataset.catView });
       });
     });
+
+    const catPartnersBtn = container.querySelector('#btn-manage-partners-cat');
+    if (catPartnersBtn) catPartnersBtn.addEventListener('click', () => actions.openPartnersManager());
 
     // Export / Import / Reset Demo
     container.querySelector('#btn-export-json').addEventListener('click', () => {

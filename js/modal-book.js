@@ -333,7 +333,7 @@ window.LibApp.ModalBook = (function () {
     const existingGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...allBooks.map(b => b.genre).filter(Boolean)])].sort();
     const existingPublishers = [...new Set(allBooks.map(b => b.publisher).filter(Boolean))].sort();
     const knownCollections = [...new Set([...(allCollections || []), ...(data.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const knownPartners = [...new Set([...(readingPartnersList || []), ...allBooks.flatMap(b => b.readingPartners || []), ...(data.readingPartners || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const knownPartners = M.getPartnerNames(readingPartnersList, allBooks, null);
     let registeredAuthors = M.getRegisteredAuthors(allBooks, authorsMeta);
     const worldCountries = window.LibApp.WorldMap ? window.LibApp.WorldMap.getAllCountryNames() : ['Brasil', 'Estados Unidos', 'Reino Unido', 'Japão'];
 

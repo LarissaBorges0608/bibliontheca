@@ -116,6 +116,50 @@ window.LibApp.Models = (function () {
     { id: 'shared', label: 'Leitura Conjunta (em grupo/dupla)' }
   ];
 
+  function normalizePartnerEntry(item) {
+    if (typeof item === 'string') {
+      const name = item.trim();
+      const looksLikeClub = /clube|grupo|leitura|book\s*club/i.test(name);
+      return {
+        id: 'prt_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
+        name,
+        type: looksLikeClub ? 'club' : 'person',
+        notes: ''
+      };
+    }
+    const name = String((item && item.name) || '').trim();
+    return {
+      id: (item && item.id) || ('prt_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_')),
+      name,
+      type: item && item.type === 'club' ? 'club' : 'person',
+      notes: String((item && item.notes) || '').trim()
+    };
+  }
+
+  function getPartnerObjects(readingPartners, books, seriesMeta) {
+    const map = new Map();
+    (readingPartners || []).forEach(raw => {
+      const p = normalizePartnerEntry(raw);
+      if (!p.name) return;
+      map.set(p.name.toLowerCase(), p);
+    });
+    const extraNames = [
+      ...(books || []).flatMap(b => b.readingPartners || []),
+      ...Object.values(seriesMeta || {}).flatMap(m => (m && m.readingPartners) || [])
+    ];
+    extraNames.forEach(n => {
+      const clean = String(n || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) map.set(key, normalizePartnerEntry(clean));
+    });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  function getPartnerNames(readingPartners, books, seriesMeta) {
+    return getPartnerObjects(readingPartners, books, seriesMeta).map(p => p.name);
+  }
+
   function formatReadingBadgeText(readingMode, partners, isRead) {
     if (readingMode !== 'shared') return '';
     const list = Array.isArray(partners) ? partners.filter(Boolean) : [];
@@ -908,6 +952,9 @@ window.LibApp.Models = (function () {
     LANGUAGE_SUGGESTIONS,
     COLOR_PRESETS,
     COLOR_FAMILIES,
+    normalizePartnerEntry,
+    getPartnerObjects,
+    getPartnerNames,
     formatReadingBadgeText,
     addDurationToDate,
     getStatusMeta,

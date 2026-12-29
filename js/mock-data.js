@@ -95,6 +95,8 @@ window.LibApp.MockData = [
     collections: ['Livros de outono'],
     acquisitionDate: '2024-09-22',
     acquisitionSource: 'book_club_box',
+    readingMode: 'shared',
+    readingPartners: ['Clube Dark Academia'],
     price: 62.0,
     purchaseLocation: 'Clube TAG Curadoria',
     specialEdition: false,
@@ -610,9 +612,9 @@ window.LibApp.MockSeriesMeta = {
 };
 
 window.LibApp.MockReadingPartners = [
-  'José',
-  'Mariana',
-  'Clube Dark Academia'
+  { id: 'prt_jose', name: 'José', type: 'person', notes: 'Lendo juntos A Terra Partida e sagas de fantasia.' },
+  { id: 'prt_mariana', name: 'Mariana', type: 'person', notes: 'Parceira de leituras de fantasia e literatura brasileira.' },
+  { id: 'prt_clube_da', name: 'Clube Dark Academia', type: 'club', notes: 'Clube mensal de leitura em grupo (encontros no último sábado do mês).' }
 ];
 
 window.LibApp.MockCollections = [

@@ -267,14 +267,15 @@ window.LibApp.Storage = (function () {
     try {
       const raw = localStorage.getItem(KEYS.PARTNERS);
       if (!raw) {
-        const seeded = [...(window.LibApp.MockReadingPartners || [])];
+        const seeded = (window.LibApp.MockReadingPartners || []).map(window.LibApp.Models.normalizePartnerEntry);
         saveReadingPartners(seeded);
         return seeded;
       }
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [...(window.LibApp.MockReadingPartners || [])];
+      if (!Array.isArray(parsed)) throw new Error('Invalid partners');
+      return parsed.map(window.LibApp.Models.normalizePartnerEntry).filter(p => p.name);
     } catch {
-      return [...(window.LibApp.MockReadingPartners || [])];
+      return (window.LibApp.MockReadingPartners || []).map(window.LibApp.Models.normalizePartnerEntry);
     }
   }
 

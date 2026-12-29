@@ -3014,3 +3014,14 @@ h1, h2, h3 {
   background: rgba(201, 162, 39, 0.16);
   color: #e2bd4a;
 }
+
+.partner-linked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-strong);
+  font-size: 0.82rem;
+}

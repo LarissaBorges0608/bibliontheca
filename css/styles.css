@@ -5739,3 +5739,211 @@ h1, h2, h3 {
   cursor: not-allowed;
   pointer-events: none;
 }
+
+/* ============================================================
+   MODO KINDLE (E-INK DARK) — ACERVO DIGITAL (DARK ACADEMIA)
+   ============================================================ */
+
+.kindle-mode-toggle {
+  border: 1px solid rgba(197, 160, 89, 0.55);
+  background: var(--bg-surface);
+}
+
+.kindle-mode-toggle .seg-btn.active {
+  background: rgba(197, 160, 89, 0.16);
+  color: #c5a059;
+  box-shadow: inset 0 0 0 1px rgba(197, 160, 89, 0.42);
+}
+
+.kindle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(174px, 1fr));
+  gap: 28px 22px;
+  align-items: start;
+}
+
+@media (max-width: 520px) {
+  .kindle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+}
+
+.kindle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kindle-card:hover {
+  transform: translateY(-4px);
+}
+
+/* Moldura minimalista do e-reader em carvão/preto fosco */
+.kindle-frame {
+  background: linear-gradient(165deg, #211e1b 0%, #151311 60%, #100e0c 100%);
+  border: 1.5px solid #2e2924;
+  border-radius: 15px;
+  padding: 10px 10px 0 10px;
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kindle-card:hover .kindle-frame {
+  border-color: #c5a059;
+  box-shadow:
+    0 16px 32px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(197, 160, 89, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Tela interna E-ink Dark */
+.kindle-screen {
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #0b0a09;
+  background: #23211e;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+}
+
+.kindle-screen-cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #262421;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kindle-screen-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(100%) contrast(1.06) brightness(0.92);
+}
+
+.kindle-placeholder-icon {
+  color: rgba(215, 210, 200, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Barra fina de status E-ink dentro da tela, logo abaixo da capa */
+.kindle-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 5px 7px;
+  background: #d6d2c9;
+  border-top: 1px solid #b5b0a5;
+  color: #1c1917;
+}
+
+.kindle-progress-track {
+  flex: 1;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.18);
+  overflow: hidden;
+}
+
+.kindle-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #3d352e;
+  transition: width 0.25s ease;
+}
+
+.kindle-status-bar.is-done .kindle-progress-fill {
+  background: #9a783a;
+}
+
+.kindle-status-text {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #24201c;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kindle-status-bar.is-done .kindle-status-text {
+  color: #5c441c;
+}
+
+/* Queixo inferior do Kindle com palavra em baixo-relevo */
+.kindle-chin {
+  height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(226, 214, 194, 0.28);
+  user-select: none;
+  text-transform: lowercase;
+}
+
+/* Informações abaixo da moldura (fora do Kindle) */
+.kindle-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 2px;
+  flex: 1;
+}
+
+.kindle-card-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.94rem;
+  line-height: 1.26;
+  color: #e6d5b8;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.52em;
+}
+
+[data-theme="light"] .kindle-card-title {
+  color: var(--text-primary);
+}
+
+.kindle-card-author {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kindle-format-tag-row {
+  margin-top: 3px;
+}
+
+.kindle-format-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(197, 160, 89, 0.55);
+  background: rgba(197, 160, 89, 0.08);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

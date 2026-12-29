@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229e';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229f';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261229c',
+  './css/styles.css?v=20261229f',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -22,14 +22,14 @@ const CORE_ASSETS = [
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20261228b',
   './js/supabase-sync.js?v=20261229e',
-  './js/storage.js?v=20261229e',
+  './js/storage.js?v=20261229f',
   './js/amazon-import.js?v=20261229',
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229',
   './js/charts.js?v=20261229',
   './js/world-map.js?v=20261229',
   './js/raffle-jar.js?v=20261229',
-  './js/views-home.js?v=20261229b',
+  './js/views-home.js?v=20261229f',
   './js/views-catalog.js?v=20261229e',
   './js/views-tools.js?v=20261229',
   './js/views-authors.js?v=20261229',

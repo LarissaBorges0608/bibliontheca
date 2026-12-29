@@ -168,6 +168,7 @@ window.LibApp.Storage = (function () {
     shelfSort: 'rainbow',      // 'rainbow' | 'author' | 'title' | 'genre' | 'series' | 'pages' | 'manual'
     shelfFormatFilter: 'all',  // subfiltro dentro da Estante Física
     digitalFormatFilter: 'all',// subfiltro dentro do Acervo Digital
+    digitalViewMode: 'kindle', // 'kindle' (Modo Kindle E-ink Dark) | 'normal' (Capas Normais)
     shelfOnlyFavorites: false,
     readViewMode: 'grid',      // 'grid' | 'shelf'
     readFormatFilter: 'all',   // 'all' | 'physical' | 'digital'

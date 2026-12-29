@@ -189,6 +189,7 @@ window.LibApp.ViewHome = (function () {
     const digAudioCount = digitalBooks.filter(b => (b.formats || []).includes('audiobook')).length;
 
     const { shelfViewMode, shelfSort, shelfOnlyFavorites } = state.prefs;
+    const digitalViewMode = state.prefs.digitalViewMode === 'normal' ? 'normal' : 'kindle';
     const activeSubFilter = shelfSpace === 'digital'
       ? (state.prefs.digitalFormatFilter || 'all')
       : (state.prefs.shelfFormatFilter || 'all');
@@ -202,8 +203,96 @@ window.LibApp.ViewHome = (function () {
 
     const perShelf = computeShelfChunkSize(shelfViewMode);
     const rows = [];
-    for (let i = 0; i < ordered.length; i += perShelf) {
-      rows.push(ordered.slice(i, i + perShelf));
+    if (shelfSpace === 'physical') {
+      for (let i = 0; i < ordered.length; i += perShelf) {
+        rows.push(ordered.slice(i, i + perShelf));
+      }
+    }
+
+    function getDigitalKindleTag(book) {
+      const fmts = book.formats || [];
+      if (fmts.includes('digital_kindle')) return 'Digital • Kindle';
+      if (fmts.includes('digital_epub')) return 'Digital • EPUB';
+      if (fmts.includes('digital_pdf')) return 'Digital • PDF';
+      if (fmts.includes('audiobook')) return 'Digital • Áudio';
+      return 'Digital • Kindle';
+    }
+
+    function getDigitalStatusInfo(book) {
+      if (book.status === 'read') {
+        return { pct: 100, label: '100% • CONCLUÍDO', done: true };
+      }
+      if (book.status === 'abandoned') {
+        return { pct: 0, label: 'ABANDONADO', done: false };
+      }
+      return { pct: 0, label: '0% lido', done: false };
+    }
+
+    function renderKindleCard(book) {
+      const st = getDigitalStatusInfo(book);
+      const tagLabel = getDigitalKindleTag(book);
+      return `
+        <article class="kindle-card" data-open-book="${book.id}">
+          <div class="kindle-frame">
+            <div class="kindle-screen">
+              <div class="kindle-screen-cover ${book.coverUrl ? 'has-cover-img' : 'is-placeholder'}">
+                ${book.coverUrl
+                  ? `<img src="${M.escapeHtml(book.coverUrl)}" alt="Capa de ${M.escapeHtml(book.title)}" loading="lazy" />`
+                  : `<span class="kindle-placeholder-icon" aria-hidden="true">${icon('bookOpen', 26)}</span>`}
+              </div>
+              <div class="kindle-status-bar ${st.done ? 'is-done' : ''}">
+                <div class="kindle-progress-track" aria-hidden="true">
+                  <div class="kindle-progress-fill" style="width:${st.pct}%"></div>
+                </div>
+                <span class="kindle-status-text">${M.escapeHtml(st.label)}</span>
+              </div>
+            </div>
+            <div class="kindle-chin" aria-hidden="true">kindle</div>
+          </div>
+
+          <div class="kindle-card-meta">
+            <h3 class="kindle-card-title" title="${M.escapeHtml(book.title)}">${M.escapeHtml(book.title)}</h3>
+            <div class="kindle-card-author" title="${M.escapeHtml(book.author)}">${M.escapeHtml(book.author)}</div>
+            <div class="read-card-rating-row">
+              ${renderCleanGoldStars(book.rating)}
+              <button type="button" class="read-meta-fav-btn ${book.favorite ? 'active' : ''}" data-toggle-fav-id="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
+                ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
+              </button>
+            </div>
+            <div class="kindle-format-tag-row">
+              <span class="kindle-format-tag">${M.escapeHtml(tagLabel)}</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderDigitalNormalCard(book) {
+      const bg = book.spineColor || '#2a211b';
+      const fg = M.getContrastText(bg);
+      const tagLabel = getDigitalKindleTag(book);
+      return `
+        <article class="read-cover-card" data-open-book="${book.id}">
+          <div class="read-card-cover ${book.coverUrl ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg};color:${fg}">
+            ${book.coverUrl
+              ? `<img src="${M.escapeHtml(book.coverUrl)}" alt="Capa de ${M.escapeHtml(book.title)}" loading="lazy" />`
+              : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 24)}</span>`}
+          </div>
+          <div class="read-card-meta">
+            <h3 class="read-card-title" title="${M.escapeHtml(book.title)}">${M.escapeHtml(book.title)}</h3>
+            <div class="read-card-author" title="${M.escapeHtml(book.author)}">${M.escapeHtml(book.author)}</div>
+            <div class="read-card-rating-row">
+              ${renderCleanGoldStars(book.rating)}
+              <button type="button" class="read-meta-fav-btn ${book.favorite ? 'active' : ''}" data-toggle-fav-id="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
+                ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
+              </button>
+            </div>
+            <div class="kindle-format-tag-row">
+              <span class="kindle-format-tag">${M.escapeHtml(tagLabel)}</span>
+            </div>
+          </div>
+        </article>
+      `;
     }
 
     container.innerHTML = `
@@ -357,20 +446,31 @@ window.LibApp.ViewHome = (function () {
             </select>
           </label>
 
-          <div class="segmented-group" role="group" aria-label="Modo de visualização">
-            <button type="button" class="seg-btn ${shelfViewMode === 'spine' ? 'active' : ''}" data-shelf-mode="spine" title="Lombada colorida minimalista">
-              ${icon('spineMode', 15)} Lombadas
-            </button>
-            <button type="button" class="seg-btn ${shelfViewMode === 'cover' ? 'active' : ''}" data-shelf-mode="cover" title="Mostrar capas dos livros">
-              ${icon('coverMode', 15)} Capas
-            </button>
-          </div>
+          ${shelfSpace === 'digital' ? `
+            <div class="segmented-group kindle-mode-toggle" role="group" aria-label="Modo de visualização dos livros digitais">
+              <button type="button" class="seg-btn ${digitalViewMode === 'normal' ? 'active' : ''}" data-digital-view="normal" title="Grade limpa com capas coloridas">
+                ${icon('grid', 14)} Capas Normais
+              </button>
+              <button type="button" class="seg-btn ${digitalViewMode === 'kindle' ? 'active' : ''}" data-digital-view="kindle" title="Moldura Kindle E-ink Dark">
+                ${icon('tablet', 14)} Modo Kindle
+              </button>
+            </div>
+          ` : `
+            <div class="segmented-group" role="group" aria-label="Modo de visualização">
+              <button type="button" class="seg-btn ${shelfViewMode === 'spine' ? 'active' : ''}" data-shelf-mode="spine" title="Lombada colorida minimalista">
+                ${icon('spineMode', 15)} Lombadas
+              </button>
+              <button type="button" class="seg-btn ${shelfViewMode === 'cover' ? 'active' : ''}" data-shelf-mode="cover" title="Mostrar capas dos livros">
+                ${icon('coverMode', 15)} Capas
+              </button>
+            </div>
+          `}
 
           <button type="button" class="toggle-chip fav-filter-chip ${shelfOnlyFavorites ? 'active' : ''}" id="btn-shelf-only-fav">
             ${icon(shelfOnlyFavorites ? 'heartFilled' : 'heart', 13)} Favoritados (${activeFavCount})
           </button>
 
-          ${shelfViewMode === 'spine' ? `
+          ${shelfSpace === 'physical' && shelfViewMode === 'spine' ? `
             <button type="button" class="toggle-chip ${realProportion ? 'active' : ''}" id="btn-real-proportion" title="Ajusta a largura da lombada conforme o número de páginas">
               ${icon('sliders', 14)} Proporção real
             </button>
@@ -380,12 +480,18 @@ window.LibApp.ViewHome = (function () {
 
       <div class="shelf-hint-bar">
         <span><strong>${ordered.length}</strong> ${ordered.length === 1 ? (shelfSpace === 'digital' ? 'título digital' : 'livro físico') : (shelfSpace === 'digital' ? 'títulos digitais' : 'livros físicos')}</span>
-        <span class="shelf-hint-chip">
-          ${icon('grip', 13)} Arraste para reordenar
-        </span>
+        ${shelfSpace === 'physical' ? `
+          <span class="shelf-hint-chip">
+            ${icon('grip', 13)} Arraste para reordenar
+          </span>
+        ` : `
+          <span class="shelf-hint-chip">
+            ${icon('tablet', 13)} ${digitalViewMode === 'kindle' ? 'Modo Kindle (E-ink Dark)' : 'Capas Normais'}
+          </span>
+        `}
       </div>
 
-      <!-- Estante Visual Interativa -->
+      <!-- Estante Visual Interativa / Modo Kindle -->
       ${ordered.length === 0 ? `
         <div class="empty-state">
           ${icon(shelfSpace === 'digital' ? 'tablet' : 'library', 36)}
@@ -393,7 +499,15 @@ window.LibApp.ViewHome = (function () {
           <p>${shelfSpace === 'digital' ? 'Adicione um livro em Kindle, EPUB, PDF ou audiolivro.' : 'Adicione seu primeiro livro físico ao seu acervo.'}</p>
           <button type="button" class="btn btn-primary" id="empty-add-book">${icon('plus', 15)} ${shelfSpace === 'digital' ? 'Adicionar Digital' : 'Adicionar Livro'}</button>
         </div>
+      ` : (shelfSpace === 'digital' ? (digitalViewMode === 'kindle' ? `
+        <section class="kindle-grid" aria-label="Acervo digital em Modo Kindle">
+          ${ordered.map(b => renderKindleCard(b)).join('')}
+        </section>
       ` : `
+        <section class="read-cover-grid" aria-label="Acervo digital em capas normais">
+          ${ordered.map(b => renderDigitalNormalCard(b)).join('')}
+        </section>
+      `) : `
         <section class="bookshelf-cabinet" aria-label="Estante visual de livros">
           ${rows.map((rowBooks, rIdx) => `
             <div class="bookshelf-row" data-shelf-row="${rIdx}">
@@ -405,7 +519,7 @@ window.LibApp.ViewHome = (function () {
             </div>
           `).join('')}
         </section>
-      `}
+      `)}
     `;
 
     const addDefaults = shelfSpace === 'digital' ? { formats: ['digital_kindle'] } : null;
@@ -441,10 +555,24 @@ window.LibApp.ViewHome = (function () {
       });
     }
 
-    // Bind Mode Toggle
+    // Bind Mode Toggle (Physical & Digital)
     container.querySelectorAll('[data-shelf-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         actions.updatePrefs({ shelfViewMode: btn.dataset.shelfMode });
+      });
+    });
+
+    container.querySelectorAll('[data-digital-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        actions.updatePrefs({ digitalViewMode: btn.dataset.digitalView });
+      });
+    });
+
+    // Bind Digital cards click (Modo Kindle & Capas Normais)
+    container.querySelectorAll('[data-open-book]').forEach(card => {
+      card.addEventListener('click', e => {
+        if (e.target.closest('[data-toggle-fav-id]')) return;
+        actions.openBookDetail(card.dataset.openBook);
       });
     });
 

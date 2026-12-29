@@ -10,9 +10,15 @@ window.LibApp.SupabaseSync = (function () {
   let client = null;
   let currentUser = null;
   let autoSyncTimer = null;
+  let pushInFlight = false;
+  let queuedPushSnapshot = null;
+  let queuedPushResolvers = [];
   let syncStatus = 'idle'; // 'idle' | 'syncing' | 'synced' | 'error'
   let lastErrorMessage = '';
   const statusListeners = [];
+  const PAGE_SIZE = 1000;
+  const UPSERT_CHUNK_SIZE = 200;
+  const DELETE_CHUNK_SIZE = 150;
 
   const BINGO_LINES = [
     [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
@@ -75,6 +81,12 @@ create table if not exists public.books (
   primary key (user_id, id)
 );
 
+create index if not exists idx_books_user_space on public.books (user_id, shelf_space);
+create index if not exists idx_books_user_status on public.books (user_id, status);
+create index if not exists idx_books_user_formats on public.books (user_id, has_physical, has_pdf, has_kindle, has_audiobook);
+drop trigger if exists trg_books_updated_at on public.books;
+create trigger trg_books_updated_at before update on public.books for each row execute function public.set_updated_at();
+
 create table if not exists public.authors (
   user_id uuid not null references auth.users(id) on delete cascade,
   author_key text not null,
@@ -89,6 +101,10 @@ create table if not exists public.authors (
   primary key (user_id, author_key)
 );
 
+create index if not exists idx_authors_user_country on public.authors (user_id, country);
+drop trigger if exists trg_authors_updated_at on public.authors;
+create trigger trg_authors_updated_at before update on public.authors for each row execute function public.set_updated_at();
+
 create table if not exists public.loans (
   user_id uuid not null references auth.users(id) on delete cascade,
   book_id text not null,
@@ -101,6 +117,10 @@ create table if not exists public.loans (
   updated_at timestamptz not null default now(),
   primary key (user_id, book_id)
 );
+
+create index if not exists idx_loans_user_status on public.loans (user_id, status);
+drop trigger if exists trg_loans_updated_at on public.loans;
+create trigger trg_loans_updated_at before update on public.loans for each row execute function public.set_updated_at();
 
 create table if not exists public.annual_goals (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -123,6 +143,9 @@ create table if not exists public.annual_goals (
   primary key (user_id, id)
 );
 
+drop trigger if exists trg_annual_goals_updated_at on public.annual_goals;
+create trigger trg_annual_goals_updated_at before update on public.annual_goals for each row execute function public.set_updated_at();
+
 create table if not exists public.literary_challenges (
   user_id uuid not null references auth.users(id) on delete cascade,
   challenge_key text not null,
@@ -135,6 +158,10 @@ create table if not exists public.literary_challenges (
   primary key (user_id, challenge_key)
 );
 
+create index if not exists idx_challenges_user_type_year on public.literary_challenges (user_id, challenge_type, cycle_year);
+drop trigger if exists trg_literary_challenges_updated_at on public.literary_challenges;
+create trigger trg_literary_challenges_updated_at before update on public.literary_challenges for each row execute function public.set_updated_at();
+
 create table if not exists public.bingo_boards (
   user_id uuid not null references auth.users(id) on delete cascade,
   cycle_year integer not null default 0,
@@ -146,6 +173,9 @@ create table if not exists public.bingo_boards (
   primary key (user_id, cycle_year)
 );
 
+drop trigger if exists trg_bingo_boards_updated_at on public.bingo_boards;
+create trigger trg_bingo_boards_updated_at before update on public.bingo_boards for each row execute function public.set_updated_at();
+
 create table if not exists public.library_extras (
   user_id uuid primary key references auth.users(id) on delete cascade,
   series_meta jsonb not null default '{}'::jsonb,
@@ -155,6 +185,9 @@ create table if not exists public.library_extras (
   prefs jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
+
+drop trigger if exists trg_library_extras_updated_at on public.library_extras;
+create trigger trg_library_extras_updated_at before update on public.library_extras for each row execute function public.set_updated_at();
 
 alter table public.books enable row level security;
 alter table public.authors enable row level security;
@@ -332,7 +365,21 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     }
   }
 
+  function cancelPendingSync() {
+    if (autoSyncTimer) {
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = null;
+    }
+    queuedPushSnapshot = null;
+    if (queuedPushResolvers.length > 0) {
+      const resolvers = queuedPushResolvers;
+      queuedPushResolvers = [];
+      resolvers.forEach(resolve => resolve({ ok: false, cancelled: true, error: 'Sincronização cancelada.' }));
+    }
+  }
+
   async function signOut() {
+    cancelPendingSync();
     const sb = getClient();
     if (!sb) return { ok: true };
     try {
@@ -382,6 +429,8 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     else if (hasAnyDigital) shelfSpace = 'digital';
 
     const extraData = {
+      amazonUrl: b.amazonUrl || '',
+      synopsis: b.synopsis || '',
       loanedTo: b.loanedTo || '',
       loanedDate: b.loanedDate || '',
       audioListened: b.audioListened || '',
@@ -389,10 +438,22 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       audioPlatform: b.audioPlatform || '',
       wishlistPriority: b.wishlistPriority || 'no_rush',
       wishlistDesiredFormat: b.wishlistDesiredFormat || '',
+      forDeclutter: Boolean(b.forDeclutter),
+      declutterType: b.declutterType || 'sale',
       declutterPrice: b.declutterPrice ?? '',
-      declutterTradeReserved: Boolean(b.declutterTradeReserved),
-      seriesTotal: b.seriesTotal ?? '',
+      declutterReservedTrade: Boolean(b.declutterReservedTrade ?? b.declutterTradeReserved),
+      seriesTotalVolumes: b.seriesTotalVolumes ?? b.seriesTotal ?? '',
       readingOrder: b.readingOrder ?? '',
+      publicationOrder: b.publicationOrder ?? '',
+      recommendedOrder: b.recommendedOrder ?? '',
+      isSeriesExtra: Boolean(b.isSeriesExtra),
+      extraLabel: b.extraLabel || '',
+      universe: b.universe || '',
+      acquisitionSourceOther: b.acquisitionSourceOther || b.acquisitionSourceDetail || '',
+      giftFrom: b.giftFrom || b.giftedBy || '',
+      tradeDetails: b.tradeDetails || '',
+      arrivalCondition: b.arrivalCondition || b.acquisitionCondition || '',
+      purchaseLocation: b.purchaseLocation || '',
       createdAt: b.createdAt || ''
     };
 
@@ -432,9 +493,9 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       special_edition: Boolean(b.specialEdition),
       acquisition_date: String(b.acquisitionDate || ''),
       acquisition_source: String(b.acquisitionSource || ''),
-      acquisition_source_detail: String(b.acquisitionSourceDetail || ''),
-      acquisition_condition: String(b.acquisitionCondition || ''),
-      gifted_by: String(b.giftedBy || ''),
+      acquisition_source_detail: String(b.acquisitionSourceOther || b.acquisitionSourceDetail || ''),
+      acquisition_condition: String(b.arrivalCondition || b.acquisitionCondition || ''),
+      gifted_by: String(b.giftFrom || b.giftedBy || ''),
       price: b.price !== '' && b.price != null && Number.isFinite(Number(b.price)) ? Number(b.price) : null,
       read_date: String(b.readDate || ''),
       reading_mode: String(b.readingMode || 'individual'),
@@ -455,6 +516,8 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       publisher: r.publisher || '',
       year: r.year != null ? r.year : '',
       isbn: r.isbn || '',
+      amazonUrl: ex.amazonUrl || '',
+      synopsis: ex.synopsis || '',
       pages: Number(r.pages) || 0,
       coverUrl: r.cover_url || '',
       spineColor: r.spine_color || '#4a3a2c',
@@ -471,15 +534,19 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       seriesName: r.series_name || '',
       seriesType: r.series_type || 'standalone',
       volumeNumber: r.volume_number != null ? Number(r.volume_number) : '',
+      seriesTotalVolumes: ex.seriesTotalVolumes !== undefined && ex.seriesTotalVolumes !== '' ? ex.seriesTotalVolumes : (ex.seriesTotal ?? ''),
       collections: Array.isArray(r.collections) ? r.collections : [],
       favorite: Boolean(r.favorite),
       rating: Number(r.rating) || 0,
       specialEdition: Boolean(r.special_edition),
       acquisitionDate: r.acquisition_date || '',
       acquisitionSource: r.acquisition_source || '',
-      acquisitionSourceDetail: r.acquisition_source_detail || '',
-      acquisitionCondition: r.acquisition_condition || '',
-      giftedBy: r.gifted_by || '',
+      acquisitionSourceOther: ex.acquisitionSourceOther || r.acquisition_source_detail || '',
+      arrivalCondition: ex.arrivalCondition || r.acquisition_condition || '',
+      giftFrom: ex.giftFrom || r.gifted_by || '',
+      tradeDetails: ex.tradeDetails || '',
+      purchaseLocation: ex.purchaseLocation || '',
+      declutterReservedTrade: Boolean(ex.declutterReservedTrade ?? ex.declutterTradeReserved),
       price: r.price != null ? Number(r.price) : '',
       readDate: r.read_date || '',
       readingMode: r.reading_mode || 'individual',
@@ -775,6 +842,9 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     const updatedCandidates = [
       ex.updated_at,
       ...(tablesData.books || []).map(x => x.updated_at),
+      ...(tablesData.authors || []).map(x => x.updated_at),
+      ...(tablesData.loans || []).map(x => x.updated_at),
+      ...(tablesData.challenges || []).map(x => x.updated_at),
       ...(tablesData.bingo || []).map(x => x.updated_at),
       ...(tablesData.goals || []).map(x => x.updated_at)
     ].filter(Boolean).sort();
@@ -799,33 +869,53 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     };
   }
 
+  async function fetchAllUserRows(sb, tableName, selectCols, userId) {
+    const all = [];
+    let from = 0;
+    while (true) {
+      let query = sb.from(tableName).select(selectCols).eq('user_id', userId);
+      const supportsRange = typeof query.range === 'function';
+      if (supportsRange) {
+        query = query.range(from, from + PAGE_SIZE - 1);
+      }
+      const { data, error } = await query;
+      if (error) return { data: null, error };
+      const batch = Array.isArray(data) ? data : [];
+      all.push(...batch);
+      if (batch.length < PAGE_SIZE || !supportsRange) {
+        break;
+      }
+      from += PAGE_SIZE;
+    }
+    return { data: all, error: null };
+  }
+
   async function syncTableRows(sb, tableName, pkCol, rows, userId, onConflict) {
-    if (rows.length > 0) {
-      const { error: upErr } = await sb.from(tableName).upsert(rows, { onConflict });
+    for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
+      const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
+      const { error: upErr } = await sb.from(tableName).upsert(chunk, { onConflict });
       if (upErr) return upErr;
     }
 
     // Remove registros excluídos localmente para manter a nuvem 100% espelhada
-    const { data: existing, error: selErr } = await sb
-      .from(tableName)
-      .select(pkCol)
-      .eq('user_id', userId);
+    const { data: existing, error: selErr } = await fetchAllUserRows(sb, tableName, pkCol, userId);
     if (selErr) return selErr;
 
     const keepSet = new Set(rows.map(r => String(r[pkCol])));
     const toDelete = (existing || []).map(r => r[pkCol]).filter(v => !keepSet.has(String(v)));
-    if (toDelete.length > 0) {
+    for (let i = 0; i < toDelete.length; i += DELETE_CHUNK_SIZE) {
+      const chunk = toDelete.slice(i, i + DELETE_CHUNK_SIZE);
       const { error: delErr } = await sb
         .from(tableName)
         .delete()
         .eq('user_id', userId)
-        .in(pkCol, toDelete);
+        .in(pkCol, chunk);
       if (delErr) return delErr;
     }
     return null;
   }
 
-  async function pushSnapshot(snapshot) {
+  async function executePushSnapshot(snapshot) {
     const sb = getClient();
     if (!sb) return { ok: false, error: 'Cliente Supabase indisponível.' };
     if (!currentUser) return { ok: false, error: 'Entre na sua conta para salvar na nuvem.' };
@@ -865,6 +955,31 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     }
   }
 
+  async function pushSnapshot(snapshot) {
+    if (pushInFlight) {
+      queuedPushSnapshot = snapshot;
+      return new Promise(resolve => {
+        queuedPushResolvers.push(resolve);
+      });
+    }
+
+    pushInFlight = true;
+    try {
+      const firstResult = await executePushSnapshot(snapshot);
+      while (queuedPushSnapshot) {
+        const nextSnap = queuedPushSnapshot;
+        const nextResolvers = queuedPushResolvers;
+        queuedPushSnapshot = null;
+        queuedPushResolvers = [];
+        const nextRes = await executePushSnapshot(nextSnap);
+        nextResolvers.forEach(resolve => resolve(nextRes));
+      }
+      return firstResult;
+    } finally {
+      pushInFlight = false;
+    }
+  }
+
   async function pullSnapshot() {
     const sb = getClient();
     if (!sb) return { ok: false, error: 'Cliente Supabase indisponível.' };
@@ -885,12 +1000,12 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         bingoRes,
         extrasRes
       ] = await Promise.all([
-        sb.from(t.books).select('*').eq('user_id', uid),
-        sb.from(t.authors).select('*').eq('user_id', uid),
-        sb.from(t.loans).select('*').eq('user_id', uid),
-        sb.from(t.goals).select('*').eq('user_id', uid),
-        sb.from(t.challenges).select('*').eq('user_id', uid),
-        sb.from(t.bingo).select('*').eq('user_id', uid),
+        fetchAllUserRows(sb, t.books, '*', uid),
+        fetchAllUserRows(sb, t.authors, '*', uid),
+        fetchAllUserRows(sb, t.loans, '*', uid),
+        fetchAllUserRows(sb, t.goals, '*', uid),
+        fetchAllUserRows(sb, t.challenges, '*', uid),
+        fetchAllUserRows(sb, t.bingo, '*', uid),
         sb.from(t.extras).select('*').eq('user_id', uid).maybeSingle()
       ]);
 
@@ -967,6 +1082,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
   }
 
   async function wipeCloudData() {
+    cancelPendingSync();
     const sb = getClient();
     if (!sb) return { ok: false, error: 'Cliente Supabase indisponível.' };
     if (!currentUser) return { ok: true, skipped: true };
@@ -1031,6 +1147,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     pushSnapshot,
     pullSnapshot,
     wipeCloudData,
+    cancelPendingSync,
     syncAfterLogin,
     scheduleAutoSync
   };

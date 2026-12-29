@@ -1496,38 +1496,34 @@ window.LibApp.App = (function () {
     if (pwaDeskBtn) pwaDeskBtn.addEventListener('click', openDownloadApp);
     if (pwaMobBtn) pwaMobBtn.addEventListener('click', openDownloadApp);
 
-    if (window.LibApp.SupabaseSync && window.LibApp.SupabaseSync.isConfigured()) {
-      window.LibApp.SupabaseSync.onStatusChange(() => updateBackupIndicator());
-      window.LibApp.SupabaseSync.initSession(user => {
-        updateBackupIndicator();
-        if (user && state.books.length === 0) {
-          window.LibApp.SupabaseSync.pullSnapshot().then(res => {
-            if (!res.ok) return;
-            const parsed = Storage.parseBackupPayload(res.payload);
-            if (parsed.ok && parsed.summary.booksCount > 0) {
-              actions.importFullBackup(parsed.payload, true);
-              showToast(`Biblioteca sincronizada da nuvem (${parsed.summary.booksCount} livros)!`);
-            }
-          });
+    Storage.onStorageError(errInfo => {
+      if (errInfo && errInfo.message) showToast(errInfo.message);
+    });
+
+    // Primeiro verifica recuperação via IndexedDB; só depois sincroniza com a nuvem para evitar corrida e pulls duplicados
+    let cloudInitialPullPromise = null;
+    let lastPulledUserId = null;
+    function pullCloudIfEmpty(user) {
+      if (!user) {
+        lastPulledUserId = null;
+        return;
+      }
+      if (state.books.length > 0 || cloudInitialPullPromise || lastPulledUserId === user.id) return;
+      lastPulledUserId = user.id;
+      cloudInitialPullPromise = window.LibApp.SupabaseSync.pullSnapshot().then(res => {
+        if (!res.ok || state.books.length > 0) return;
+        const parsed = Storage.parseBackupPayload(res.payload);
+        if (parsed.ok && parsed.summary.booksCount > 0) {
+          actions.importFullBackup(parsed.payload, true);
+          showToast(`Biblioteca sincronizada da nuvem (${parsed.summary.booksCount} livros)!`);
         }
-      }).then(user => {
-        updateBackupIndicator();
-        if (user && state.books.length === 0) {
-          window.LibApp.SupabaseSync.pullSnapshot().then(res => {
-            if (!res.ok) return;
-            const parsed = Storage.parseBackupPayload(res.payload);
-            if (parsed.ok && parsed.summary.booksCount > 0) {
-              actions.importFullBackup(parsed.payload, true);
-              showToast(`Biblioteca sincronizada da nuvem (${parsed.summary.booksCount} livros)!`);
-            }
-          });
-        }
+      }).finally(() => {
+        cloudInitialPullPromise = null;
       });
     }
 
-    // Se localStorage foi limpo acidentalmente mas há espelho em IndexedDB, restaura automaticamente
-    Storage.restoreFromIndexedDBIfNeeded().then(restored => {
-      if (!restored) return;
+    const idbRecoveryPromise = Storage.restoreFromIndexedDBIfNeeded().then(restored => {
+      if (!restored) return false;
       state.books = Storage.loadBooks();
       state.prefs = Storage.loadPrefs();
       state.seriesMeta = Storage.loadSeriesMeta();
@@ -1541,7 +1537,21 @@ window.LibApp.App = (function () {
       applyTheme(state.prefs.theme || 'dark');
       renderActiveView();
       showToast('Dados recuperados automaticamente do armazenamento local!');
+      return true;
     });
+
+    if (window.LibApp.SupabaseSync && window.LibApp.SupabaseSync.isConfigured()) {
+      window.LibApp.SupabaseSync.onStatusChange(() => updateBackupIndicator());
+      idbRecoveryPromise.then(() => {
+        window.LibApp.SupabaseSync.initSession(user => {
+          updateBackupIndicator();
+          pullCloudIfEmpty(user);
+        }).then(user => {
+          updateBackupIndicator();
+          pullCloudIfEmpty(user);
+        });
+      });
+    }
 
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.addEventListener('click', e => {
@@ -1554,7 +1564,9 @@ window.LibApp.App = (function () {
     });
 
     window.addEventListener('resize', () => {
-      if (state.activeTab !== 'home') return;
+      const needsShelfRelayout = state.activeTab === 'home' ||
+        (state.activeTab === 'read' && state.prefs.readViewMode === 'spine');
+      if (!needsShelfRelayout) return;
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => renderActiveView(), 160);
     });

@@ -73,7 +73,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -97,12 +97,16 @@ public class MainActivity extends AppCompatActivity {
                 if ("appassets.androidplatform.net".equalsIgnoreCase(host)) {
                     return false;
                 }
+                String scheme = uri.getScheme();
+                if (scheme == null || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("mailto"))) {
+                    return true;
+                }
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                     startActivity(intent);
                     return true;
                 } catch (Exception ignored) {
-                    return false;
+                    return true;
                 }
             }
         });
@@ -124,7 +128,7 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 } catch (Exception e) {
                     fileUploadCallback = null;
-                    Toast.makeText(MainActivity.this, "NÃ£o foi possÃ­vel abrir o seletor de arquivos.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_SHORT).show();
                     return false;
                 }
             }

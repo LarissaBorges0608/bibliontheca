@@ -24,6 +24,36 @@ window.LibApp.Storage = (function () {
   const IDB_STORE = 'snapshots';
   const IDB_KEY = 'latest';
   let idbTimer = null;
+  const storageErrorListeners = [];
+
+  function onStorageError(fn) {
+    if (typeof fn === 'function') storageErrorListeners.push(fn);
+  }
+
+  function isQuotaError(err) {
+    if (!err) return false;
+    return err.name === 'QuotaExceededError' ||
+      err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === 22 ||
+      err.code === 1014;
+  }
+
+  function safeSetItem(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (err) {
+      console.error('Erro ao salvar no localStorage:', err);
+      const isQuota = isQuotaError(err);
+      const message = isQuota
+        ? 'Armazenamento local cheio (limite do navegador atingido). Faça um backup JSON ou use URLs de capa em vez de uploads pesados.'
+        : 'Não foi possível salvar os dados localmente neste navegador.';
+      storageErrorListeners.forEach(fn => {
+        try { fn({ isQuota, message, error: err, key }); } catch { /* ignore */ }
+      });
+      return false;
+    }
+  }
 
   function openIDB() {
     return new Promise((resolve, reject) => {
@@ -257,14 +287,9 @@ window.LibApp.Storage = (function () {
   }
 
   function saveBooks(books) {
-    try {
-      localStorage.setItem(KEYS.BOOKS, JSON.stringify(books));
-      recordLocalSave(true);
-      return true;
-    } catch (err) {
-      console.error('Erro ao salvar no localStorage:', err);
-      return false;
-    }
+    if (!safeSetItem(KEYS.BOOKS, JSON.stringify(books))) return false;
+    recordLocalSave(true);
+    return true;
   }
 
   function loadPrefs() {
@@ -365,13 +390,9 @@ window.LibApp.Storage = (function () {
   }
 
   function saveAuthorsMeta(meta) {
-    try {
-      localStorage.setItem(KEYS.AUTHORS_META, JSON.stringify(meta));
-      recordLocalSave(true);
-      return true;
-    } catch {
-      return false;
-    }
+    if (!safeSetItem(KEYS.AUTHORS_META, JSON.stringify(meta))) return false;
+    recordLocalSave(true);
+    return true;
   }
 
   function loadGoals() {
@@ -611,7 +632,7 @@ window.LibApp.Storage = (function () {
     const src = (parsedPayload && parsedPayload.data) ? parsedPayload.data : parsedPayload;
     if (!src || typeof src !== 'object') return null;
 
-    localStorage.setItem(KEYS.CLEAN_SLATE_DONE, '1');
+    const writes = [[KEYS.CLEAN_SLATE_DONE, '1']];
 
     if (Array.isArray(src.books)) {
       const normalized = src.books.map((b, idx) =>
@@ -620,36 +641,53 @@ window.LibApp.Storage = (function () {
           manualOrder: typeof b.manualOrder === 'number' ? b.manualOrder : idx
         })
       );
-      localStorage.setItem(KEYS.BOOKS, JSON.stringify(normalized));
+      writes.push([KEYS.BOOKS, JSON.stringify(normalized)]);
     }
     if (src.prefs && typeof src.prefs === 'object') {
-      localStorage.setItem(KEYS.PREFS, JSON.stringify({ ...DEFAULT_PREFS, ...src.prefs }));
+      writes.push([KEYS.PREFS, JSON.stringify({ ...DEFAULT_PREFS, ...src.prefs })]);
     }
     if (src.seriesMeta && typeof src.seriesMeta === 'object') {
-      localStorage.setItem(KEYS.SERIES_META, JSON.stringify(src.seriesMeta));
+      writes.push([KEYS.SERIES_META, JSON.stringify(src.seriesMeta)]);
     }
     if (Array.isArray(src.collections)) {
-      localStorage.setItem(KEYS.COLLECTIONS, JSON.stringify(src.collections));
+      writes.push([KEYS.COLLECTIONS, JSON.stringify(src.collections)]);
     }
     if (Array.isArray(src.upcoming)) {
-      localStorage.setItem(KEYS.UPCOMING, JSON.stringify(src.upcoming));
+      writes.push([KEYS.UPCOMING, JSON.stringify(src.upcoming)]);
+    } else if (Array.isArray(src.upcomingReleases)) {
+      writes.push([KEYS.UPCOMING, JSON.stringify(src.upcomingReleases)]);
     }
     if (src.authorsMeta && typeof src.authorsMeta === 'object') {
-      localStorage.setItem(KEYS.AUTHORS_META, JSON.stringify(src.authorsMeta));
+      writes.push([KEYS.AUTHORS_META, JSON.stringify(src.authorsMeta)]);
     }
     if (Array.isArray(src.goals)) {
-      localStorage.setItem(KEYS.GOALS, JSON.stringify(src.goals));
+      writes.push([KEYS.GOALS, JSON.stringify(src.goals)]);
     }
     if (src.challenges && typeof src.challenges === 'object') {
-      localStorage.setItem(KEYS.CHALLENGES, JSON.stringify(src.challenges));
+      writes.push([KEYS.CHALLENGES, JSON.stringify(src.challenges)]);
     }
     if (src.challengeBank && typeof src.challengeBank === 'object') {
       const normBank = window.LibApp.ChallengesBank.normalizeState(src.challengeBank);
-      localStorage.setItem(KEYS.CHALLENGE_BANK, JSON.stringify(normBank));
+      writes.push([KEYS.CHALLENGE_BANK, JSON.stringify(normBank)]);
     }
     if (Array.isArray(src.readingPartners)) {
       const normPartners = src.readingPartners.map(window.LibApp.Models.normalizePartnerEntry).filter(p => p.name);
-      localStorage.setItem(KEYS.PARTNERS, JSON.stringify(normPartners));
+      writes.push([KEYS.PARTNERS, JSON.stringify(normPartners)]);
+    }
+
+    // Guarda estado anterior para rollback em caso de estouro de cota no meio da importação
+    const previous = writes.map(([k]) => [k, localStorage.getItem(k)]);
+    for (let i = 0; i < writes.length; i++) {
+      const [k, v] = writes[i];
+      if (!safeSetItem(k, v)) {
+        previous.forEach(([pk, pv]) => {
+          try {
+            if (pv === null) localStorage.removeItem(pk);
+            else localStorage.setItem(pk, pv);
+          } catch { /* ignore */ }
+        });
+        return null;
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -717,6 +755,9 @@ window.LibApp.Storage = (function () {
   }
 
   function clearAllData() {
+    if (window.LibApp.SupabaseSync && typeof window.LibApp.SupabaseSync.cancelPendingSync === 'function') {
+      window.LibApp.SupabaseSync.cancelPendingSync();
+    }
     const empty = {
       books: [],
       seriesMeta: {},
@@ -776,6 +817,7 @@ window.LibApp.Storage = (function () {
     mirrorToIndexedDB,
     clearIndexedDBSnapshot,
     restoreFromIndexedDBIfNeeded,
+    onStorageError,
     clearAllData,
     resetToMockData: clearAllData
   };

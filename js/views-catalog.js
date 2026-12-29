@@ -404,20 +404,9 @@ window.LibApp.ViewCatalog = (function () {
     const catPartnersBtn = container.querySelector('#btn-manage-partners-cat');
     if (catPartnersBtn) catPartnersBtn.addEventListener('click', () => actions.openPartnersManager());
 
-    // Export / Import / Reset Demo
+    // Export / Import / Reset Seguro
     container.querySelector('#btn-export-json').addEventListener('click', () => {
-      const json = M.exportToJSON(state.books, {
-        seriesMeta: state.seriesMeta,
-        collections: state.collections,
-        upcomingReleases: state.upcomingReleases,
-        authorsMeta: state.authorsMeta,
-        goals: state.goals,
-        challenges: state.challenges,
-        challengeBank: state.challengeBank,
-        readingPartners: state.readingPartners
-      });
-      downloadFile(json, `bibliontheca-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8');
-      actions.showToast('Backup JSON completo exportado!');
+      actions.exportFullBackup();
     });
 
     container.querySelector('#btn-export-csv').addEventListener('click', () => {
@@ -427,7 +416,8 @@ window.LibApp.ViewCatalog = (function () {
     });
 
     container.querySelector('#inp-import-file').addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0];
+      const inputEl = e.target;
+      const file = inputEl.files && inputEl.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
@@ -435,10 +425,9 @@ window.LibApp.ViewCatalog = (function () {
           const text = String(ev.target.result || '');
           let imported = [];
           if (file.name.toLowerCase().endsWith('.json')) {
-            const parsed = JSON.parse(text);
-            const arr = Array.isArray(parsed) ? parsed : parsed.books;
-            if (!Array.isArray(arr)) throw new Error('JSON não contém uma lista de livros.');
-            imported = arr.map(M.normalizeBook);
+            const parsedRes = window.LibApp.Storage.parseBackupPayload(text);
+            if (!parsedRes.ok) throw new Error(parsedRes.error || 'JSON não contém uma lista de livros.');
+            imported = parsedRes.payload.data.books || [];
           } else {
             imported = M.importFromCSV(text);
           }
@@ -449,15 +438,21 @@ window.LibApp.ViewCatalog = (function () {
           actions.importBooks(imported, replace);
         } catch (err) {
           actions.showToast(`Erro na importação: ${err.message}`);
+        } finally {
+          inputEl.value = '';
         }
       };
       reader.readAsText(file, 'utf-8');
     });
 
     container.querySelector('#btn-reset-demo').addEventListener('click', () => {
-      if (window.confirm('Deseja apagar todos os livros, autores, metas e clubes salvos neste navegador e começar do zero?')) {
-        actions.resetDemoData();
-      }
+      actions.openBackupModal();
+      setTimeout(() => {
+        const card = document.getElementById('reset-account-card');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const openBtn = document.getElementById('btn-open-reset-confirm');
+        if (openBtn && !openBtn.classList.contains('hidden')) openBtn.click();
+      }, 60);
     });
 
     bindRowClicks(container, state, actions);

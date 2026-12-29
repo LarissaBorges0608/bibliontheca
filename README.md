@@ -1,4 +1,4 @@
-# Bibliotheca — Gerenciador de Biblioteca Pessoal
+# Índice — Gerenciador de Biblioteca Pessoal
 
 Aplicativo web responsivo de **Catálogo de Acervo, Estante Visual Interativa e Estatísticas da Biblioteca** (estética moderna / Dark Academia), focado 100% na organização da coleção — livros físicos, digitais (PDF, EPUB, Kindle/MOBI) e audiolivros.
 

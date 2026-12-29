@@ -817,8 +817,8 @@ window.LibApp.Models = (function () {
   // ---- CSV & JSON Export/Import ----
   function exportToJSON(books, extras) {
     return JSON.stringify({
-      app: 'Bibliotheca - Gerenciador de Biblioteca Pessoal',
-      schemaVersion: 2,
+      app: 'Índice - Gerenciador de Biblioteca Pessoal',
+      schemaVersion: 3,
       exportedAt: new Date().toISOString(),
       totalBooks: books.length,
       books,
@@ -828,6 +828,7 @@ window.LibApp.Models = (function () {
       authorsMeta: (extras && extras.authorsMeta) || {},
       goals: (extras && extras.goals) || [],
       challenges: (extras && extras.challenges) || {},
+      challengeBank: (extras && extras.challengeBank) || { customItems: [], accepted: [] },
       readingPartners: (extras && extras.readingPartners) || []
     }, null, 2);
   }

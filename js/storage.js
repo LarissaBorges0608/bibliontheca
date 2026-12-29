@@ -13,6 +13,7 @@ window.LibApp.Storage = (function () {
     AUTHORS_META: 'bibliotheca_v3_authors_meta',
     GOALS: 'bibliotheca_v4_goals',
     CHALLENGES: 'bibliotheca_v4_challenges',
+    CHALLENGE_BANK: 'bibliotheca_v6_challenge_bank',
     PARTNERS: 'bibliotheca_v5_reading_partners',
     CLEAN_SLATE_DONE: 'bibliotheca_clean_slate_v1',
     ICON_PALETTE_DONE: 'bibliotheca_icon_palette_v1'
@@ -249,6 +250,26 @@ window.LibApp.Storage = (function () {
     }
   }
 
+  function loadChallengeBank() {
+    ensureCleanSlateOnce();
+    try {
+      const raw = localStorage.getItem(KEYS.CHALLENGE_BANK);
+      if (!raw) return window.LibApp.ChallengesBank.defaultState();
+      return window.LibApp.ChallengesBank.normalizeState(JSON.parse(raw));
+    } catch {
+      return window.LibApp.ChallengesBank.defaultState();
+    }
+  }
+
+  function saveChallengeBank(data) {
+    try {
+      localStorage.setItem(KEYS.CHALLENGE_BANK, JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function loadReadingPartners() {
     ensureCleanSlateOnce();
     try {
@@ -280,6 +301,7 @@ window.LibApp.Storage = (function () {
       authorsMeta: {},
       goals: [],
       challenges: defaultChallengesState(),
+      challengeBank: window.LibApp.ChallengesBank.defaultState(),
       readingPartners: []
     };
     saveBooks(empty.books);
@@ -289,6 +311,7 @@ window.LibApp.Storage = (function () {
     saveAuthorsMeta(empty.authorsMeta);
     saveGoals(empty.goals);
     saveChallenges(empty.challenges);
+    saveChallengeBank(empty.challengeBank);
     saveReadingPartners(empty.readingPartners);
     return empty;
   }
@@ -312,6 +335,8 @@ window.LibApp.Storage = (function () {
     saveGoals,
     loadChallenges,
     saveChallenges,
+    loadChallengeBank,
+    saveChallengeBank,
     loadReadingPartners,
     saveReadingPartners,
     clearAllData,

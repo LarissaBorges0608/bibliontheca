@@ -363,15 +363,16 @@ window.LibApp.ViewCatalog = (function () {
         authorsMeta: state.authorsMeta,
         goals: state.goals,
         challenges: state.challenges,
+        challengeBank: state.challengeBank,
         readingPartners: state.readingPartners
       });
-      downloadFile(json, `bibliotheca-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8');
+      downloadFile(json, `indice-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8');
       actions.showToast('Backup JSON completo exportado!');
     });
 
     container.querySelector('#btn-export-csv').addEventListener('click', () => {
       const csv = M.exportToCSV(state.books);
-      downloadFile(csv, `bibliotheca-acervo-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
+      downloadFile(csv, `indice-acervo-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
       actions.showToast('Planilha CSV exportada!');
     });
 

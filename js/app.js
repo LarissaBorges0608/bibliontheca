@@ -18,6 +18,7 @@ window.LibApp.App = (function () {
     authorsMeta: {},
     goals: [],
     challenges: { presetLinks: {}, presetConfig: {}, custom: [] },
+    challengeBank: { customItems: [], accepted: [] },
     readingPartners: [],
     modalBookId: null,
     modalAuthorName: null
@@ -73,7 +74,10 @@ window.LibApp.App = (function () {
     if (upBadge) upBadge.textContent = (state.upcomingReleases || []).length;
     if (seriesBadge) seriesBadge.textContent = M.groupSeries(state.books, state.seriesMeta, 'reading').length;
     if (authorsBadge) authorsBadge.textContent = M.getRegisteredAuthors(state.books, state.authorsMeta).length;
-    if (chgBadge) chgBadge.textContent = (state.goals || []).length + ((state.challenges && state.challenges.custom) || []).length;
+    if (chgBadge) {
+      const acceptedCount = (state.challengeBank && state.challengeBank.accepted ? state.challengeBank.accepted.length : 0);
+      chgBadge.textContent = (state.goals || []).length + ((state.challenges && state.challenges.custom) || []).length + acceptedCount;
+    }
   }
 
   function syncNavActive() {
@@ -748,6 +752,126 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    // ---- Banco de Desafios (150+ Ideias) & Sorteio por Categorias ----
+    openChallengeRaffle() {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderRaffle(dialog, state, actions, { resetDraw: true });
+      openModal();
+    },
+
+    openChallengeBank(openAddForm) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderBank(dialog, state, actions, { openAddForm: Boolean(openAddForm) });
+      openModal();
+    },
+
+    openAcceptedChallengeDetail(acceptedId) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderAcceptedDetail(dialog, acceptedId, state, actions);
+      openModal();
+    },
+
+    saveBankCustomItem(item) {
+      const cur = state.challengeBank || { customItems: [], accepted: [] };
+      const list = Array.isArray(cur.customItems) ? [...cur.customItems] : [];
+      const isEdit = Boolean(item.id && list.some(x => x.id === item.id));
+      let nextList;
+      if (isEdit) {
+        nextList = list.map(x => (x.id === item.id ? { ...x, title: item.title, category: item.category } : x));
+      } else {
+        nextList = [...list, {
+          id: M.generateId('cbank_'),
+          title: item.title,
+          category: item.category,
+          isCustom: true,
+          createdAt: new Date().toISOString()
+        }];
+      }
+      state.challengeBank = { ...cur, customItems: nextList };
+      Storage.saveChallengeBank(state.challengeBank);
+      renderActiveView();
+      showToast(isEdit ? 'Desafio atualizado no banco de sorteio!' : 'Novo desafio adicionado ao banco de sorteio!');
+    },
+
+    deleteBankCustomItem(itemId) {
+      const cur = state.challengeBank || { customItems: [], accepted: [] };
+      state.challengeBank = {
+        ...cur,
+        customItems: (cur.customItems || []).filter(x => x.id !== itemId)
+      };
+      Storage.saveChallengeBank(state.challengeBank);
+      renderActiveView();
+      showToast('Desafio removido do banco de sorteio.');
+    },
+
+    acceptBankChallenge(bankItem, deadlineOpts) {
+      const cur = state.challengeBank || { customItems: [], accepted: [] };
+      const accepted = Array.isArray(cur.accepted) ? [...cur.accepted] : [];
+      if (bankItem.id && accepted.some(a => a.bankId === bankItem.id)) {
+        showToast('Este desafio já está na sua lista.');
+        return;
+      }
+      const entry = {
+        id: M.generateId('acc_'),
+        bankId: bankItem.id || null,
+        title: bankItem.title,
+        category: bankItem.category || 'Personalizado',
+        status: 'active',
+        linkedBookIds: [],
+        durationType: (deadlineOpts && deadlineOpts.durationType) || 'continuous',
+        deadlineDate: (deadlineOpts && deadlineOpts.deadlineDate) || '',
+        acceptedAt: new Date().toISOString(),
+        completedAt: ''
+      };
+      state.challengeBank = { ...cur, accepted: [entry, ...accepted] };
+      Storage.saveChallengeBank(state.challengeBank);
+      renderActiveView();
+      showToast('Desafio aceito e adicionado à sua lista!');
+    },
+
+    updateAcceptedChallenge(acceptedId, patch, keepModalOpen) {
+      const cur = state.challengeBank || { customItems: [], accepted: [] };
+      state.challengeBank = {
+        ...cur,
+        accepted: (cur.accepted || []).map(a => (a.id === acceptedId ? { ...a, ...patch } : a))
+      };
+      Storage.saveChallengeBank(state.challengeBank);
+      renderActiveView();
+      if (keepModalOpen) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalChallengeBank.renderAcceptedDetail(dialog, acceptedId, state, actions);
+      }
+      showToast('Desafio atualizado!');
+    },
+
+    toggleAcceptedChallengeBook(acceptedId, bookId, add) {
+      const cur = state.challengeBank || { customItems: [], accepted: [] };
+      state.challengeBank = {
+        ...cur,
+        accepted: (cur.accepted || []).map(a => {
+          if (a.id !== acceptedId) return a;
+          const ids = a.linkedBookIds || [];
+          const next = add ? [...new Set([...ids, bookId])] : ids.filter(x => x !== bookId);
+          return { ...a, linkedBookIds: next };
+        })
+      };
+      Storage.saveChallengeBank(state.challengeBank);
+      renderActiveView();
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderAcceptedDetail(dialog, acceptedId, state, actions);
+    },
+
+    deleteAcceptedChallenge(acceptedId) {
+      const cur = state.challengeBank || { customItems: [], accepted: [] };
+      state.challengeBank = {
+        ...cur,
+        accepted: (cur.accepted || []).filter(a => a.id !== acceptedId)
+      };
+      Storage.saveChallengeBank(state.challengeBank);
+      renderActiveView();
+      showToast('Desafio removido e devolvido ao banco de sorteio.');
+    },
+
     saveGoal(goalObj, isEdit) {
       if (isEdit) {
         state.goals = state.goals.map(g => (g.id === goalObj.id ? goalObj : g));
@@ -866,6 +990,7 @@ window.LibApp.App = (function () {
       state.authorsMeta = reset.authorsMeta;
       state.goals = reset.goals;
       state.challenges = reset.challenges;
+      state.challengeBank = reset.challengeBank;
       state.readingPartners = reset.readingPartners;
       renderActiveView();
       showToast('Acervo limpo! Sua biblioteca está pronta para começar.');
@@ -897,6 +1022,7 @@ window.LibApp.App = (function () {
     state.authorsMeta = Storage.loadAuthorsMeta();
     state.goals = Storage.loadGoals();
     state.challenges = Storage.loadChallenges();
+    state.challengeBank = Storage.loadChallengeBank();
     state.readingPartners = Storage.loadReadingPartners();
 
     // Verifica virada automática de ciclos em metas recorrentes (anual/mensal/semestral)

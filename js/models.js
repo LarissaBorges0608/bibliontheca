@@ -9,7 +9,8 @@ window.LibApp.Models = (function () {
     { id: 'read', label: 'Lido', shortLabel: 'Lido', color: '#3f6212', owned: true, former: false },
     { id: 'abandoned', label: 'Abandonado', shortLabel: 'Abandonado', color: '#78716c', owned: true, former: false },
     { id: 'loaned', label: 'Emprestado', shortLabel: 'Emprestado', color: '#92400e', owned: true, former: false },
-    { id: 'wishlist', label: 'Lista de desejos', shortLabel: 'Desejado', color: '#881337', owned: false, former: false },
+    { id: 'wishlist', label: 'Lista de desejos (Wishlist)', shortLabel: 'Wishlist', color: '#881337', owned: false, former: false },
+    { id: 'someday', label: 'Quero ler em algum momento', shortLabel: 'Quero ler', color: '#8f7240', owned: false, former: false },
     { id: 'former_sold', label: 'Já foi meu — Vendido', shortLabel: 'Vendido', color: '#854d0e', owned: false, former: true },
     { id: 'former_donated', label: 'Já foi meu — Doado', shortLabel: 'Doado', color: '#4d7c0f', owned: false, former: true },
     { id: 'former_lost', label: 'Já foi meu — Perdido', shortLabel: 'Perdido', color: '#7f1d1d', owned: false, former: true }
@@ -287,7 +288,7 @@ window.LibApp.Models = (function () {
   }
 
   function isOwned(book) {
-    return book.status !== 'wishlist' && !isFormer(book);
+    return book.status !== 'wishlist' && book.status !== 'someday' && !isFormer(book);
   }
 
   function hasFormatGroup(book, group) {

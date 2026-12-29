@@ -376,6 +376,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
 
     let shelfSpace = 'physical';
     if (b.status === 'wishlist') shelfSpace = 'wishlist';
+    else if (b.status === 'someday') shelfSpace = 'someday';
     else if (b.status === 'former') shelfSpace = 'former';
     else if (hasPhysical && hasAnyDigital) shelfSpace = 'both';
     else if (hasPhysical) shelfSpace = 'physical';

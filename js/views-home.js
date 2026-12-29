@@ -30,6 +30,24 @@ window.LibApp.ViewHome = (function () {
         });
       case 'pages':
         return list.sort((a, b) => (Number(b.pages) || 0) - (Number(a.pages) || 0));
+      case 'read_date_desc':
+        return list.sort((a, b) => {
+          const da = a.readDate || '';
+          const db = b.readDate || '';
+          if (da && db) return db.localeCompare(da) || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          if (da) return -1;
+          if (db) return 1;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
+      case 'read_date_asc':
+        return list.sort((a, b) => {
+          const da = a.readDate || '';
+          const db = b.readDate || '';
+          if (da && db) return da.localeCompare(db) || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          if (da) return -1;
+          if (db) return 1;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
       case 'manual':
       default:
         return list.sort((a, b) => (a.manualOrder ?? 9999) - (b.manualOrder ?? 9999));
@@ -478,6 +496,8 @@ window.LibApp.ViewHome = (function () {
               <option value="genre" ${shelfSort === 'genre' ? 'selected' : ''}>Gênero</option>
               <option value="series" ${shelfSort === 'series' ? 'selected' : ''}>Saga / Volume</option>
               <option value="pages" ${shelfSort === 'pages' ? 'selected' : ''}>Tamanho / Páginas</option>
+              <option value="read_date_desc" ${shelfSort === 'read_date_desc' ? 'selected' : ''}>Data de conclusão (mais recentes)</option>
+              <option value="read_date_asc" ${shelfSort === 'read_date_asc' ? 'selected' : ''}>Data de conclusão (mais antigos)</option>
               <option value="manual" ${shelfSort === 'manual' ? 'selected' : ''}>Manual (Arrastar e soltar)</option>
             </select>
           </label>
@@ -702,8 +722,25 @@ window.LibApp.ViewHome = (function () {
     switch (sortBy) {
       case 'rating':
         return list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      case 'read_date_desc':
       case 'recent':
-        return list.sort((a, b) => (b.readDate || b.createdAt || '').localeCompare(a.readDate || a.createdAt || ''));
+        return list.sort((a, b) => {
+          const da = a.readDate || '';
+          const db = b.readDate || '';
+          if (da && db) return db.localeCompare(da) || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          if (da) return -1;
+          if (db) return 1;
+          return (b.createdAt || '').localeCompare(a.createdAt || '');
+        });
+      case 'read_date_asc':
+        return list.sort((a, b) => {
+          const da = a.readDate || '';
+          const db = b.readDate || '';
+          if (da && db) return da.localeCompare(db) || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          if (da) return -1;
+          if (db) return 1;
+          return (a.createdAt || '').localeCompare(b.createdAt || '');
+        });
       case 'rainbow':
         return list.sort((a, b) => M.getRainbowSortScore(a.spineColor) - M.getRainbowSortScore(b.spineColor));
       case 'author':
@@ -840,8 +877,9 @@ window.LibApp.ViewHome = (function () {
           <label class="select-inline">
             <span>Ordenar:</span>
             <select class="form-select" id="read-sort-select" aria-label="Ordenação de livros lidos">
+              <option value="read_date_desc" ${readSort === 'read_date_desc' || readSort === 'recent' ? 'selected' : ''}>Data de conclusão (mais recentes)</option>
+              <option value="read_date_asc" ${readSort === 'read_date_asc' ? 'selected' : ''}>Data de conclusão (mais antigos)</option>
               <option value="rating" ${readSort === 'rating' ? 'selected' : ''}>Avaliação</option>
-              <option value="recent" ${readSort === 'recent' ? 'selected' : ''}>Mais recentes</option>
               <option value="rainbow" ${readSort === 'rainbow' ? 'selected' : ''}>Arco-íris (Cor)</option>
               <option value="author" ${readSort === 'author' ? 'selected' : ''}>Autor(a)</option>
               <option value="title" ${readSort === 'title' ? 'selected' : ''}>Título</option>

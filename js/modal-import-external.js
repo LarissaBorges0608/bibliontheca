@@ -84,7 +84,8 @@ window.LibApp.ModalImportExternal = (function () {
             <div class="form-group" style="margin:0">
               <label class="form-label" for="ext-opt-toread">Livros em "Quero Ler / To-Read"</label>
               <select class="form-select" id="ext-opt-toread">
-                <option value="wishlist" ${toReadStatus === 'wishlist' ? 'selected' : ''}>Enviar para Lista de Desejos</option>
+                <option value="wishlist" ${toReadStatus === 'wishlist' ? 'selected' : ''}>Enviar para Lista de Desejos (Wishlist)</option>
+                <option value="someday" ${toReadStatus === 'someday' ? 'selected' : ''}>Enviar para Quero Ler (em algum momento)</option>
                 <option value="unread" ${toReadStatus === 'unread' ? 'selected' : ''}>Enviar para Estante (Não lido)</option>
               </select>
             </div>

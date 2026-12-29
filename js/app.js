@@ -61,6 +61,7 @@ window.LibApp.App = (function () {
     const readBadge = document.getElementById('badge-read');
     const catalogBadge = document.getElementById('badge-catalog');
     const wishBadge = document.getElementById('badge-wishlist');
+    const somedayBadge = document.getElementById('badge-someday');
     const upBadge = document.getElementById('badge-upcoming');
     const seriesBadge = document.getElementById('badge-series');
     const authorsBadge = document.getElementById('badge-authors');
@@ -71,6 +72,7 @@ window.LibApp.App = (function () {
     if (readBadge) readBadge.textContent = owned.filter(b => b.status === 'read').length;
     if (catalogBadge) catalogBadge.textContent = state.books.filter(b => !M.isFormer(b)).length;
     if (wishBadge) wishBadge.textContent = state.books.filter(b => b.status === 'wishlist').length;
+    if (somedayBadge) somedayBadge.textContent = state.books.filter(b => b.status === 'someday').length;
     if (upBadge) upBadge.textContent = (state.upcomingReleases || []).length;
     if (seriesBadge) seriesBadge.textContent = M.groupSeries(state.books, state.seriesMeta, 'reading').length;
     if (authorsBadge) authorsBadge.textContent = M.getRegisteredAuthors(state.books, state.authorsMeta).length;
@@ -147,6 +149,9 @@ window.LibApp.App = (function () {
       case 'wishlist':
         window.LibApp.ViewTools.renderWishlistAndStale(main, state, actions);
         break;
+      case 'someday':
+        window.LibApp.ViewTools.renderSomeday(main, state, actions);
+        break;
       case 'upcoming':
         window.LibApp.ViewTools.renderUpcoming(main, state, actions);
         break;
@@ -213,6 +218,8 @@ window.LibApp.App = (function () {
       if (!effectiveDefaults) {
         if (state.activeTab === 'digital') effectiveDefaults = { formats: ['ebook'] };
         else if (state.activeTab === 'read') effectiveDefaults = { status: 'read' };
+        else if (state.activeTab === 'wishlist') effectiveDefaults = { status: 'wishlist' };
+        else if (state.activeTab === 'someday') effectiveDefaults = { status: 'someday' };
       }
       const dialog = document.getElementById('modal-dialog');
       window.LibApp.ModalBook.renderForm(dialog, effectiveDefaults, state.books, state.collections, state.authorsMeta, state.readingPartners, actions);
@@ -443,6 +450,17 @@ window.LibApp.App = (function () {
       Storage.saveBooks(state.books);
       renderActiveView();
       if (target) showToast(`"${target.title}" removido da biblioteca.`);
+    },
+
+    moveSomedayToWishlist(bookId) {
+      const target = state.books.find(b => b.id === bookId);
+      if (!target) return;
+      state.books = state.books.map(b =>
+        b.id === bookId ? { ...b, status: 'wishlist' } : b
+      );
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(`"${target.title}" movido para a Wishlist!`);
     },
 
     acquireWishlistBook(bookId) {

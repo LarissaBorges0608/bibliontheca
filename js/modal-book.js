@@ -87,6 +87,16 @@ window.LibApp.ModalBook = (function () {
               </div>
             ` : ''}
 
+            ${book.status === 'someday' ? `
+              <div class="info-callout info-amber">
+                <span>${icon('bookmark', 14)} Na lista <strong>Quero Ler (em algum momento)</strong></span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-secondary btn-xs" id="detail-move-wishlist-btn">${icon('heart', 13)} Mover p/ Wishlist</button>
+                  <button type="button" class="btn btn-success btn-xs" id="detail-acquire-btn">${icon('check', 13)} Já adquiri!</button>
+                </div>
+              </div>
+            ` : ''}
+
             ${book.acquisitionSource === 'gift' ? `
               <div class="info-callout info-green">
                 ${icon('gift', 14)} <span><strong>Presente especial</strong>${book.giftFrom ? ` — presenteado por <strong>${M.escapeHtml(book.giftFrom)}</strong>` : ''}</span>
@@ -303,6 +313,14 @@ window.LibApp.ModalBook = (function () {
     if (acqBtn) {
       acqBtn.addEventListener('click', () => {
         actions.acquireWishlistBook(book.id);
+        actions.closeModal();
+      });
+    }
+
+    const moveWlBtn = dialogEl.querySelector('#detail-move-wishlist-btn');
+    if (moveWlBtn) {
+      moveWlBtn.addEventListener('click', () => {
+        actions.moveSomedayToWishlist(book.id);
         actions.closeModal();
       });
     }
@@ -1401,7 +1419,7 @@ window.LibApp.ModalBook = (function () {
         }
       }
 
-      if (selectedFormats.length === 0 && status !== 'wishlist' && !status.startsWith('former_')) {
+      if (selectedFormats.length === 0 && status !== 'wishlist' && status !== 'someday' && !status.startsWith('former_')) {
         actions.showToast('Selecione pelo menos um formato/tipo de arquivo.');
         return;
       }

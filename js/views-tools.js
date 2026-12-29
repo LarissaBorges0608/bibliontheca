@@ -12,6 +12,8 @@ window.LibApp.ViewTools = (function () {
   let wishlistSubTab = 'wishlist'; // 'wishlist' | 'stale' | 'declutter' | 'former'
   let wishlistPriorityFilter = 'all';
   let formerReasonFilter = 'all';
+  let somedayQuery = '';
+  let somedayGenreFilter = 'all';
 
   let upcomingFilter = 'all'; // 'all' | 'preordered' | 'watching'
   let showUpcomingForm = false;
@@ -65,8 +67,8 @@ window.LibApp.ViewTools = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Desejos & Desapego</h1>
-          <p class="page-subtitle">Wishlist, encalhados, desapegos e histórico da estante.</p>
+          <h1 class="page-title">Wishlist & Desapego</h1>
+          <p class="page-subtitle">Lista de desejos para comprar, encalhados, desapegos e histórico da estante.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary" id="wl-add-wish">
@@ -1614,9 +1616,144 @@ window.LibApp.ViewTools = (function () {
     `;
   }
 
+  // ==========================================================
+  // 1B. QUERO LER EM ALGUM MOMENTO (Separado da Wishlist de Compras)
+  // ==========================================================
+  function renderSomeday(container, state, actions) {
+    const somedayBooks = state.books
+      .filter(b => b.status === 'someday')
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+    const genres = [...new Set(somedayBooks.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const q = somedayQuery.trim().toLowerCase();
+    const filtered = somedayBooks.filter(b => {
+      if (somedayGenreFilter !== 'all' && b.genre !== somedayGenreFilter) return false;
+      if (q) {
+        const hay = [b.title, b.author, b.genre, b.seriesName, b.notes].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Quero Ler</h1>
+          <p class="page-subtitle">Livros que você tem interesse em ler em algum momento, sem precisar colocar na lista de compras.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="someday-add-btn">
+            ${icon('plus', 16)} Adicionar ao Quero Ler
+          </button>
+        </div>
+      </div>
+
+      ${somedayBooks.length > 0 ? `
+        <div class="shelf-toolbar" style="margin-bottom:18px">
+          <div class="search-input-wrap" style="min-width:220px;flex:1;max-width:360px">
+            ${icon('search', 15)}
+            <input type="search" class="form-input" id="someday-search-input" placeholder="Buscar por título, autor ou nota..." value="${M.escapeHtml(somedayQuery)}" />
+          </div>
+          ${genres.length > 1 ? `
+            <div class="segmented-group" style="flex-wrap:wrap">
+              <button type="button" class="seg-btn ${somedayGenreFilter === 'all' ? 'active' : ''}" data-someday-genre="all">Todos (${somedayBooks.length})</button>
+              ${genres.slice(0, 6).map(g => `
+                <button type="button" class="seg-btn ${somedayGenreFilter === g ? 'active' : ''}" data-someday-genre="${M.escapeHtml(g)}">${M.escapeHtml(g)}</button>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      ${filtered.length === 0 ? `
+        <div class="empty-state">
+          ${icon('bookmark', 36)}
+          <h3>${somedayBooks.length === 0 ? 'Sua lista "Quero Ler" está vazia' : 'Nenhum livro encontrado nesse filtro'}</h3>
+          <p>${somedayBooks.length === 0
+            ? 'Guarde aqui indicações, clássicos e livros que chamaram sua atenção para ler em algum momento.'
+            : 'Tente limpar a busca ou trocar o gênero selecionado.'}</p>
+          <button type="button" class="btn btn-primary" id="someday-empty-add">${icon('plus', 15)} Adicionar Livro</button>
+        </div>
+      ` : `
+        <div class="wishlist-grid">
+          ${filtered.map(b => {
+            const fg = M.getContrastText(b.spineColor);
+            const fmt = M.getFormatMeta(b.wishlistDesiredFormat || (b.formats && b.formats[0]) || 'physical');
+            return `
+              <article class="wish-card">
+                <div class="wish-card-top">
+                  <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                    ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <span class="badge badge-someday" style="margin-bottom:6px">${icon('bookmark', 11)} Quero ler</span>
+                    <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                    <div class="card-author">${M.escapeHtml(b.author)}</div>
+                    <div class="table-meta" style="margin-top:5px">
+                      ${M.escapeHtml(b.genre || '—')}${b.pages ? ` • ${b.pages} págs.` : ''} • ${fmt.shortLabel}
+                    </div>
+                    ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
+                  </div>
+                </div>
+                ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
+                <div class="wish-card-footer" style="flex-wrap:wrap;gap:6px">
+                  <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-xs" data-move-to-wishlist="${b.id}">
+                      ${icon('heart', 13)} Mover p/ Wishlist
+                    </button>
+                    <button type="button" class="btn btn-success btn-xs" data-acquire-id="${b.id}">
+                      ${icon('check', 13)} Já adquiri!
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+
+    const addBtn = container.querySelector('#someday-add-btn');
+    if (addBtn) addBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
+    const emptyAddBtn = container.querySelector('#someday-empty-add');
+    if (emptyAddBtn) emptyAddBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
+
+    const searchInp = container.querySelector('#someday-search-input');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        somedayQuery = searchInp.value;
+        renderSomeday(container, state, actions);
+        const refocus = container.querySelector('#someday-search-input');
+        if (refocus) {
+          refocus.focus();
+          refocus.setSelectionRange(somedayQuery.length, somedayQuery.length);
+        }
+      });
+    }
+
+    container.querySelectorAll('[data-someday-genre]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        somedayGenreFilter = btn.dataset.somedayGenre;
+        renderSomeday(container, state, actions);
+      });
+    });
+
+    container.querySelectorAll('[data-open-book]').forEach(el => {
+      el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
+    });
+    container.querySelectorAll('[data-move-to-wishlist]').forEach(btn => {
+      btn.addEventListener('click', () => actions.moveSomedayToWishlist(btn.dataset.moveToWishlist));
+    });
+    container.querySelectorAll('[data-acquire-id]').forEach(btn => {
+      btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
+    });
+  }
+
   return {
     setSeriesSubTab,
     renderWishlistAndStale,
+    renderSomeday,
     renderUpcoming,
     renderRaffle,
     renderSeries

@@ -24,7 +24,8 @@ window.LibApp.ViewCatalog = (function () {
     partner: 'all',
     onlySpecial: false,
     onlyFavorites: false,
-    onlyDeclutter: false
+    onlyDeclutter: false,
+    sortBy: 'default'
   };
 
   function resetFilters() {
@@ -45,6 +46,41 @@ window.LibApp.ViewCatalog = (function () {
     filters.onlySpecial = false;
     filters.onlyFavorites = false;
     filters.onlyDeclutter = false;
+    filters.sortBy = 'default';
+  }
+
+  function sortCatalogBooks(list, sortBy) {
+    const arr = [...list];
+    switch (sortBy) {
+      case 'read_date_desc':
+        return arr.sort((a, b) => {
+          const da = a.readDate || '';
+          const db = b.readDate || '';
+          if (da && db) return db.localeCompare(da) || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          if (da) return -1;
+          if (db) return 1;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
+      case 'read_date_asc':
+        return arr.sort((a, b) => {
+          const da = a.readDate || '';
+          const db = b.readDate || '';
+          if (da && db) return da.localeCompare(db) || (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          if (da) return -1;
+          if (db) return 1;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
+      case 'title':
+        return arr.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      case 'author':
+        return arr.sort((a, b) => (a.author || '').localeCompare(b.author || '', 'pt-BR'));
+      case 'rating':
+        return arr.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      case 'pages':
+        return arr.sort((a, b) => (Number(b.pages) || 0) - (Number(a.pages) || 0));
+      default:
+        return arr;
+    }
   }
 
   function applyFilters(books, catalogSpace) {
@@ -119,7 +155,7 @@ window.LibApp.ViewCatalog = (function () {
     const catalogSpace = ['physical', 'digital', 'all'].includes(state.prefs.catalogSpace) ? state.prefs.catalogSpace : 'all';
     const physCount = books.filter(M.isPhysicalBook).length;
     const digCount = books.filter(M.isDigitalAudioBook).length;
-    const filtered = applyFilters(books, catalogSpace);
+    const filtered = sortCatalogBooks(applyFilters(books, catalogSpace), filters.sortBy);
 
     const activeFilterCount = [
       filters.query, filters.status !== 'all', filters.author !== 'all', filters.format !== 'all', filters.genre !== 'all',
@@ -177,6 +213,18 @@ window.LibApp.ViewCatalog = (function () {
             <span class="search-icon">${icon('search', 16)}</span>
             <input type="search" class="form-input" id="cat-search" placeholder="Buscar título, autor, editora, ISBN ou localização..." value="${M.escapeHtml(filters.query)}" />
           </div>
+          <label class="select-inline" style="flex-shrink:0">
+            <span>Ordenar:</span>
+            <select class="form-select" id="cat-sort-select" aria-label="Ordenar catálogo">
+              <option value="default" ${filters.sortBy === 'default' ? 'selected' : ''}>Padrão</option>
+              <option value="read_date_desc" ${filters.sortBy === 'read_date_desc' ? 'selected' : ''}>Data de conclusão (mais recentes)</option>
+              <option value="read_date_asc" ${filters.sortBy === 'read_date_asc' ? 'selected' : ''}>Data de conclusão (mais antigos)</option>
+              <option value="title" ${filters.sortBy === 'title' ? 'selected' : ''}>Título (A–Z)</option>
+              <option value="author" ${filters.sortBy === 'author' ? 'selected' : ''}>Autor(a) (A–Z)</option>
+              <option value="rating" ${filters.sortBy === 'rating' ? 'selected' : ''}>Avaliação</option>
+              <option value="pages" ${filters.sortBy === 'pages' ? 'selected' : ''}>Tamanho / Páginas</option>
+            </select>
+          </label>
           <div class="segmented-group" role="group" aria-label="Visualização do catálogo">
             <button type="button" class="seg-btn ${viewMode === 'table' ? 'active' : ''}" data-cat-view="table">
               ${icon('table', 15)} Tabela
@@ -200,9 +248,6 @@ window.LibApp.ViewCatalog = (function () {
 
           <select class="form-select" id="flt-format" aria-label="Filtrar por formato">
             <option value="all">Formato: Todos</option>
-            <option value="group_physical" ${filters.format === 'group_physical' ? 'selected' : ''}>Qualquer Físico</option>
-            <option value="group_digital" ${filters.format === 'group_digital' ? 'selected' : ''}>Qualquer Digital</option>
-            <option value="group_audio" ${filters.format === 'group_audio' ? 'selected' : ''}>Audiolivro</option>
             ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${filters.format === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
           </select>
 
@@ -313,6 +358,7 @@ window.LibApp.ViewCatalog = (function () {
       });
     };
     bindSelect('#flt-status', 'status');
+    bindSelect('#cat-sort-select', 'sortBy');
     bindSelect('#flt-author', 'author');
     bindSelect('#flt-format', 'format');
     bindSelect('#flt-genre', 'genre');

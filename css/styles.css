@@ -6191,3 +6191,9 @@ h1, h2, h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.badge-someday {
+  background: rgba(197, 160, 89, 0.16);
+  color: var(--accent);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+}

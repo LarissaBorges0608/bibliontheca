@@ -960,14 +960,15 @@ window.LibApp.ViewTools = (function () {
         const bookEdits = [];
         form.querySelectorAll('[data-sedit-book-row]').forEach(row => {
           const bid = row.dataset.seditBookRow;
-          bookEdits.push({
+          const volVal = parseNum(row.querySelector('[data-sedit-field="volumeNumber"]').value);
+          const readVal = parseNum(row.querySelector('[data-sedit-field="readingOrder"]').value);
+          const editObj = {
             id: bid,
-            volumeNumber: parseNum(row.querySelector('[data-sedit-field="volumeNumber"]').value),
-            readingOrder: parseNum(row.querySelector('[data-sedit-field="readingOrder"]').value),
-            publicationOrder: parseNum(row.querySelector('[data-sedit-field="publicationOrder"]').value),
-            recommendedOrder: parseNum(row.querySelector('[data-sedit-field="recommendedOrder"]').value),
-            isSeriesExtra: Boolean(row.querySelector('[data-sedit-field="isSeriesExtra"]').checked)
-          });
+            volumeNumber: volVal,
+            readingOrder: readVal,
+            isSeriesExtra: volVal !== null && !Number.isInteger(volVal)
+          };
+          bookEdits.push(editObj);
         });
 
         const totalVal = parseNum(fd.get('totalVolumes'));
@@ -1163,9 +1164,8 @@ window.LibApp.ViewTools = (function () {
                     </button>
                   </div>
                   <div class="segmented-group" style="padding:2px">
-                    <button type="button" class="seg-btn ${orderMode === 'reading' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|reading">Leitura</button>
-                    <button type="button" class="seg-btn ${orderMode === 'publication' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|publication">Publicação</button>
-                    <button type="button" class="seg-btn ${orderMode === 'recommended' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|recommended">Recomendada</button>
+                    <button type="button" class="seg-btn ${orderMode !== 'publication' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|reading">Ordem de leitura</button>
+                    <button type="button" class="seg-btn ${orderMode === 'publication' ? 'active' : ''}" style="padding:4px 9px;font-size:0.74rem" data-order-series="${M.escapeHtml(g.key)}|publication">Por publicação</button>
                   </div>
                 </div>
               </div>
@@ -1246,17 +1246,14 @@ window.LibApp.ViewTools = (function () {
                   ` : ''}
                   ${g.books.length > 0 ? `
                     <div class="form-group span-2">
-                      <label class="form-label" style="margin-bottom:6px">Volumes e Ordens dos Livros nesta Saga</label>
+                      <label class="form-label" style="margin-bottom:6px">Volumes e Ordem de Leitura</label>
                       <div class="series-volumes-editor">
                         <table class="series-volumes-table">
                           <thead>
                             <tr>
                               <th>Livro</th>
                               <th>Vol.</th>
-                              <th>Leitura</th>
-                              <th>Publicação</th>
-                              <th>Recomendada</th>
-                              <th>Extra</th>
+                              <th>Ordem</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1267,9 +1264,6 @@ window.LibApp.ViewTools = (function () {
                                   <td class="svt-title">${M.escapeHtml(b.title)}</td>
                                   <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="volumeNumber" value="${b.volumeNumber !== null && b.volumeNumber !== undefined ? b.volumeNumber : ''}" placeholder="1" /></td>
                                   <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="readingOrder" value="${b.readingOrder !== null && b.readingOrder !== undefined ? b.readingOrder : ''}" placeholder="1" /></td>
-                                  <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="publicationOrder" value="${b.publicationOrder !== null && b.publicationOrder !== undefined ? b.publicationOrder : ''}" placeholder="1" /></td>
-                                  <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="recommendedOrder" value="${b.recommendedOrder !== null && b.recommendedOrder !== undefined ? b.recommendedOrder : ''}" placeholder="1" /></td>
-                                  <td style="text-align:center"><input type="checkbox" data-sedit-field="isSeriesExtra" ${b.isSeriesExtra ? 'checked' : ''} /></td>
                                 </tr>
                               `;
                             }).join('')}

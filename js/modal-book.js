@@ -703,27 +703,15 @@ window.LibApp.ModalBook = (function () {
             </div>
           </div>
 
-          <!-- 4. Mais detalhes (opcional — recolhido por padrão para manter o cadastro leve) -->
+          <!-- 4. Mais detalhes (opcional — apenas campos úteis para gráficos e estante) -->
           <details class="form-more-details" id="book-form-more-details">
             <summary class="form-more-summary">
               <span>${icon('sliders', 15)} Mais detalhes (opcional)</span>
-              <span class="table-meta">Aquisição, idioma, coleções, leitura conjunta, notas...</span>
+              <span class="table-meta">País, idioma, aquisição, valor e observações</span>
             </summary>
 
             <div class="form-more-body">
               <div class="form-grid form-grid-3">
-                <div class="form-group">
-                  <label class="form-label" for="f-language">Idioma</label>
-                  <input class="form-input" id="f-language" name="language" list="dl-languages" value="${M.escapeHtml(data.language)}" />
-                  <datalist id="dl-languages">${M.LANGUAGE_SUGGESTIONS.map(l => `<option value="${l}"></option>`).join('')}</datalist>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="f-origin">Origem</label>
-                  <select class="form-select" id="f-origin" name="origin">
-                    <option value="national" ${data.origin === 'national' ? 'selected' : ''}>Nacional</option>
-                    <option value="international" ${data.origin === 'international' ? 'selected' : ''}>Internacional</option>
-                  </select>
-                </div>
                 <div class="form-group">
                   <label class="form-label" for="f-country">País</label>
                   <div class="author-combobox" id="f-country-combobox">
@@ -736,14 +724,14 @@ window.LibApp.ModalBook = (function () {
                     <div class="combobox-dropdown hidden" id="f-country-dropdown"></div>
                   </div>
                 </div>
-
-                <div class="form-group span-2">
-                  <label class="form-label" for="f-location">Localização na estante / arquivo</label>
-                  <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala, Kindle, Google Drive..." value="${M.escapeHtml(data.location)}" />
+                <div class="form-group">
+                  <label class="form-label" for="f-language">Idioma</label>
+                  <input class="form-input" id="f-language" name="language" list="dl-languages" value="${M.escapeHtml(data.language)}" />
+                  <datalist id="dl-languages">${M.LANGUAGE_SUGGESTIONS.map(l => `<option value="${l}"></option>`).join('')}</datalist>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="f-isbn">ISBN</label>
-                  <input class="form-input" id="f-isbn" name="isbn" placeholder="Ex.: 978-6580309313" value="${M.escapeHtml(data.isbn)}" />
+                  <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
+                  <input class="form-input" type="date" id="f-acquisitionDate" name="acquisitionDate" value="${M.escapeHtml(data.acquisitionDate)}" />
                 </div>
 
                 <div class="form-group span-2">
@@ -765,138 +753,10 @@ window.LibApp.ModalBook = (function () {
                   <label class="form-label" for="f-giftFrom">Presenteado por</label>
                   <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara..." value="${M.escapeHtml(data.giftFrom)}" />
                 </div>
-                <div class="form-group span-2 ${initialAcqValue === 'traded' ? '' : 'hidden'}" id="group-trade-details">
-                  <label class="form-label" for="f-tradeDetails">Detalhes da troca</label>
-                  <input class="form-input" id="f-tradeDetails" name="tradeDetails" placeholder="Com quem ou por qual livro..." value="${M.escapeHtml(data.tradeDetails)}" />
-                </div>
-                <div class="form-group span-2 ${initialAcqValue === 'other' ? '' : 'hidden'}" id="group-acq-other">
-                  <label class="form-label" for="f-acquisitionSourceOther">Especifique a origem</label>
-                  <input class="form-input" id="f-acquisitionSourceOther" name="acquisitionSourceOther" placeholder="Ex.: Sorteio, cortesia..." value="${M.escapeHtml(data.acquisitionSourceOther)}" />
-                </div>
 
-                <div class="form-group">
-                  <label class="form-label" for="f-purchaseLocation">Onde adquiriu</label>
-                  <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Sebo, Amazon..." value="${M.escapeHtml(data.purchaseLocation)}" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
-                  <input class="form-input" type="date" id="f-acquisitionDate" name="acquisitionDate" value="${M.escapeHtml(data.acquisitionDate)}" />
-                </div>
                 <div class="form-group">
                   <label class="form-label" for="f-price">Valor pago (R$)</label>
                   <input class="form-input" type="number" step="0.01" min="0" id="f-price" name="price" placeholder="Ex.: 59.90" value="${data.price !== null && data.price !== undefined ? data.price : ''}" />
-                </div>
-
-                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-read">
-                  <label class="form-label" for="f-readingOrder">Ordem de leitura</label>
-                  <input class="form-input" type="number" step="any" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
-                </div>
-                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-pub">
-                  <label class="form-label" for="f-publicationOrder">Ordem de publicação</label>
-                  <input class="form-input" type="number" step="any" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
-                </div>
-                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-rec">
-                  <label class="form-label" for="f-recommendedOrder">Ordem recomendada</label>
-                  <input class="form-input" type="number" step="any" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
-                </div>
-
-                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-flag">
-                  <label class="format-check-pill" style="margin-top:4px">
-                    <input type="checkbox" name="isSeriesExtra" ${data.isSeriesExtra ? 'checked' : ''} />
-                    <span>Novela / Conto / Extra</span>
-                  </label>
-                </div>
-                <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-label">
-                  <label class="form-label" for="f-extraLabel">Tipo de extra</label>
-                  <input class="form-input" id="f-extraLabel" name="extraLabel" placeholder="Novela, Conto, Spin-off..." value="${M.escapeHtml(data.extraLabel)}" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="f-universe">Universo</label>
-                  <input class="form-input" id="f-universe" name="universe" list="dl-universes" placeholder="Ex.: Cosmere, Grishaverse..." value="${M.escapeHtml(data.universe)}" />
-                  <datalist id="dl-universes">${existingUniverses.map(u => `<option value="${M.escapeHtml(u)}"></option>`).join('')}</datalist>
-                </div>
-
-                <div class="form-group" style="grid-column:1 / -1">
-                  <label class="form-label">Coleções</label>
-                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
-                    ${knownCollections.map(col => `
-                      <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
-                        <input type="checkbox" name="collectionsCheck" value="${M.escapeHtml(col)}" ${(data.collections || []).includes(col) ? 'checked' : ''} />
-                        ${icon('folder', 13)} <span>${M.escapeHtml(col)}</span>
-                      </label>
-                    `).join('')}
-                  </div>
-                  <input class="form-input" id="f-newCollections" name="newCollections" placeholder="Novas coleções separadas por vírgula..." />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="f-tags">Tags</label>
-                  <input class="form-input" id="f-tags" name="tags" placeholder="Separadas por vírgula..." value="${M.escapeHtml((data.tags || []).join(', '))}" />
-                </div>
-                <div class="form-group" style="justify-content:flex-end">
-                  <label class="format-check-pill">
-                    <input type="checkbox" name="specialEdition" ${data.specialEdition ? 'checked' : ''} />
-                    ${icon('sparkles', 15)} Edição especial
-                  </label>
-                </div>
-                <div class="form-group" style="justify-content:flex-end">
-                  <label class="format-check-pill">
-                    <input type="checkbox" id="f-forDeclutter" name="forDeclutter" ${data.forDeclutter ? 'checked' : ''} />
-                    ${icon('tag', 15)} Desapego / Troca
-                  </label>
-                </div>
-
-                <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-type">
-                  <label class="form-label" for="f-declutterType">Objetivo</label>
-                  <select class="form-select" id="f-declutterType" name="declutterType">
-                    <option value="sale" ${data.declutterType === 'sale' ? 'selected' : ''}>À venda</option>
-                    <option value="trade" ${data.declutterType === 'trade' ? 'selected' : ''}>Para troca</option>
-                    <option value="both" ${data.declutterType === 'both' ? 'selected' : ''}>Venda ou troca</option>
-                  </select>
-                </div>
-                <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-price">
-                  <label class="form-label" for="f-declutterPrice">Valor desejado (R$)</label>
-                  <input class="form-input" type="number" step="0.01" min="0" id="f-declutterPrice" name="declutterPrice" placeholder="Ex.: 45.00" value="${data.declutterPrice !== null && data.declutterPrice !== undefined ? data.declutterPrice : ''}" />
-                </div>
-                <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-res" style="justify-content:center">
-                  <label class="format-check-pill" style="margin-top:16px">
-                    <input type="checkbox" name="declutterReservedTrade" ${data.declutterReservedTrade ? 'checked' : ''} />
-                    <span>Reservado para troca</span>
-                  </label>
-                </div>
-
-                <div class="form-group" style="grid-column:1 / -1">
-                  <label class="form-label" for="f-readingMode">Tipo de leitura</label>
-                  <div class="form-grid" style="margin-top:2px">
-                    <div class="form-group">
-                      <select class="form-select" id="f-readingMode" name="readingMode">
-                        ${M.READING_MODES.map(rm => `<option value="${rm.id}" ${data.readingMode === rm.id ? 'selected' : ''}>${rm.label}</option>`).join('')}
-                      </select>
-                    </div>
-                    <div class="form-group ${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-input">
-                      <input class="form-input" id="f-newPartners" name="newPartners" placeholder="Adicionar parceiros ou clubes..." />
-                    </div>
-                  </div>
-                  <div class="${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-chips" style="margin-top:8px">
-                    <div style="display:flex;flex-wrap:wrap;gap:6px">
-                      ${knownPartners.map(p => `
-                        <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
-                          <input type="checkbox" name="partnersCheck" value="${M.escapeHtml(p)}" ${(data.readingPartners || []).includes(p) ? 'checked' : ''} />
-                          ${icon('user', 12)} <span>${M.escapeHtml(p)}</span>
-                        </label>
-                      `).join('')}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="form-group" style="grid-column:1 / -1">
-                  <label class="form-label" for="f-amazonUrl">Link da Amazon</label>
-                  <input class="form-input" id="f-amazonUrl" name="amazonUrl" placeholder="https://www.amazon.com.br/..." value="${M.escapeHtml(data.amazonUrl)}" />
-                </div>
-
-                <div class="form-group" style="grid-column:1 / -1">
-                  <label class="form-label" for="f-synopsis">Sinopse</label>
-                  <textarea class="form-textarea" id="f-synopsis" name="synopsis" rows="2" placeholder="Sinopse da obra...">${M.escapeHtml(data.synopsis)}</textarea>
                 </div>
 
                 <div class="form-group" style="grid-column:1 / -1">
@@ -970,8 +830,10 @@ window.LibApp.ModalBook = (function () {
 
       dupBox.querySelector('#btn-merge-duplicate').addEventListener('click', () => {
         const currentChecked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
-        const newLoc = dialogEl.querySelector('#f-location').value.trim();
-        const newAudio = dialogEl.querySelector('#f-audioDuration').value.trim();
+        const locInp = dialogEl.querySelector('#f-location');
+        const newLoc = locInp ? locInp.value.trim() : '';
+        const audInp = dialogEl.querySelector('#f-audioDuration');
+        const newAudio = audInp ? audInp.value.trim() : '';
         actions.mergeFormatsIntoBook(match.id, currentChecked, newLoc, newAudio);
       });
 
@@ -986,9 +848,8 @@ window.LibApp.ModalBook = (function () {
 
     function syncAcqConditionalFields() {
       const v = acqSel.value;
-      dialogEl.querySelector('#group-gift-from').classList.toggle('hidden', v !== 'gift');
-      dialogEl.querySelector('#group-trade-details').classList.toggle('hidden', v !== 'traded');
-      dialogEl.querySelector('#group-acq-other').classList.toggle('hidden', v !== 'other');
+      const giftGrp = dialogEl.querySelector('#group-gift-from');
+      if (giftGrp) giftGrp.classList.toggle('hidden', v !== 'gift');
     }
 
     function syncFormatDependentFields() {
@@ -1271,58 +1132,30 @@ window.LibApp.ModalBook = (function () {
       dialogEl.querySelector('#group-wish-format').classList.toggle('hidden', val !== 'wishlist');
     });
 
-    // ---- Acquisition Source -> Gift / Trade / Other ----
+    // ---- Acquisition Source -> Gift ----
     acqSel.addEventListener('change', syncAcqConditionalFields);
-
-    // ---- Reading Mode (Individual vs Conjunta) ----
-    const rmSel = dialogEl.querySelector('#f-readingMode');
-    if (rmSel) {
-      rmSel.addEventListener('change', () => {
-        const isShared = rmSel.value === 'shared';
-        dialogEl.querySelector('#group-reading-partners-input').classList.toggle('hidden', !isShared);
-        dialogEl.querySelector('#group-reading-partners-chips').classList.toggle('hidden', !isShared);
-      });
-    }
-
-    // ---- Declutter conditional fields ----
-    const declutterCb = dialogEl.querySelector('#f-forDeclutter');
-    declutterCb.addEventListener('change', () => {
-      const show = declutterCb.checked;
-      dialogEl.querySelector('#group-declutter-type').classList.toggle('hidden', !show);
-      dialogEl.querySelector('#group-declutter-price').classList.toggle('hidden', !show);
-      dialogEl.querySelector('#group-declutter-res').classList.toggle('hidden', !show);
-    });
 
     // ---- Conditional series fields ----
     const seriesTypeSel = dialogEl.querySelector('#f-seriesType');
-    const seriesGroupIds = [
-      '#group-series-name', '#group-series-vol', '#group-order-read',
-      '#group-order-pub', '#group-order-rec', '#group-extra-flag', '#group-extra-label'
-    ];
+    const seriesGroupIds = ['#group-series-name', '#group-series-vol'];
     seriesTypeSel.addEventListener('change', () => {
       const isSingle = seriesTypeSel.value === 'standalone';
-      seriesGroupIds.forEach(id => dialogEl.querySelector(id).classList.toggle('hidden', isSingle));
+      seriesGroupIds.forEach(id => {
+        const el = dialogEl.querySelector(id);
+        if (el) el.classList.toggle('hidden', isSingle);
+      });
       const totalInp = dialogEl.querySelector('#f-seriesTotalVolumes');
       if (seriesTypeSel.value === 'duology' && !totalInp.value) totalInp.value = 2;
       if (seriesTypeSel.value === 'trilogy' && !totalInp.value) totalInp.value = 3;
     });
 
-    // ---- Origin auto-fill country + Country Combobox ----
-    const originSel = dialogEl.querySelector('#f-origin');
+    // ---- Country Combobox ----
     const countryInp = dialogEl.querySelector('#f-country');
     const countryDd = dialogEl.querySelector('#f-country-dropdown');
     const countryToggle = dialogEl.querySelector('#btn-toggle-f-country');
     if (window.LibApp.WorldMap && window.LibApp.WorldMap.bindCountryCombobox) {
-      window.LibApp.WorldMap.bindCountryCombobox(countryInp, countryDd, countryToggle, pickedCountry => {
-        if (originSel && pickedCountry) {
-          originSel.value = pickedCountry.toLowerCase() === 'brasil' ? 'national' : 'international';
-        }
-      });
+      window.LibApp.WorldMap.bindCountryCombobox(countryInp, countryDd, countryToggle);
     }
-    originSel.addEventListener('change', () => {
-      if (originSel.value === 'national' && !countryInp.value) countryInp.value = 'Brasil';
-      else if (originSel.value === 'international' && countryInp.value === 'Brasil') countryInp.value = '';
-    });
 
     // ---- Spine Color (Auto from Cover via Canvas API + Manual Picker/Swatches) ----
     const colorPicker = dialogEl.querySelector('#f-spineColor');
@@ -1394,16 +1227,20 @@ window.LibApp.ModalBook = (function () {
     const amzStatus = dialogEl.querySelector('#amazon-import-status');
     const amzResults = dialogEl.querySelector('#amazon-import-results');
 
+    let importedIsbn = data.isbn || '';
+    let importedAmazonUrl = data.amazonUrl || '';
+    let importedSynopsis = data.synopsis || '';
+
     function applyImportedBookData(item) {
       if (item.title) dialogEl.querySelector('#f-title').value = item.title;
       if (item.publisher) dialogEl.querySelector('#f-publisher').value = item.publisher;
       if (item.year) dialogEl.querySelector('#f-year').value = item.year;
-      if (item.isbn) dialogEl.querySelector('#f-isbn').value = item.isbn;
+      if (item.isbn) importedIsbn = item.isbn;
       if (item.pages) dialogEl.querySelector('#f-pages').value = item.pages;
       if (item.language) dialogEl.querySelector('#f-language').value = item.language;
       if (item.genre) dialogEl.querySelector('#f-genre').value = item.genre;
-      if (item.synopsis) dialogEl.querySelector('#f-synopsis').value = item.synopsis;
-      if (item.amazonUrl) dialogEl.querySelector('#f-amazonUrl').value = item.amazonUrl;
+      if (item.synopsis) importedSynopsis = item.synopsis;
+      if (item.amazonUrl) importedAmazonUrl = item.amazonUrl;
 
       // Autor: seleciona se já existe ou cadastra automaticamente na lista de autores
       if (item.author) {
@@ -1575,22 +1412,15 @@ window.LibApp.ModalBook = (function () {
         return;
       }
 
-      const checkedCols = fd.getAll('collectionsCheck');
-      const newCols = String(fd.get('newCollections') || '')
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean);
-      const mergedCollections = [...new Set([...checkedCols, ...newCols])];
-
-      const readingMode = fd.get('readingMode') === 'shared' ? 'shared' : 'individual';
-      const checkedPartners = fd.getAll('partnersCheck');
-      const newPartners = String(fd.get('newPartners') || '')
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean);
-      const mergedPartners = readingMode === 'shared' ? [...new Set([...checkedPartners, ...newPartners])] : [];
-
       const isStandalone = fd.get('seriesType') === 'standalone';
+      const rawCountry = String(fd.get('country') || '').trim();
+      const canonCountry = window.LibApp.WorldMap && window.LibApp.WorldMap.canonicalizeCountryName
+        ? window.LibApp.WorldMap.canonicalizeCountryName(rawCountry)
+        : rawCountry;
+      const derivedOrigin = canonCountry
+        ? (canonCountry.toLowerCase() === 'brasil' ? 'national' : 'international')
+        : (data.origin || 'national');
+
       const payload = M.normalizeBook({
         id: isEdit ? data.id : M.generateId(),
         manualOrder: isEdit ? data.manualOrder : allBooks.length,
@@ -1599,13 +1429,13 @@ window.LibApp.ModalBook = (function () {
         author: chosenAuthor,
         publisher: fd.get('publisher'),
         year: fd.get('year'),
-        isbn: fd.get('isbn'),
-        amazonUrl: fd.get('amazonUrl'),
-        synopsis: fd.get('synopsis'),
+        isbn: importedIsbn,
+        amazonUrl: importedAmazonUrl,
+        synopsis: importedSynopsis,
         status,
         formats: selectedFormats.length > 0 ? selectedFormats : [M.normalizeFormatId(fd.get('wishlistDesiredFormat')) || 'physical'],
         customFormat: '',
-        location: fd.get('location'),
+        location: data.location || '',
         audioDuration: fd.get('audioDuration'),
         audioListened: fd.get('audioListened'),
         audioNarrator: fd.get('audioNarrator'),
@@ -1614,47 +1444,47 @@ window.LibApp.ModalBook = (function () {
         coverUrl: fd.get('coverUrl'),
         spineColor: colorPicker.value || currentColor,
         genre: fd.get('genre'),
-        tags: fd.get('tags'),
+        tags: data.tags || [],
         language: fd.get('language'),
-        origin: fd.get('origin'),
-        country: fd.get('country'),
+        origin: derivedOrigin,
+        country: canonCountry,
         seriesType: fd.get('seriesType'),
         seriesName: isStandalone ? '' : fd.get('seriesName'),
         volumeNumber: isStandalone ? null : fd.get('volumeNumber'),
         seriesTotalVolumes: isStandalone ? null : fd.get('seriesTotalVolumes'),
-        readingOrder: isStandalone ? null : fd.get('readingOrder'),
-        publicationOrder: isStandalone ? null : fd.get('publicationOrder'),
-        recommendedOrder: isStandalone ? null : fd.get('recommendedOrder'),
-        isSeriesExtra: isStandalone ? false : fd.get('isSeriesExtra') === 'on',
-        extraLabel: isStandalone ? '' : fd.get('extraLabel'),
-        universe: fd.get('universe'),
-        collections: mergedCollections,
+        readingOrder: isStandalone ? null : data.readingOrder,
+        publicationOrder: isStandalone ? null : data.publicationOrder,
+        recommendedOrder: isStandalone ? null : data.recommendedOrder,
+        isSeriesExtra: isStandalone ? false : data.isSeriesExtra,
+        extraLabel: isStandalone ? '' : (data.extraLabel || ''),
+        universe: data.universe || '',
+        collections: data.collections || [],
         acquisitionSource: fd.get('acquisitionSource') || '',
-        acquisitionSourceOther: fd.get('acquisitionSource') === 'other' ? fd.get('acquisitionSourceOther') : '',
+        acquisitionSourceOther: fd.get('acquisitionSource') === 'other' ? (data.acquisitionSourceOther || '') : '',
         giftFrom: fd.get('acquisitionSource') === 'gift' ? fd.get('giftFrom') : '',
-        tradeDetails: fd.get('acquisitionSource') === 'traded' ? fd.get('tradeDetails') : '',
+        tradeDetails: fd.get('acquisitionSource') === 'traded' ? (data.tradeDetails || '') : '',
         arrivalCondition: M.hasFormatGroup(selectedFormats, 'physical') ? fd.get('arrivalCondition') : '',
         acquisitionDate: fd.get('acquisitionDate'),
         readDate: status === 'read' ? (fd.get('readDate') || data.readDate || new Date().toISOString().slice(0, 10)) : fd.get('readDate'),
-        readingMode,
-        readingPartners: mergedPartners,
+        readingMode: data.readingMode || 'individual',
+        readingPartners: data.readingPartners || [],
         price: fd.get('price'),
-        purchaseLocation: fd.get('purchaseLocation'),
-        specialEdition: fd.get('specialEdition') === 'on',
+        purchaseLocation: data.purchaseLocation || '',
+        specialEdition: Boolean(data.specialEdition),
         favorite: fd.get('favorite') === 'on',
         rating: currentRating,
         loanedTo: status === 'loaned' ? fd.get('loanedTo') : '',
         loanedDate: status === 'loaned' ? fd.get('loanedDate') : '',
         wishlistPriority: fd.get('wishlistPriority'),
         wishlistDesiredFormat: fd.get('wishlistDesiredFormat'),
-        forDeclutter: fd.get('forDeclutter') === 'on',
-        declutterType: fd.get('declutterType'),
-        declutterPrice: fd.get('declutterPrice'),
-        declutterReservedTrade: fd.get('declutterReservedTrade') === 'on',
+        forDeclutter: Boolean(data.forDeclutter),
+        declutterType: data.declutterType || 'sale',
+        declutterPrice: data.declutterPrice,
+        declutterReservedTrade: Boolean(data.declutterReservedTrade),
         notes: fd.get('notes')
       });
 
-      actions.saveBook(payload, isEdit, newCols, newPartners);
+      actions.saveBook(payload, isEdit, [], []);
       actions.closeModal();
     });
   }

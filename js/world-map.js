@@ -734,6 +734,123 @@ window.LibApp.WorldMap = (function () {
     }
   }
 
+  function canonicalizeCountryName(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    const code = resolveCountryCode(clean);
+    if (code) {
+      const info = getCountryByCode(code);
+      if (info && info.name) return info.name;
+    }
+    return clean;
+  }
+
+  function bindCountryCombobox(inputEl, dropdownEl, toggleBtn, onSelect) {
+    if (!inputEl || !dropdownEl) return;
+    const allNames = getAllCountryNames();
+    const searchIndex = allNames.map(name => {
+      const code = resolveCountryCode(name);
+      const info = code ? getCountryByCode(code) : null;
+      const haystack = [
+        name,
+        info ? info.nameEn : '',
+        info ? info.iso2 : '',
+        ...(info && Array.isArray(info.aliases) ? info.aliases : [])
+      ].map(normalizeStr).filter(Boolean).join(' ');
+      return { name, norm: normalizeStr(name), haystack };
+    });
+
+    function getMatches(filterText) {
+      const q = normalizeStr(filterText);
+      if (!q) return searchIndex;
+      const starts = [];
+      const contains = [];
+      searchIndex.forEach(item => {
+        if (item.norm.startsWith(q)) starts.push(item);
+        else if (item.haystack.includes(q)) contains.push(item);
+      });
+      return [...starts, ...contains];
+    }
+
+    function pick(name) {
+      inputEl.value = name;
+      dropdownEl.classList.add('hidden');
+      if (typeof onSelect === 'function') onSelect(name);
+    }
+
+    function renderDropdown(filterText) {
+      const currentNorm = normalizeStr(inputEl.value);
+      const matches = getMatches(filterText);
+      const listHtml = matches.length > 0
+        ? matches.slice(0, 60).map(item => `
+            <button type="button" class="combobox-option ${currentNorm === item.norm ? 'selected' : ''}" data-pick-country="${M.escapeHtml(item.name)}">
+              <span style="font-weight:600">${M.escapeHtml(item.name)}</span>
+            </button>
+          `).join('')
+        : '<div class="combobox-empty">Nenhum país encontrado na lista — você pode digitar livremente.</div>';
+
+      dropdownEl.innerHTML = `<div class="combobox-options-scroll">${listHtml}</div>`;
+      dropdownEl.querySelectorAll('[data-pick-country]').forEach(btn => {
+        const handler = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          pick(btn.dataset.pickCountry);
+        };
+        btn.addEventListener('mousedown', handler);
+        btn.addEventListener('click', handler);
+      });
+    }
+
+    inputEl.addEventListener('focus', () => {
+      const exactExisting = searchIndex.some(i => i.norm === normalizeStr(inputEl.value));
+      renderDropdown(exactExisting ? '' : inputEl.value);
+      dropdownEl.classList.remove('hidden');
+    });
+
+    inputEl.addEventListener('input', () => {
+      renderDropdown(inputEl.value);
+      dropdownEl.classList.remove('hidden');
+    });
+
+    inputEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !dropdownEl.classList.contains('hidden')) {
+        const matches = getMatches(inputEl.value);
+        if (matches.length > 0) {
+          e.preventDefault();
+          pick(matches[0].name);
+        }
+      } else if (e.key === 'Escape') {
+        dropdownEl.classList.add('hidden');
+      }
+    });
+
+    inputEl.addEventListener('blur', () => {
+      setTimeout(() => {
+        dropdownEl.classList.add('hidden');
+        if (inputEl.value.trim()) {
+          const canon = canonicalizeCountryName(inputEl.value);
+          if (canon !== inputEl.value) {
+            inputEl.value = canon;
+            if (typeof onSelect === 'function') onSelect(canon);
+          }
+        }
+      }, 180);
+    });
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('mousedown', e => e.preventDefault());
+      toggleBtn.addEventListener('click', () => {
+        if (dropdownEl.classList.contains('hidden')) {
+          renderDropdown('');
+          dropdownEl.classList.remove('hidden');
+          inputEl.focus();
+        } else {
+          dropdownEl.classList.add('hidden');
+        }
+      });
+    }
+  }
+
   return {
     DEFAULT_COLORS,
     buildRealAtlas,
@@ -741,6 +858,8 @@ window.LibApp.WorldMap = (function () {
     getCountryByCode,
     getAllCountryNames,
     getTotalMapCountriesCount,
+    canonicalizeCountryName,
+    bindCountryCombobox,
     computeCountryData,
     renderWidget
   };

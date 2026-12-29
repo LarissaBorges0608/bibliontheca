@@ -509,8 +509,15 @@ window.LibApp.ModalBook = (function () {
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
                     <input type="text" class="form-input" id="qa-name" placeholder="Nome *" />
-                    <input type="text" class="form-input" id="qa-country" list="dl-qa-countries" placeholder="País" />
-                    <datalist id="dl-qa-countries">${worldCountries.map(c => `<option value="${M.escapeHtml(c)}"></option>`).join('')}</datalist>
+                    <div class="author-combobox" id="qa-country-combobox">
+                      <div class="combobox-input-wrap">
+                        <input type="text" class="form-input" id="qa-country" placeholder="País..." autocomplete="off" />
+                        <button type="button" class="combobox-chevron" id="btn-toggle-qa-country" aria-label="Abrir lista de países">
+                          ${icon('chevronDown', 14)}
+                        </button>
+                      </div>
+                      <div class="combobox-dropdown hidden" id="qa-country-dropdown"></div>
+                    </div>
                   </div>
                   <div style="margin-top:7px;display:flex;justify-content:flex-end">
                     <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-author">${icon('check', 13)} Salvar</button>
@@ -691,7 +698,15 @@ window.LibApp.ModalBook = (function () {
               </div>
               <div class="form-group span-2">
                 <label class="form-label" for="f-country">País</label>
-                <input class="form-input" id="f-country" name="country" placeholder="Ex.: Brasil, Estados Unidos, Japão..." value="${M.escapeHtml(data.country)}" />
+                <div class="author-combobox" id="f-country-combobox">
+                  <div class="combobox-input-wrap">
+                    <input type="text" class="form-input" id="f-country" name="country" placeholder="Selecionar ou buscar país..." value="${M.escapeHtml(data.country)}" autocomplete="off" />
+                    <button type="button" class="combobox-chevron" id="btn-toggle-f-country" aria-label="Abrir lista de países">
+                      ${icon('chevronDown', 15)}
+                    </button>
+                  </div>
+                  <div class="combobox-dropdown hidden" id="f-country-dropdown"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -1097,6 +1112,12 @@ window.LibApp.ModalBook = (function () {
       }
     });
 
+    const qaCountryDd = dialogEl.querySelector('#qa-country-dropdown');
+    const qaCountryToggle = dialogEl.querySelector('#btn-toggle-qa-country');
+    if (window.LibApp.WorldMap && window.LibApp.WorldMap.bindCountryCombobox) {
+      window.LibApp.WorldMap.bindCountryCombobox(qaCountryInp, qaCountryDd, qaCountryToggle);
+    }
+
     dialogEl.querySelector('#btn-cancel-quick-author').addEventListener('click', () => {
       quickAuthorBox.classList.add('hidden');
     });
@@ -1285,9 +1306,18 @@ window.LibApp.ModalBook = (function () {
       if (seriesTypeSel.value === 'trilogy' && !totalInp.value) totalInp.value = 3;
     });
 
-    // ---- Origin auto-fill country ----
+    // ---- Origin auto-fill country + Country Combobox ----
     const originSel = dialogEl.querySelector('#f-origin');
     const countryInp = dialogEl.querySelector('#f-country');
+    const countryDd = dialogEl.querySelector('#f-country-dropdown');
+    const countryToggle = dialogEl.querySelector('#btn-toggle-f-country');
+    if (window.LibApp.WorldMap && window.LibApp.WorldMap.bindCountryCombobox) {
+      window.LibApp.WorldMap.bindCountryCombobox(countryInp, countryDd, countryToggle, pickedCountry => {
+        if (originSel && pickedCountry) {
+          originSel.value = pickedCountry.toLowerCase() === 'brasil' ? 'national' : 'international';
+        }
+      });
+    }
     originSel.addEventListener('change', () => {
       if (originSel.value === 'national' && !countryInp.value) countryInp.value = 'Brasil';
       else if (originSel.value === 'international' && countryInp.value === 'Brasil') countryInp.value = '';

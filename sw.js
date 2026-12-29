@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229p';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229q';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ const CORE_ASSETS = [
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229g',
   './js/charts.js?v=20261229',
-  './js/world-map.js?v=20261229',
+  './js/world-map.js?v=20261229q',
   './js/raffle-jar.js?v=20261229',
   './js/views-home.js?v=20261229h',
   './js/views-catalog.js?v=20261229h',
@@ -35,13 +35,13 @@ const CORE_ASSETS = [
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229',
   './js/views-stats.js?v=20261229i',
-  './js/modal-book.js?v=20261229n',
-  './js/modal-author.js?v=20261229',
+  './js/modal-book.js?v=20261229q',
+  './js/modal-author.js?v=20261229q',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229p'
+  './js/app.js?v=20261229q'
 ];
 
 self.addEventListener('install', event => {

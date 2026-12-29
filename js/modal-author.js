@@ -218,8 +218,21 @@ window.LibApp.ModalAuthor = (function () {
               </div>
               <div class="form-group">
                 <label class="form-label" for="af-country">País / Nacionalidade</label>
-                <input class="form-input" id="af-country" name="country" list="dl-world-countries" placeholder="Ex.: Brasil, Estados Unidos, Japão..." value="${M.escapeHtml(profile.country)}" />
-                <datalist id="dl-world-countries">${allCountries.map(c => `<option value="${M.escapeHtml(c)}"></option>`).join('')}</datalist>
+                <div class="author-combobox" id="af-country-combobox">
+                  <div class="combobox-input-wrap">
+                    <input type="text"
+                           class="form-input"
+                           id="af-country"
+                           name="country"
+                           placeholder="Selecionar ou buscar país..."
+                           value="${M.escapeHtml(profile.country)}"
+                           autocomplete="off" />
+                    <button type="button" class="combobox-chevron" id="btn-toggle-af-country" aria-label="Abrir lista de países">
+                      ${icon('chevronDown', 15)}
+                    </button>
+                  </div>
+                  <div class="combobox-dropdown hidden" id="af-country-dropdown"></div>
+                </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="af-links">Links / Redes</label>
@@ -338,7 +351,9 @@ window.LibApp.ModalAuthor = (function () {
         <button type="button" class="btn btn-secondary btn-sm" id="author-go-series">
           ${icon('layers', 14)} Ver em Sagas & Universos
         </button>
-        <button type="button" class="btn btn-primary" id="author-close-footer">Concluir</button>
+        <button type="button" class="btn btn-primary" id="author-close-footer">
+          ${isEditingProfile ? `${icon('check', 15)} Salvar e Fechar` : 'Concluir'}
+        </button>
       </div>
       ` : ''}
     `;
@@ -346,7 +361,31 @@ window.LibApp.ModalAuthor = (function () {
     // Close handlers
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     const closeFooterBtn = dialogEl.querySelector('#author-close-footer');
-    if (closeFooterBtn) closeFooterBtn.addEventListener('click', actions.closeModal);
+    if (closeFooterBtn) {
+      closeFooterBtn.addEventListener('click', () => {
+        const openForm = dialogEl.querySelector('#author-profile-form');
+        if (isEditingProfile && openForm) {
+          const fd = new FormData(openForm);
+          const finalName = String(fd.get('name') || profile.name).trim();
+          if (finalName) {
+            const rawCountry = String(fd.get('country') || '').trim();
+            const canonCountry = window.LibApp.WorldMap && window.LibApp.WorldMap.canonicalizeCountryName
+              ? window.LibApp.WorldMap.canonicalizeCountryName(rawCountry)
+              : rawCountry;
+            isEditingProfile = false;
+            actions.saveAuthorProfile(key, {
+              name: finalName,
+              country: canonCountry,
+              photoUrl: String(fd.get('photoUrl') || '').trim(),
+              links: String(fd.get('links') || '').trim(),
+              bio: String(fd.get('bio') || '').trim(),
+              favorite: fd.get('favorite') === 'on'
+            }, profile.name || finalName, false);
+          }
+        }
+        actions.closeModal();
+      });
+    }
     const goSeriesBtn = dialogEl.querySelector('#author-go-series');
     if (goSeriesBtn) {
       goSeriesBtn.addEventListener('click', () => {
@@ -377,6 +416,11 @@ window.LibApp.ModalAuthor = (function () {
     if (form) {
       const nameInp = form.querySelector('#af-name');
       const countryInp = form.querySelector('#af-country');
+      const countryDd = form.querySelector('#af-country-dropdown');
+      const countryToggle = form.querySelector('#btn-toggle-af-country');
+      if (window.LibApp.WorldMap && window.LibApp.WorldMap.bindCountryCombobox) {
+        window.LibApp.WorldMap.bindCountryCombobox(countryInp, countryDd, countryToggle);
+      }
       const photoUrlInp = form.querySelector('#af-photoUrl');
       const photoFileInp = form.querySelector('#af-photoFile');
       const clearPhotoBtn = form.querySelector('#af-clear-photo');
@@ -543,9 +587,13 @@ window.LibApp.ModalAuthor = (function () {
           nameInp.focus();
           return;
         }
+        const rawCountry = String(fd.get('country') || '').trim();
+        const canonCountry = window.LibApp.WorldMap && window.LibApp.WorldMap.canonicalizeCountryName
+          ? window.LibApp.WorldMap.canonicalizeCountryName(rawCountry)
+          : rawCountry;
         const updated = {
           name: finalName,
-          country: String(fd.get('country') || '').trim(),
+          country: canonCountry,
           photoUrl: String(fd.get('photoUrl') || '').trim(),
           links: String(fd.get('links') || '').trim(),
           bio: String(fd.get('bio') || '').trim(),

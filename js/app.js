@@ -266,7 +266,10 @@ window.LibApp.App = (function () {
       const cleanName = (name || '').trim();
       if (!cleanName) return null;
       const key = cleanName.toLowerCase();
-      const cleanCountry = (country || '').trim();
+      const rawCountry = (country || '').trim();
+      const cleanCountry = window.LibApp.WorldMap && window.LibApp.WorldMap.canonicalizeCountryName
+        ? window.LibApp.WorldMap.canonicalizeCountryName(rawCountry)
+        : rawCountry;
       const existing = state.authorsMeta[key] || {};
       const entry = {
         name: existing.name || cleanName,
@@ -299,12 +302,16 @@ window.LibApp.App = (function () {
     saveAuthorProfile(oldKey, profileData, oldAuthorName, keepModalOpen) {
       const newName = (profileData.name || oldAuthorName || '').trim();
       const newKey = newName.toLowerCase();
+      const rawCountry = (profileData.country || '').trim();
+      const newCountry = window.LibApp.WorldMap && window.LibApp.WorldMap.canonicalizeCountryName
+        ? window.LibApp.WorldMap.canonicalizeCountryName(rawCountry)
+        : rawCountry;
       const nextMeta = { ...state.authorsMeta };
       if (oldKey && oldKey !== newKey) delete nextMeta[oldKey];
       nextMeta[newKey] = {
         name: newName,
         photoUrl: profileData.photoUrl || '',
-        country: profileData.country || '',
+        country: newCountry,
         bio: profileData.bio || '',
         links: profileData.links || '',
         favorite: Boolean(profileData.favorite)
@@ -314,15 +321,13 @@ window.LibApp.App = (function () {
 
       // Sincroniza país/nacionalidade (e nome, se renomeado) nos livros deste autor para refletir no Mapa-Múndi e Estatísticas
       const matchKeys = new Set([oldKey, newKey].filter(Boolean));
-      const newCountry = (profileData.country || '').trim();
       let booksChanged = false;
       state.books = state.books.map(b => {
         const bkKey = (b.author || '').trim().toLowerCase();
         if (!matchKeys.has(bkKey)) return b;
         booksChanged = true;
-        const patch = { author: newName };
+        const patch = { author: newName, country: newCountry };
         if (newCountry) {
-          patch.country = newCountry;
           patch.origin = newCountry.toLowerCase() === 'brasil' ? 'national' : 'international';
         }
         return { ...b, ...patch };

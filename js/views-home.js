@@ -555,6 +555,29 @@ window.LibApp.ViewHome = (function () {
     }
   }
 
+  function formatReadDateElegant(dateStr) {
+    if (!dateStr) return '';
+    const parts = String(dateStr).split('-');
+    if (parts.length !== 3) return `Lido em: ${dateStr}`;
+    const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const mIdx = Number(parts[1]) - 1;
+    const mLabel = months[mIdx] || parts[1];
+    return `Lido em: ${Number(parts[2])} ${mLabel} ${parts[0]}`;
+  }
+
+  function renderCleanGoldStars(rating) {
+    const r = Number(rating) || 0;
+    if (!r) return '<span class="read-unrated">Sem avaliação</span>';
+    let html = '<span class="read-gold-stars" aria-label="Avaliação ' + M.formatRating(r) + ' de 5">';
+    for (let i = 1; i <= 5; i++) {
+      if (r >= i) html += icon('starFilled', 13);
+      else if (r >= i - 0.5) html += icon('starHalf', 13);
+      else html += `<span class="read-star-empty">${icon('star', 13)}</span>`;
+    }
+    html += '</span>';
+    return html;
+  }
+
   function renderRead(container, state, actions) {
     // Títulos únicos do acervo marcados como Lido (sem duplicar quem tem Físico + Digital)
     const allRead = state.books.filter(b => M.isOwned(b) && b.status === 'read');
@@ -695,31 +718,29 @@ window.LibApp.ViewHome = (function () {
           `).join('')}
         </section>
       ` : `
-        <section class="read-cover-grid" aria-label="Grade de capas de livros lidos">
+        <section class="read-cover-grid" aria-label="Galeria limpa de livros lidos">
           ${ordered.map(b => {
-            const bg = b.spineColor || '#92400e';
+            const bg = b.spineColor || '#2a211b';
             const fg = M.getContrastText(bg);
+            const readDateLabel = formatReadDateElegant(b.readDate);
             return `
               <article class="read-cover-card" data-open-book="${b.id}">
-                <div class="read-card-cover" style="background:${bg};color:${fg}">
+                <div class="read-card-cover ${b.coverUrl ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg};color:${fg}">
                   ${b.coverUrl
                     ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="Capa de ${M.escapeHtml(b.title)}" loading="lazy" />`
                     : `<div class="cover-frame"></div>
-                       <div class="read-fallback-title">${M.escapeHtml(b.title)}</div>
-                       <div class="read-fallback-author">${M.escapeHtml(b.author)}</div>`}
-                  <button type="button" class="cover-fav-btn read-fav-pin ${b.favorite ? 'active' : ''}" data-read-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-                    ${icon(b.favorite ? 'heartFilled' : 'heart', 14)}
-                  </button>
-                  ${b.favorite ? `<span class="read-fav-ribbon">${icon('heartFilled', 11)} Favoritado</span>` : ''}
+                       <span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 28)}</span>`}
                 </div>
                 <div class="read-card-meta">
-                  <div class="read-card-title">${M.escapeHtml(b.title)}</div>
-                  <div class="read-card-author">${M.escapeHtml(b.author)}</div>
-                  <div class="read-card-rating">${M.renderStarsHtml(b.rating, 13)}</div>
-                  <div class="read-card-foot">
-                    <div style="display:flex;flex-wrap:wrap;gap:4px">${getFormatMicroBadges(b, false)}</div>
-                    ${b.readDate ? `<span class="table-meta">${M.formatDateBR(b.readDate)}</span>` : ''}
+                  <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
+                  <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
+                  <div class="read-card-rating-row">
+                    ${renderCleanGoldStars(b.rating)}
+                    <button type="button" class="read-meta-fav-btn ${b.favorite ? 'active' : ''}" data-read-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
+                      ${icon(b.favorite ? 'heartFilled' : 'heart', 14)}
+                    </button>
                   </div>
+                  ${readDateLabel ? `<div class="read-card-date">${M.escapeHtml(readDateLabel)}</div>` : ''}
                 </div>
               </article>
             `;

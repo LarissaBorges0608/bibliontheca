@@ -3334,96 +3334,73 @@ h1, h2, h3 {
   display: block;
 }
 
-/* Dedicated Livros Lidos Cover Grid */
+/* Dedicated Livros Lidos — Galeria Limpa (Clean Grid, 0 overlays sobre a capa) */
 .read-cover-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  gap: 28px 22px;
+}
+
+@media (max-width: 520px) {
+  .read-cover-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
 }
 
 .read-cover-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  background: transparent;
+  border: none;
   display: flex;
   flex-direction: column;
+  gap: 11px;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .read-cover-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
+  transform: translateY(-4px);
 }
 
 .read-card-cover {
   position: relative;
+  width: 100%;
   aspect-ratio: 2 / 3;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 18px 16px;
+  border-radius: 10px;
   overflow: hidden;
-  box-shadow: inset 8px 0 12px rgba(0, 0, 0, 0.22);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 8px 22px rgba(12, 9, 7, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.read-cover-card:hover .read-card-cover {
+  border-color: #c5a059;
+  box-shadow: 0 14px 30px rgba(12, 9, 7, 0.32), 0 0 0 1px rgba(197, 160, 89, 0.45);
 }
 
 .read-card-cover img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.read-fallback-title {
-  position: relative;
-  z-index: 1;
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: 1.05rem;
-  line-height: 1.25;
+.read-card-cover.is-placeholder-cover {
+  box-shadow: inset 8px 0 14px rgba(0, 0, 0, 0.22), 0 8px 22px rgba(12, 9, 7, 0.22);
 }
 
-.read-fallback-author {
-  position: relative;
-  z-index: 1;
-  font-size: 0.78rem;
-  opacity: 0.85;
-  margin-top: 8px;
-}
-
-.read-fav-pin {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
-}
-
-.read-fav-ribbon {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(24, 19, 15, 0.84);
-  color: #e2bd4a;
-  border: 1px solid rgba(201, 162, 39, 0.5);
-  font-size: 0.7rem;
-  font-weight: 700;
+.read-placeholder-icon {
+  opacity: 0.42;
 }
 
 .read-card-meta {
-  padding: 13px 14px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  padding: 0 2px;
   flex: 1;
 }
 
@@ -3431,33 +3408,76 @@ h1, h2, h3 {
   font-family: var(--font-serif);
   font-weight: 700;
   font-size: 0.98rem;
-  line-height: 1.25;
+  line-height: 1.28;
+  color: var(--text-primary);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.56em;
 }
 
 .read-card-author {
   font-size: 0.82rem;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.read-card-rating {
-  margin-top: 2px;
-  font-size: 0.82rem;
-}
-
-.read-card-foot {
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+.read-card-rating-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  margin-top: 3px;
 }
 
-.read-card-foot .cover-fmt-chip {
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
+.read-gold-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #c5a059;
+}
+
+.read-star-empty {
+  display: inline-flex;
+  opacity: 0.32;
+}
+
+.read-unrated {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.read-meta-fav-btn {
+  background: none;
+  border: none;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.65;
+  transition: color 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
+}
+
+.read-meta-fav-btn:hover {
+  opacity: 1;
+  color: #c5a059;
+  transform: scale(1.12);
+}
+
+.read-meta-fav-btn.active {
+  opacity: 1;
+  color: #c5a059;
+}
+
+.read-card-date {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 1px;
 }
 
 /* ============================================================

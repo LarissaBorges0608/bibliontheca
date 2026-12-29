@@ -257,6 +257,14 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    openSagaImportModal() {
+      state.modalBookId = null;
+      state.modalAuthorName = null;
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.SagaImport.renderModal(dialog, state, actions);
+      openModal();
+    },
+
     openRaffleModal(initialFilters) {
       state.modalBookId = null;
       const dialog = document.getElementById('modal-dialog');
@@ -657,6 +665,176 @@ window.LibApp.App = (function () {
       renderActiveView();
       showToast(`Saga "${cleanName}" adicionada!`);
       return true;
+    },
+
+    importSagasBulk(parsedSagas) {
+      const list = Array.isArray(parsedSagas) ? parsedSagas.filter(s => s && s.name && Array.isArray(s.books) && s.books.length > 0) : [];
+      if (list.length === 0) return { ok: false, sagasCount: 0, createdCount: 0, linkedCount: 0 };
+
+      const normTitle = str => String(str || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+
+      const nextSeriesMeta = { ...state.seriesMeta };
+      const nextAuthorsMeta = { ...state.authorsMeta };
+      const nextBooks = [...state.books];
+      const nextCustomGenres = Array.isArray(state.prefs.customGenres) ? [...state.prefs.customGenres] : [];
+      let prefsChanged = false;
+      let authorsChanged = false;
+      let createdCount = 0;
+      let linkedCount = 0;
+
+      const ensureGenre = g => {
+        const clean = String(g || '').trim();
+        if (!clean) return;
+        const known = [...M.GENRE_SUGGESTIONS, ...nextCustomGenres];
+        if (!known.some(x => x.toLowerCase() === clean.toLowerCase())) {
+          nextCustomGenres.push(clean);
+          prefsChanged = true;
+        }
+      };
+
+      list.forEach((saga, sagaIdx) => {
+        const cleanSagaName = M.cleanSeriesDisplayName(saga.name);
+        const canonKey = M.normalizeSeriesKey(cleanSagaName);
+        if (!canonKey) return;
+
+        const prevMeta = M.getSeriesMetaForKey(nextSeriesMeta, canonKey);
+        Object.keys(nextSeriesMeta).forEach(k => {
+          if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextSeriesMeta[k];
+        });
+
+        const unifiedAuthor = String(saga.author || prevMeta.author || '').trim();
+        const unifiedGenre = String(saga.genre || prevMeta.genre || '').trim();
+        const totalVolumes = Math.max(Number(saga.totalVolumes) || 0, Number(prevMeta.totalVolumes) || 0, 1);
+        const seriesType = saga.type && saga.type !== 'standalone'
+          ? saga.type
+          : (totalVolumes === 2 ? 'duology' : totalVolumes === 3 ? 'trilogy' : 'saga');
+
+        nextSeriesMeta[canonKey] = {
+          ...prevMeta,
+          displayName: cleanSagaName,
+          type: seriesType,
+          totalVolumes,
+          author: unifiedAuthor,
+          genre: unifiedGenre,
+          releaseStatus: prevMeta.releaseStatus || 'completed',
+          createdManually: true
+        };
+
+        let authorCountry = '';
+        let authorOrigin = '';
+        if (unifiedAuthor) {
+          const aKey = unifiedAuthor.toLowerCase();
+          if (!nextAuthorsMeta[aKey]) {
+            nextAuthorsMeta[aKey] = {
+              name: unifiedAuthor,
+              photoUrl: '',
+              country: '',
+              bio: '',
+              links: '',
+              favorite: false
+            };
+            authorsChanged = true;
+          } else {
+            authorCountry = nextAuthorsMeta[aKey].country || '';
+            if (authorCountry) {
+              authorOrigin = authorCountry.toLowerCase() === 'brasil' ? 'national' : 'international';
+            }
+          }
+        }
+        if (unifiedGenre) ensureGenre(unifiedGenre);
+
+        saga.books.forEach((bk, bookIdx) => {
+          const cleanTitle = String(bk.title || '').trim();
+          if (!cleanTitle) return;
+          const tk = normTitle(cleanTitle);
+          const bookAuthor = unifiedAuthor || String(bk.author || '').trim();
+          const bookGenre = String(bk.genre || unifiedGenre || '').trim();
+          if (bookGenre) ensureGenre(bookGenre);
+
+          const existingIdx = nextBooks.findIndex(eb => {
+            if (M.isFormer(eb)) return false;
+            if (normTitle(eb.title) !== tk) return false;
+            if (!bookAuthor || !eb.author) return true;
+            return eb.author.trim().toLowerCase() === bookAuthor.toLowerCase();
+          });
+
+          if (existingIdx >= 0) {
+            const eb = nextBooks[existingIdx];
+            nextBooks[existingIdx] = {
+              ...eb,
+              author: eb.author || bookAuthor,
+              genre: eb.genre || bookGenre,
+              seriesType,
+              seriesName: cleanSagaName,
+              volumeNumber: bk.volumeNumber !== undefined && bk.volumeNumber !== null ? bk.volumeNumber : eb.volumeNumber,
+              readingOrder: bk.readingOrder !== undefined && bk.readingOrder !== null ? bk.readingOrder : (bookIdx + 1),
+              seriesTotalVolumes: totalVolumes,
+              isSeriesExtra: Boolean(bk.isSeriesExtra),
+              extraLabel: bk.isSeriesExtra ? (bk.extraLabel || eb.extraLabel || 'Novela / Extra') : eb.extraLabel
+            };
+            linkedCount += 1;
+          } else {
+            const st = bk.status || 'unread';
+            const fmts = (st === 'wishlist' || st === 'someday')
+              ? []
+              : (Array.isArray(bk.formats) && bk.formats.length > 0 ? bk.formats : ['physical']);
+            const spineColor = window.LibApp.SagaImport && window.LibApp.SagaImport.pickSpineColor
+              ? window.LibApp.SagaImport.pickSpineColor(sagaIdx, bookIdx)
+              : '#5C2323';
+
+            const newBook = M.normalizeBook({
+              title: cleanTitle,
+              author: bookAuthor,
+              genre: bookGenre,
+              status: st,
+              formats: fmts,
+              pages: bk.pages || null,
+              year: bk.year || null,
+              country: authorCountry,
+              origin: authorOrigin,
+              coverUrl: '',
+              spineColor,
+              seriesType,
+              seriesName: cleanSagaName,
+              volumeNumber: bk.volumeNumber !== undefined && bk.volumeNumber !== null ? bk.volumeNumber : (bookIdx + 1),
+              readingOrder: bk.readingOrder !== undefined && bk.readingOrder !== null ? bk.readingOrder : (bookIdx + 1),
+              seriesTotalVolumes: totalVolumes,
+              isSeriesExtra: Boolean(bk.isSeriesExtra),
+              extraLabel: bk.isSeriesExtra ? (bk.extraLabel || 'Novela / Extra') : '',
+              manualOrder: nextBooks.length
+            });
+            nextBooks.push(newBook);
+            createdCount += 1;
+          }
+        });
+      });
+
+      state.seriesMeta = nextSeriesMeta;
+      state.books = nextBooks;
+      Storage.saveSeriesMeta(state.seriesMeta);
+      Storage.saveBooks(state.books);
+      if (authorsChanged) {
+        state.authorsMeta = nextAuthorsMeta;
+        Storage.saveAuthorsMeta(state.authorsMeta);
+      }
+      if (prefsChanged) {
+        state.prefs = { ...state.prefs, customGenres: nextCustomGenres };
+        Storage.savePrefs(state.prefs);
+      }
+      pruneOrphanAuthors();
+      renderActiveView();
+
+      const parts = [];
+      if (createdCount > 0) parts.push(`${createdCount} livro${createdCount === 1 ? '' : 's'} cadastrado${createdCount === 1 ? '' : 's'}`);
+      if (linkedCount > 0) parts.push(`${linkedCount} vinculado${linkedCount === 1 ? '' : 's'}`);
+      showToast(`${list.length} saga${list.length === 1 ? '' : 's'} importada${list.length === 1 ? '' : 's'}: ${parts.join(' e ')}!`);
+      return { ok: true, sagasCount: list.length, createdCount, linkedCount };
     },
 
     deleteSeries(seriesKey) {
@@ -1920,7 +2098,7 @@ window.LibApp.App = (function () {
       backdropMouseDownOnSelf = false;
       if (!clickedOutsideCleanly) return;
       // Evita fechar formulários de cadastro/edição ao arrastar seleção (Ctrl+C/Ctrl+V) ou clicar fora por engano
-      if (backdrop.querySelector('#book-form, #author-profile-form, #challenge-form')) return;
+      if (backdrop.querySelector('#book-form, #author-profile-form, #challenge-form, #saga-import-form')) return;
       closeModal();
     });
     document.addEventListener('keydown', e => {
@@ -1930,7 +2108,7 @@ window.LibApp.App = (function () {
         openDd.classList.add('hidden');
         return;
       }
-      if (backdrop.querySelector('#book-form, #author-profile-form, #challenge-form')) return;
+      if (backdrop.querySelector('#book-form, #author-profile-form, #challenge-form, #saga-import-form')) return;
       closeModal();
     });
 

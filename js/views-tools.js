@@ -697,7 +697,10 @@ window.LibApp.ViewTools = (function () {
           <h1 class="page-title">Sagas & Coleções</h1>
           <p class="page-subtitle">Séries, coleções e leituras conjuntas.</p>
         </div>
-        <div class="page-actions">
+        <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" id="btn-import-saga-bulk">
+            ${icon('upload', 15)} Importar Texto / CSV
+          </button>
           <button type="button" class="btn btn-primary" id="btn-add-saga">
             ${icon(showNewSagaForm ? 'x' : 'plus', 16)} ${showNewSagaForm ? 'Fechar' : 'Adicionar Saga'}
           </button>
@@ -936,6 +939,14 @@ window.LibApp.ViewTools = (function () {
         actions.linkPartnerToBook(partnerName, bookId, false);
       });
     });
+
+    const importSagaBulkBtn = container.querySelector('#btn-import-saga-bulk');
+    if (importSagaBulkBtn) {
+      importSagaBulkBtn.addEventListener('click', () => {
+        seriesSubTab = 'series';
+        actions.openSagaImportModal();
+      });
+    }
 
     container.querySelector('#btn-add-saga').addEventListener('click', () => {
       seriesSubTab = 'series';

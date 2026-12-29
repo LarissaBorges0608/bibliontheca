@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'indice-pwa-v20261229-3';
+const CACHE_NAME = 'indice-pwa-v20261229-4';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -39,9 +39,9 @@ const CORE_ASSETS = [
   './js/modal-author.js?v=20261229',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
-  './js/modal-backup.js?v=20261229c',
+  './js/modal-backup.js?v=20261229d',
   './js/modal-import-external.js?v=20261229',
-  './js/app.js?v=20261229c'
+  './js/app.js?v=20261229d'
 ];
 
 self.addEventListener('install', event => {

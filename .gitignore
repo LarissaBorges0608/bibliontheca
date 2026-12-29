@@ -4,4 +4,8 @@ android-app/.gradle/
 android-app/build/
 android-app/app/build/
 android-app/app/src/main/assets/www/
+desktop-app/node_modules/
+desktop-app/dist/
+desktop-app/www/
+desktop-app/build/
 dist-android/

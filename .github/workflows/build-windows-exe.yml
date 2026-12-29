@@ -1,0 +1,67 @@
+name: Build Windows Installer (PC)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Bundle web app and Windows icon into desktop-app
+        shell: pwsh
+        run: |
+          $www = "desktop-app/www"
+          if (Test-Path $www) { Remove-Item -Recurse -Force $www }
+          New-Item -ItemType Directory -Force -Path $www | Out-Null
+          Copy-Item index.html, favicon.svg, manifest.webmanifest $www
+          Copy-Item -Recurse css, js, vendor, icons $www
+
+          New-Item -ItemType Directory -Force -Path "desktop-app/build" | Out-Null
+          Copy-Item icons/icon.ico "desktop-app/build/icon.ico"
+
+      - name: Install Electron dependencies
+        working-directory: desktop-app
+        run: npm install
+
+      - name: Build Windows Setup (.exe)
+        working-directory: desktop-app
+        run: npm run build:win
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          Get-Item desktop-app/dist/indice-windows-setup.exe | Select-Object Name, Length
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: indice-windows-setup-exe
+          path: desktop-app/dist/indice-windows-setup.exe
+
+      - name: Publish Windows Installer to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "windows-latest"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag desktop-app/dist/indice-windows-setup.exe --clobber
+            gh release edit $tag --title "Índice para PC (Windows .exe)" --notes "Instalador nativo para Windows (PC) do aplicativo Índice — Biblioteca Pessoal, atualizado automaticamente."
+          } else {
+            gh release create $tag desktop-app/dist/indice-windows-setup.exe --title "Índice para PC (Windows .exe)" --notes "Instalador nativo para Windows (PC) do aplicativo Índice — Biblioteca Pessoal."
+          }

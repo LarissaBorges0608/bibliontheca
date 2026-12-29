@@ -206,6 +206,32 @@ window.LibApp.ModalBackup = (function () {
           </div>
         </div>
 
+        <!-- 5.5 Baixar Aplicativo (PC Windows & Android) -->
+        ${(!window.IndiceDesktop && !window.AndroidBridge) ? `
+          <div class="backup-status-card" style="margin-top:14px;margin-bottom:0" id="download-apps-card">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">
+              <span class="backup-shield-icon">${icon('download', 17)}</span>
+              <div>
+                <div style="font-weight:700;font-size:0.9rem">Baixar Aplicativo (PC & Android)</div>
+                <div class="table-meta">Instale o Índice no computador Windows ou no celular Android.</div>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <a class="btn btn-primary btn-sm" href="https://github.com/LarissaBorges0608/bibliotheca/releases/download/windows-latest/indice-windows-setup.exe" target="_blank" rel="noopener" style="text-decoration:none">
+                ${icon('download', 14)} Windows (.exe)
+              </a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/LarissaBorges0608/bibliotheca/releases/download/android-latest/indice-android.apk" target="_blank" rel="noopener" style="text-decoration:none">
+                ${icon('tablet', 14)} Android (.apk)
+              </a>
+              ${actions.canInstallPwa && actions.canInstallPwa() ? `
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-install-pwa-in-modal">
+                  ${icon('sparkles', 14)} Instalar pelo Navegador
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
+
         <!-- Prévia antes de confirmar a restauração -->
         <div id="backup-import-preview" class="backup-import-preview hidden"></div>
 
@@ -477,6 +503,11 @@ window.LibApp.ModalBackup = (function () {
     const openExtBtn = dialogEl.querySelector('#btn-open-goodreads-skoob-from-backup');
     if (openExtBtn) {
       openExtBtn.addEventListener('click', () => actions.openExternalImportModal('auto'));
+    }
+
+    const pwaInModalBtn = dialogEl.querySelector('#btn-install-pwa-in-modal');
+    if (pwaInModalBtn && actions.triggerPwaInstall) {
+      pwaInModalBtn.addEventListener('click', () => actions.triggerPwaInstall());
     }
 
     dialogEl.querySelector('#btn-export-full-backup').addEventListener('click', () => {

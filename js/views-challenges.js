@@ -10,6 +10,48 @@ window.LibApp.ViewChallenges = (function () {
 
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   let drawnFilter = 'all'; // 'all' | 'active' | 'completed'
+  let selectedYear = new Date().getFullYear();
+
+  const DEFAULT_ANNUAL_FLAGS = {
+    az: true,
+    rainbow: true,
+    months: true,
+    decades: false,
+    elements: true,
+    seasons: true,
+    pageScale: true,
+    genresPassport: true,
+    tijolao: true,
+    world: false,
+    bingo: true
+  };
+
+  function isChallengeAnnual(state, challengeId) {
+    const flags = (state && state.challenges && state.challenges.annualFlags) || {};
+    if (typeof flags[challengeId] === 'boolean') return flags[challengeId];
+    return Boolean(DEFAULT_ANNUAL_FLAGS[challengeId]);
+  }
+
+  function getBingoBoardForYear(state, year) {
+    const ch = (state && state.challenges) || {};
+    const yKey = String(year || selectedYear || new Date().getFullYear());
+    if (isChallengeAnnual(state, 'bingo')) {
+      const yData = (ch.yearlyData && ch.yearlyData[yKey]) || null;
+      return normalizeBingo5x5(yData && yData.bingo5x5);
+    }
+    return normalizeBingo5x5(ch.bingo5x5);
+  }
+
+  function setSelectedYear(y) {
+    const num = Number(y);
+    if (Number.isFinite(num) && num >= 2000 && num <= 2100) {
+      selectedYear = num;
+    }
+  }
+
+  function getSelectedYear() {
+    return selectedYear;
+  }
 
   function isBookInDateRange(book, startDate, endDate) {
     const ref = book.readDate || book.acquisitionDate || '';
@@ -200,6 +242,94 @@ window.LibApp.ViewChallenges = (function () {
     { id: 'air',   label: 'Ar',    icon: 'wind',    hint: 'Céu, magia, ficção científica, filosofia ou leveza' }
   ];
 
+  const SEASONS_4 = [
+    {
+      id: 'spring',
+      label: 'Primavera',
+      short: 'Prim.',
+      hint: 'Clima leve, flores, recomeços ou capa vibrante',
+      path: 'M 8 70 A 62 62 0 0 1 70 8 L 70 48 A 22 22 0 0 0 48 70 Z',
+      tx: 40,
+      ty: 43
+    },
+    {
+      id: 'summer',
+      label: 'Verão',
+      short: 'Verão',
+      hint: 'Sol, praia, férias, viagens ou cores quentes',
+      path: 'M 70 8 A 62 62 0 0 1 132 70 L 92 70 A 22 22 0 0 0 70 48 Z',
+      tx: 100,
+      ty: 43
+    },
+    {
+      id: 'autumn',
+      label: 'Outono',
+      short: 'Outono',
+      hint: 'Clima aconchegante, café, chá, mistério ou Dark Academia',
+      path: 'M 132 70 A 62 62 0 0 1 70 132 L 70 92 A 22 22 0 0 0 92 70 Z',
+      tx: 100,
+      ty: 101
+    },
+    {
+      id: 'winter',
+      label: 'Inverno',
+      short: 'Inv.',
+      hint: 'Frio, neve, lareira, suspense ou atmosfera melancólica',
+      path: 'M 70 132 A 62 62 0 0 1 8 70 L 48 70 A 22 22 0 0 0 70 92 Z',
+      tx: 40,
+      ty: 101
+    }
+  ];
+
+  const PAGE_SCALE_5 = [
+    { id: 'short',     label: 'Curto',       range: '<150p',  height: 54,  hint: 'Livro curto com menos de 150 páginas',    test: p => p > 0 && p < 150 },
+    { id: 'med_short', label: 'Médio-Curto', range: '150–300', height: 70,  hint: 'Livro entre 150 e 299 páginas',          test: p => p >= 150 && p < 300 },
+    { id: 'standard',  label: 'Padrão',      range: '300–450', height: 86,  hint: 'Livro entre 300 e 449 páginas',          test: p => p >= 300 && p < 450 },
+    { id: 'long',      label: 'Longo',       range: '450–600', height: 102, hint: 'Livro entre 450 e 599 páginas',          test: p => p >= 450 && p < 600 },
+    { id: 'epic',      label: 'Épico',       range: '600+p',   height: 118, hint: 'Livro épico com 600 ou mais páginas',    test: p => p >= 600 }
+  ];
+
+  const DEFAULT_PASSPORT_GENRES = [
+    'Romance',
+    'Fantasia',
+    'Suspense / Thriller',
+    'Ficção Científica',
+    'Clássicos',
+    'Não Ficção'
+  ];
+
+  function resolvePassportGenres(state, allBooks) {
+    const saved = (state.challenges && state.challenges.presetConfig && state.challenges.presetConfig.passportGenres) || [];
+    if (Array.isArray(saved) && saved.length > 0) {
+      const cleaned = saved.map(g => String(g || '').trim()).filter(Boolean);
+      const result = [];
+      cleaned.forEach(g => {
+        if (!result.some(x => x.toLowerCase() === g.toLowerCase())) result.push(g);
+      });
+      DEFAULT_PASSPORT_GENRES.forEach(g => {
+        if (result.length < 6 && !result.some(x => x.toLowerCase() === g.toLowerCase())) result.push(g);
+      });
+      return result.slice(0, 6);
+    }
+
+    // Puxa automaticamente os gêneros mais frequentes do acervo, completando com os padrões até 6
+    const counts = new Map();
+    allBooks.forEach(b => {
+      const g = (b.genre || '').trim();
+      if (!g) return;
+      counts.set(g, (counts.get(g) || 0) + 1);
+    });
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+    const result = [];
+    ranked.forEach(g => {
+      if (result.length < 6 && !result.some(x => x.toLowerCase() === g.toLowerCase())) result.push(g);
+    });
+    DEFAULT_PASSPORT_GENRES.forEach(g => {
+      if (result.length < 6 && !result.some(x => x.toLowerCase() === g.toLowerCase())) result.push(g);
+    });
+    return result.slice(0, 6);
+  }
+
   const BINGO_5X5_LINES = [
     [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
     [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
@@ -249,34 +379,51 @@ window.LibApp.ViewChallenges = (function () {
     });
   }
 
-  function evaluatePresets(state) {
+  function evaluatePresets(state, yearOverride) {
+    const year = Number(yearOverride) || selectedYear || new Date().getFullYear();
+    const yKey = String(year);
     const allBooks = state.books.filter(b => !M.isFormer(b));
-    const readBooks = allBooks.filter(b => b.status === 'read');
+    const readBooksAll = allBooks.filter(b => b.status === 'read');
+    const readBooksYear = readBooksAll.filter(b => String(b.readDate || '').startsWith(`${yKey}-`));
     const booksById = new Map(allBooks.map(b => [b.id, b]));
-    const cfg = (state.challenges && state.challenges.presetConfig) || {};
-    const links = (state.challenges && state.challenges.presetLinks) || {};
-    const slotLinks = (state.challenges && state.challenges.slotLinks) || {};
+    const ch = state.challenges || {};
+    const cfg = ch.presetConfig || {};
+    const globalLinks = ch.presetLinks || {};
+    const globalSlots = ch.slotLinks || {};
+    const yBucket = (ch.yearlyData && ch.yearlyData[yKey]) || {};
+    const yLinks = yBucket.presetLinks || {};
+    const ySlots = yBucket.slotLinks || {};
 
-    function getSlotBook(slotKey, fallbackBook) {
-      if (slotLinks[slotKey] && booksById.has(slotLinks[slotKey])) {
-        return booksById.get(slotLinks[slotKey]);
-      }
-      return fallbackBook || null;
-    }
-
-    function mergeManual(autoList, presetId) {
-      const manualIds = new Set(links[presetId] || []);
-      const map = new Map();
-      autoList.forEach(b => map.set(b.id, b));
-      allBooks.forEach(b => {
-        if (manualIds.has(b.id) && !map.has(b.id)) map.set(b.id, b);
-      });
-      return [...map.values()];
+    function scopeFor(presetId) {
+      const annual = isChallengeAnnual(state, presetId);
+      const activeSlots = annual ? ySlots : globalSlots;
+      const activeLinks = annual ? (yLinks[presetId] || []) : (globalLinks[presetId] || []);
+      const readPool = annual ? readBooksYear : readBooksAll;
+      return {
+        isAnnual: annual,
+        readPool,
+        getSlotBook(slotKey, fallbackBook) {
+          if (activeSlots[slotKey] && booksById.has(activeSlots[slotKey])) {
+            return booksById.get(activeSlots[slotKey]);
+          }
+          return fallbackBook || null;
+        },
+        mergeManual(autoList) {
+          const manualIds = new Set(activeLinks);
+          const map = new Map();
+          autoList.forEach(b => map.set(b.id, b));
+          allBooks.forEach(b => {
+            if (manualIds.has(b.id) && !map.has(b.id)) map.set(b.id, b);
+          });
+          return [...map.values()];
+        }
+      };
     }
 
     // 1. Desafio de A a Z (26 selos clicáveis)
+    const azScope = scopeFor('az');
     const azMode = cfg.azMode === 'author' ? 'author' : 'title';
-    const azBooks = mergeManual(readBooks, 'az');
+    const azBooks = azScope.mergeManual(azScope.readPool);
     const azMap = {};
     ALPHABET.forEach(l => { azMap[l] = []; });
     azBooks.forEach(b => {
@@ -286,53 +433,121 @@ window.LibApp.ViewChallenges = (function () {
     });
     const azSlots = ALPHABET.map(l => {
       const key = `az:${l}`;
-      const chosen = getSlotBook(key, azMap[l][0] || null);
+      const chosen = azScope.getSlotBook(key, azMap[l][0] || null);
       if (chosen && !azMap[l].some(b => b.id === chosen.id)) azMap[l].unshift(chosen);
       return { key, letter: l, book: chosen };
     });
     const azFilled = azSlots.filter(s => s.book).length;
 
     // 2. Arco-íris Literário (8 cores de capa em lombadas clicáveis)
-    const rainbowBooks = mergeManual(readBooks, 'rainbow');
+    const rainbowScope = scopeFor('rainbow');
+    const rainbowBooks = rainbowScope.mergeManual(rainbowScope.readPool);
     const rainbowSlots = RAINBOW_8.map(col => {
       const auto = rainbowBooks.find(b => col.families.includes(M.getColorFamily(b.spineColor))) || null;
       const key = `rainbow:${col.id}`;
-      const book = getSlotBook(key, auto);
+      const book = rainbowScope.getSlotBook(key, auto);
       return { ...col, key, book };
     });
     const rainbowDone = rainbowSlots.filter(s => s.book).length;
 
     // 3. 12 Meses, 12 Leituras / Gêneros (Calendário Jan-Dez)
+    const monthsScope = scopeFor('months');
     const monthSlots = MONTHS_12.map((label, idx) => {
       const key = `months:${idx}`;
-      const auto = readBooks.find(b => {
+      const auto = monthsScope.readPool.find(b => {
         if (!b.readDate || !/^\d{4}-\d{2}/.test(b.readDate)) return false;
         return Number(b.readDate.slice(5, 7)) === idx + 1;
       }) || null;
-      const book = getSlotBook(key, auto);
+      const book = monthsScope.getSlotBook(key, auto);
       return { key, idx, label, book };
     });
     const monthsDone = monthSlots.filter(s => s.book).length;
 
     // 4. Onda das Décadas (Linha do tempo 9 marcos)
+    const decadesScope = scopeFor('decades');
     const decadeSlots = DECADES_9.map(dec => {
       const key = `decades:${dec.id}`;
-      const auto = readBooks.find(b => dec.test(Number(b.year) || 0)) || null;
-      const book = getSlotBook(key, auto);
+      const auto = decadesScope.readPool.find(b => dec.test(Number(b.year) || 0)) || null;
+      const book = decadesScope.getSlotBook(key, auto);
       return { ...dec, key, book };
     });
     const decadesDone = decadeSlots.filter(s => s.book).length;
 
     // 5. Os 4 Elementos (Terra, Água, Fogo, Ar)
+    const elementsScope = scopeFor('elements');
     const elementSlots = ELEMENTS_4.map(el => {
       const key = `elements:${el.id}`;
-      const book = getSlotBook(key, null);
+      const book = elementsScope.getSlotBook(key, null);
       return { ...el, key, book };
     });
     const elementsDone = elementSlots.filter(s => s.book).length;
 
-    // 6. Bingo Literário (Cartela Clássica 5x5 + 12 linhas vencedoras)
-    const bingoCells = normalizeBingo5x5(state.challenges && state.challenges.bingo5x5).map(cell => {
+    // 6. Roda das Estações (4 Quadrantes — Primavera, Verão, Outono, Inverno)
+    const seasonsScope = scopeFor('seasons');
+    const seasonSlots = SEASONS_4.map(sea => {
+      const key = `seasons:${sea.id}`;
+      const book = seasonsScope.getSlotBook(key, null);
+      return { ...sea, key, book };
+    });
+    const seasonsDone = seasonSlots.filter(s => s.book).length;
+
+    // 7. Escala de Páginas (Escadinha de 5 Lombadas — auto-match + vínculo manual)
+    const pageScaleScope = scopeFor('pageScale');
+    const pageScaleBooks = pageScaleScope.mergeManual(pageScaleScope.readPool);
+    const pageScaleSlots = PAGE_SCALE_5.map(step => {
+      const key = `pageScale:${step.id}`;
+      const auto = pageScaleBooks.find(b => step.test(Number(b.pages) || 0)) || null;
+      const book = pageScaleScope.getSlotBook(key, auto);
+      return { ...step, key, book };
+    });
+    const pageScaleDone = pageScaleSlots.filter(s => s.book).length;
+
+    // 8. Passaporte de Gêneros (Grade de 6 Selos — auto-match + vínculo manual + personalizável)
+    const genresScope = scopeFor('genresPassport');
+    const passportGenres = resolvePassportGenres(state, allBooks);
+    const genresBooks = genresScope.mergeManual(genresScope.readPool);
+    const passportGenreSlots = passportGenres.map((genreName, idx) => {
+      const key = `genresPassport:${idx}`;
+      const norm = genreName.trim().toLowerCase();
+      const auto = genresBooks.find(b => (b.genre || '').trim().toLowerCase() === norm) || null;
+      const book = genresScope.getSlotBook(key, auto);
+      return { idx, key, genre: genreName, book };
+    });
+    const genresPassportDone = passportGenreSlots.filter(s => s.book).length;
+
+    // 9. Estante dos Tijolões (+500 págs.)
+    const tijolaoScope = scopeFor('tijolao');
+    const tijolaoPages = Number(cfg.tijolaoPages) || 500;
+    const tijolaoBooks = tijolaoScope.mergeManual(tijolaoScope.readPool.filter(b => Number(b.pages) >= tijolaoPages));
+
+    // 10. Volta ao Mundo (Mapa-Múndi com total real + selos de viagem)
+    const worldScope = scopeFor('world');
+    const worldTotalCountries = window.LibApp.WorldMap && typeof window.LibApp.WorldMap.getTotalMapCountriesCount === 'function'
+      ? window.LibApp.WorldMap.getTotalMapCountriesCount()
+      : 176;
+    const worldBooks = worldScope.mergeManual(worldScope.readPool);
+    const booksForWorldMap = worldScope.isAnnual
+      ? state.books.filter(b => b.status !== 'read' || String(b.readDate || '').startsWith(`${yKey}-`))
+      : state.books;
+    const countryStats = window.LibApp.WorldMap
+      ? window.LibApp.WorldMap.computeCountryData(booksForWorldMap, state.authorsMeta)
+      : new Map();
+    const conqueredCountries = [];
+    countryStats.forEach(entry => {
+      if (entry.readBooks.length > 0) conqueredCountries.push(entry);
+    });
+    conqueredCountries.sort((a, b) => b.readBooks.length - a.readBooks.length || a.name.localeCompare(b.name, 'pt-BR'));
+    const worldMilestones = [
+      { count: 10, label: '10', tag: 'Explorador' },
+      { count: 25, label: '25', tag: 'Viajante' },
+      { count: 50, label: '50', tag: 'Navegador' },
+      { count: 100, label: '100', tag: 'Cartógrafo' },
+      { count: worldTotalCountries, label: 'Todos', tag: 'Globo' }
+    ];
+
+    // 11. Bingo Literário (SEMPRE POR ÚLTIMO — Cartela Clássica 5x5 + 12 linhas vencedoras)
+    const bingoAnnual = isChallengeAnnual(state, 'bingo');
+    const bingoCells = getBingoBoardForYear(state, year).map(cell => {
       const book = cell.bookId && booksById.has(cell.bookId) ? booksById.get(cell.bookId) : null;
       const isStamped = Boolean(cell.stamped || book);
       return { ...cell, book, isStamped };
@@ -348,35 +563,11 @@ window.LibApp.ViewChallenges = (function () {
     const bingoDone = bingoCells.filter(c => c.isStamped).length;
     const bingoEmptyCount = bingoCells.filter(c => !c.title).length;
 
-    // 7. Estante dos Tijolões (+500 págs.)
-    const tijolaoPages = Number(cfg.tijolaoPages) || 500;
-    const tijolaoBooks = mergeManual(readBooks.filter(b => Number(b.pages) >= tijolaoPages), 'tijolao');
-
-    // 8. Volta ao Mundo (Mapa-Múndi com total real + selos de viagem)
-    const worldTotalCountries = window.LibApp.WorldMap && typeof window.LibApp.WorldMap.getTotalMapCountriesCount === 'function'
-      ? window.LibApp.WorldMap.getTotalMapCountriesCount()
-      : 176;
-    const worldBooks = mergeManual(readBooks, 'world');
-    const countryStats = window.LibApp.WorldMap
-      ? window.LibApp.WorldMap.computeCountryData(state.books, state.authorsMeta)
-      : new Map();
-    const conqueredCountries = [];
-    countryStats.forEach(entry => {
-      if (entry.readBooks.length > 0) conqueredCountries.push(entry);
-    });
-    conqueredCountries.sort((a, b) => b.readBooks.length - a.readBooks.length || a.name.localeCompare(b.name, 'pt-BR'));
-    const worldMilestones = [
-      { count: 10, label: '10', tag: 'Explorador' },
-      { count: 25, label: '25', tag: 'Viajante' },
-      { count: 50, label: '50', tag: 'Navegador' },
-      { count: 100, label: '100', tag: 'Cartógrafo' },
-      { count: worldTotalCountries, label: 'Todos', tag: 'Globo' }
-    ];
-
     return [
       {
         id: 'az',
         kind: 'preset',
+        isAnnual: azScope.isAnnual,
         iconName: 'bookOpen',
         title: 'A a Z',
         subtitle: azMode === 'title' ? 'Títulos de A a Z' : 'Autores de A a Z',
@@ -390,6 +581,7 @@ window.LibApp.ViewChallenges = (function () {
       {
         id: 'rainbow',
         kind: 'preset',
+        isAnnual: rainbowScope.isAnnual,
         iconName: 'palette',
         title: 'Arco-íris Literário',
         subtitle: '8 cores de capa na estante',
@@ -403,6 +595,7 @@ window.LibApp.ViewChallenges = (function () {
       {
         id: 'months',
         kind: 'preset',
+        isAnnual: monthsScope.isAnnual,
         iconName: 'calendar',
         title: '12 Meses, 12 Leituras',
         subtitle: 'Calendário de leituras e gêneros',
@@ -416,6 +609,7 @@ window.LibApp.ViewChallenges = (function () {
       {
         id: 'decades',
         kind: 'preset',
+        isAnnual: decadesScope.isAnnual,
         iconName: 'clock',
         title: 'Onda das Décadas',
         subtitle: 'Linha do tempo por ano de publicação',
@@ -429,6 +623,7 @@ window.LibApp.ViewChallenges = (function () {
       {
         id: 'elements',
         kind: 'preset',
+        isAnnual: elementsScope.isAnnual,
         iconName: 'sparkles',
         title: 'Os 4 Elementos',
         subtitle: 'Terra, Água, Fogo e Ar',
@@ -440,21 +635,51 @@ window.LibApp.ViewChallenges = (function () {
         extra: { elementSlots }
       },
       {
-        id: 'bingo',
+        id: 'seasons',
         kind: 'preset',
-        iconName: 'grid',
-        title: 'Bingo Literário',
-        subtitle: 'Cartela clássica 5×5 conectada ao banco de desafios',
-        current: bingoDone,
-        target: 25,
-        unit: 'carimbados',
-        pct: Math.round((bingoDone / 25) * 100),
-        books: bingoCells.map(c => c.book).filter(Boolean),
-        extra: { bingoCells, winningIndices, completedBingoLines, bingoEmptyCount }
+        isAnnual: seasonsScope.isAnnual,
+        iconName: 'sun',
+        title: 'Roda das Estações',
+        subtitle: 'Primavera, Verão, Outono e Inverno',
+        current: seasonsDone,
+        target: 4,
+        unit: 'estações',
+        pct: Math.round((seasonsDone / 4) * 100),
+        books: seasonSlots.map(s => s.book).filter(Boolean),
+        extra: { seasonSlots }
+      },
+      {
+        id: 'pageScale',
+        kind: 'preset',
+        isAnnual: pageScaleScope.isAnnual,
+        iconName: 'barChart',
+        title: 'Escala de Páginas',
+        subtitle: 'Do livro curto ao épico (+600 págs.)',
+        current: pageScaleDone,
+        target: 5,
+        unit: 'faixas',
+        pct: Math.round((pageScaleDone / 5) * 100),
+        books: pageScaleSlots.map(s => s.book).filter(Boolean),
+        extra: { pageScaleSlots }
+      },
+      {
+        id: 'genresPassport',
+        kind: 'preset',
+        isAnnual: genresScope.isAnnual,
+        iconName: 'award',
+        title: 'Passaporte de Gêneros',
+        subtitle: '6 selos de gêneros literários',
+        current: genresPassportDone,
+        target: 6,
+        unit: 'selos',
+        pct: Math.round((genresPassportDone / 6) * 100),
+        books: passportGenreSlots.map(s => s.book).filter(Boolean),
+        extra: { passportGenres, passportGenreSlots }
       },
       {
         id: 'tijolao',
         kind: 'preset',
+        isAnnual: tijolaoScope.isAnnual,
         iconName: 'book',
         title: 'Estante dos Tijolões',
         subtitle: `Obras com +${tijolaoPages} páginas`,
@@ -468,6 +693,7 @@ window.LibApp.ViewChallenges = (function () {
       {
         id: 'world',
         kind: 'preset',
+        isAnnual: worldScope.isAnnual,
         iconName: 'compass',
         title: 'Volta ao Mundo',
         subtitle: 'Selos de viagem do Mapa-Múndi',
@@ -477,6 +703,20 @@ window.LibApp.ViewChallenges = (function () {
         pct: worldTotalCountries > 0 ? Math.min(100, Math.round((conqueredCountries.length / worldTotalCountries) * 100)) : 0,
         books: worldBooks,
         extra: { conqueredCountries, milestones: worldMilestones }
+      },
+      {
+        id: 'bingo',
+        kind: 'preset',
+        isAnnual: bingoAnnual,
+        iconName: 'grid',
+        title: 'Bingo Literário',
+        subtitle: 'Cartela clássica 5×5 conectada ao banco de desafios',
+        current: bingoDone,
+        target: 25,
+        unit: 'carimbados',
+        pct: Math.round((bingoDone / 25) * 100),
+        books: bingoCells.map(c => c.book).filter(Boolean),
+        extra: { bingoCells, winningIndices, completedBingoLines, bingoEmptyCount }
       }
     ];
   }
@@ -551,8 +791,14 @@ window.LibApp.ViewChallenges = (function () {
   }
 
   function render(container, state, actions) {
+    const currentYear = new Date().getFullYear();
+    const isHistoryView = selectedYear < currentYear;
+    const isFutureView = selectedYear > currentYear;
+    const minYear = 2018;
+    const maxYear = currentYear + 1;
+
     const goals = (state.goals || []).map(g => evaluateGoal(g, state.books));
-    const presets = evaluatePresets(state);
+    const presets = evaluatePresets(state, selectedYear);
     const customList = ((state.challenges && state.challenges.custom) || []).map(ch => evaluateCustomChallenge(ch, state));
     const azMode = (state.challenges && state.challenges.presetConfig && state.challenges.presetConfig.azMode) || 'title';
 
@@ -638,6 +884,15 @@ window.LibApp.ViewChallenges = (function () {
             </p>
           </div>
           <div class="page-actions">
+            <div class="year-switcher-pill" role="group" aria-label="Selecionar ano dos desafios">
+              <button type="button" class="year-nav-btn" id="btn-year-prev" ${selectedYear <= minYear ? 'disabled' : ''} title="Ano anterior">
+                ${icon('chevronLeft', 15)}
+              </button>
+              <span class="year-switcher-label tabular" id="challenges-selected-year">${selectedYear}</span>
+              <button type="button" class="year-nav-btn" id="btn-year-next" ${selectedYear >= maxYear ? 'disabled' : ''} title="Próximo ano">
+                ${icon('chevronRight', 15)}
+              </button>
+            </div>
             <button type="button" class="btn btn-primary" id="btn-raffle-challenge">
               ${icon('shuffle', 15)} Sortear Desafio
             </button>
@@ -646,6 +901,22 @@ window.LibApp.ViewChallenges = (function () {
             </button>
           </div>
         </div>
+
+        ${(isHistoryView || isFutureView) ? `
+          <div class="history-mode-banner" role="status">
+            <div style="display:flex;align-items:center;gap:8px">
+              ${icon('calendar', 15)}
+              <span>
+                ${isHistoryView
+                  ? `Consultando histórico de <strong>${selectedYear}</strong> (modo visualização).`
+                  : `Visualizando ciclo futuro de <strong>${selectedYear}</strong>.`}
+              </span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-year-back-current">
+              Voltar para ${currentYear}
+            </button>
+          </div>
+        ` : ''}
 
         <!-- 1. METAS POR PERÍODO -->
         <section style="margin-bottom:28px">
@@ -703,11 +974,17 @@ window.LibApp.ViewChallenges = (function () {
                   ` : ''}
 
                   <div class="da-card-footer">
-                    ${ev.isRecurring ? `
-                      <button type="button" class="btn btn-secondary btn-xs" data-open-goal-history="${ev.goal.id}">
-                        ${icon('archive', 12)} Histórico (${ev.history.length})
-                      </button>
-                    ` : `<span class="ch-card-sub" style="font-size:0.76rem">${ev.booksCount} livro(s) vinculado(s)</span>`}
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <label class="annual-toggle-label ${ev.cycle.durationType === 'recurring_annual' ? 'is-annual' : ''}" data-stop-card="1" title="Renova automaticamente todo dia 1º de janeiro">
+                        <input type="checkbox" data-goal-annual="${ev.goal.id}" ${ev.cycle.durationType === 'recurring_annual' ? 'checked' : ''} />
+                        ${icon('calendar', 11)} Meta Anual
+                      </label>
+                      ${ev.isRecurring ? `
+                        <button type="button" class="btn btn-secondary btn-xs" data-open-goal-history="${ev.goal.id}">
+                          ${icon('archive', 12)} Histórico (${ev.history.length})
+                        </button>
+                      ` : ''}
+                    </div>
                     <span style="color:var(--accent);font-size:0.78rem;font-weight:700">Gerenciar livros →</span>
                   </div>
                 </article>
@@ -736,7 +1013,7 @@ window.LibApp.ViewChallenges = (function () {
               if (p.id === 'az') {
                 bodyHtml = `
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
-                    <span class="ch-card-sub" style="font-size:0.74rem">Clique em qualquer letra para vincular</span>
+                    <span class="ch-card-sub" style="font-size:0.74rem">${isHistoryView ? `Registro de ${selectedYear}` : 'Clique em qualquer letra para vincular'}</span>
                     <div class="segmented-group" style="padding:2px">
                       <button type="button" class="seg-btn ${azMode === 'title' ? 'active' : ''}" style="padding:2px 8px;font-size:0.7rem" data-az-mode="title">Título</button>
                       <button type="button" class="seg-btn ${azMode === 'author' ? 'active' : ''}" style="padding:2px 8px;font-size:0.7rem" data-az-mode="author">Autor</button>
@@ -747,6 +1024,7 @@ window.LibApp.ViewChallenges = (function () {
                       <button type="button"
                               class="az-seal ${s.book ? 'done' : ''}"
                               data-slot-key="${s.key}"
+                              data-slot-challenge-id="az"
                               data-slot-challenge="A a Z"
                               data-slot-label="Letra ${s.letter}"
                               data-slot-hint="Escolha um livro com inicial ${s.letter} (${azMode === 'title' ? 'Título' : 'Autor'})"
@@ -767,6 +1045,7 @@ window.LibApp.ViewChallenges = (function () {
                                 class="rainbow-spine-slot ${s.book ? 'done' : ''}"
                                 style="--slot-hex:${s.hex};--slot-fg:${fg}"
                                 data-slot-key="${s.key}"
+                                data-slot-challenge-id="rainbow"
                                 data-slot-challenge="Arco-íris Literário"
                                 data-slot-label="Capa ${s.label}"
                                 data-slot-hint="Vincule um livro com capa predominante ${s.label.toLowerCase()}"
@@ -787,6 +1066,7 @@ window.LibApp.ViewChallenges = (function () {
                       <button type="button"
                               class="month-tile ${s.book ? 'done' : ''}"
                               data-slot-key="${s.key}"
+                              data-slot-challenge-id="months"
                               data-slot-challenge="12 Meses, 12 Leituras"
                               data-slot-label="${s.label}"
                               data-slot-hint="Vincule o livro ou gênero lido em ${s.label}"
@@ -807,6 +1087,7 @@ window.LibApp.ViewChallenges = (function () {
                         <button type="button"
                                 class="decade-node ${s.book ? 'done' : ''}"
                                 data-slot-key="${s.key}"
+                                data-slot-challenge-id="decades"
                                 data-slot-challenge="Onda das Décadas"
                                 data-slot-label="${s.label}"
                                 data-slot-hint="Vincule um livro publicado em ${s.label}"
@@ -826,6 +1107,7 @@ window.LibApp.ViewChallenges = (function () {
                       <button type="button"
                               class="element-medallion ${s.book ? 'done' : ''}"
                               data-slot-key="${s.key}"
+                              data-slot-challenge-id="elements"
                               data-slot-challenge="Os 4 Elementos"
                               data-slot-label="Elemento ${s.label}"
                               data-slot-hint="${M.escapeHtml(s.hint)}"
@@ -834,6 +1116,103 @@ window.LibApp.ViewChallenges = (function () {
                         <span class="element-medallion-ring">${icon(s.icon, 20)}</span>
                         <span class="element-medallion-name">${s.label}</span>
                         <span class="element-medallion-book">${s.book ? M.escapeHtml(s.book.title) : 'Vincular'}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                `;
+              } else if (p.id === 'seasons') {
+                bodyHtml = `
+                  <div class="seasons-wheel-layout">
+                    <svg class="seasons-wheel-svg" viewBox="0 0 140 140" role="img" aria-label="Roda das Estações">
+                      <circle cx="70" cy="70" r="65" fill="none" stroke="rgba(197,160,89,0.28)" stroke-width="1" />
+                      ${p.extra.seasonSlots.map(s => `
+                        <g>
+                          <path class="season-wedge ${s.book ? 'done' : ''}"
+                                d="${s.path}"
+                                role="button"
+                                tabindex="0"
+                                data-slot-key="${s.key}"
+                                data-slot-challenge-id="seasons"
+                                data-slot-challenge="Roda das Estações"
+                                data-slot-label="${s.label}"
+                                data-slot-hint="${M.escapeHtml(s.hint)}"
+                                data-slot-book-id="${s.book ? s.book.id : ''}">
+                            <title>${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}` : `${s.label} — clique para vincular`}</title>
+                          </path>
+                          <text x="${s.tx}" y="${s.ty}" class="season-wedge-text ${s.book ? 'done' : ''}">${s.short}</text>
+                        </g>
+                      `).join('')}
+                      <circle cx="70" cy="70" r="20" fill="var(--bg-surface)" stroke="#c5a059" stroke-width="1.2" />
+                      <text x="70" y="73.5" text-anchor="middle" style="font-family:var(--font-serif);font-size:11px;font-weight:700;fill:#c5a059">${p.current}/4</text>
+                    </svg>
+
+                    <div class="seasons-legend-col">
+                      ${p.extra.seasonSlots.map(s => `
+                        <button type="button"
+                                class="season-chip-btn ${s.book ? 'done' : ''}"
+                                data-slot-key="${s.key}"
+                                data-slot-challenge-id="seasons"
+                                data-slot-challenge="Roda das Estações"
+                                data-slot-label="${s.label}"
+                                data-slot-hint="${M.escapeHtml(s.hint)}"
+                                data-slot-book-id="${s.book ? s.book.id : ''}"
+                                title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}` : `${s.label} — clique para vincular`}">
+                          <span class="season-chip-name">${s.label}</span>
+                          <span class="season-chip-book">${s.book ? M.escapeHtml(s.book.title) : 'Vincular livro'}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              } else if (p.id === 'pageScale') {
+                bodyHtml = `
+                  <div class="page-scale-shelf">
+                    <div class="page-scale-steps">
+                      ${p.extra.pageScaleSlots.map(s => `
+                        <button type="button"
+                                class="page-scale-spine ${s.book ? 'done' : ''}"
+                                style="height:${s.height}px"
+                                data-slot-key="${s.key}"
+                                data-slot-challenge-id="pageScale"
+                                data-slot-challenge="Escala de Páginas"
+                                data-slot-label="${s.label} (${s.range})"
+                                data-slot-hint="${M.escapeHtml(s.hint)}"
+                                data-slot-book-id="${s.book ? s.book.id : ''}"
+                                title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)} (${s.book.pages || '?'} págs.)` : `${s.label} (${s.range}) — clique para vincular`}">
+                          <span class="page-scale-lbl">${s.label}</span>
+                          <span class="page-scale-range">${s.range}</span>
+                          <span class="page-scale-book">${s.book ? `${s.book.pages ? `${s.book.pages}p` : M.escapeHtml(s.book.title)}` : '+'}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                    <div class="tijolao-plank"></div>
+                  </div>
+                `;
+              } else if (p.id === 'genresPassport') {
+                bodyHtml = `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+                    <span class="ch-card-sub" style="font-size:0.74rem">${isHistoryView ? `Selos de ${selectedYear}` : 'Clique em um selo para vincular'}</span>
+                    ${!isHistoryView ? `
+                      <button type="button" class="btn btn-secondary btn-xs" id="btn-edit-passport-genres" style="padding:2px 8px;font-size:0.7rem">
+                        ${icon('edit', 11)} Editar gêneros
+                      </button>
+                    ` : ''}
+                  </div>
+                  <div class="genres-passport-grid">
+                    ${p.extra.passportGenreSlots.map(s => `
+                      <button type="button"
+                              class="genre-stamp-btn ${s.book ? 'done' : ''}"
+                              data-slot-key="${s.key}"
+                              data-slot-challenge-id="genresPassport"
+                              data-slot-challenge="Passaporte de Gêneros"
+                              data-slot-label="Gênero: ${M.escapeHtml(s.genre)}"
+                              data-slot-hint="Vincule um livro do gênero ${M.escapeHtml(s.genre)}"
+                              data-slot-book-id="${s.book ? s.book.id : ''}"
+                              data-slot-raffle="${M.escapeHtml(JSON.stringify({ genre: s.genre }))}"
+                              title="${s.book ? `${M.escapeHtml(s.genre)}: ${M.escapeHtml(s.book.title)}` : `${M.escapeHtml(s.genre)} — clique para vincular`}">
+                        <span class="genre-stamp-seal">${icon(s.book ? 'check' : 'award', 12)}</span>
+                        <span class="genre-stamp-name">${M.escapeHtml(s.genre)}</span>
+                        <span class="genre-stamp-book">${s.book ? M.escapeHtml(s.book.title) : 'Pendente'}</span>
                       </button>
                     `).join('')}
                   </div>
@@ -849,12 +1228,14 @@ window.LibApp.ViewChallenges = (function () {
                 bodyHtml = `
                   <div class="bingo-toolbar">
                     <div style="display:flex;flex-wrap:wrap;gap:8px">
-                      <button type="button" class="btn btn-primary btn-xs" id="btn-bingo-fill-board">
-                        ${icon('shuffle', 13)} Sortear Cartela Completa
-                      </button>
-                      <button type="button" class="btn btn-secondary btn-xs" id="btn-bingo-reset-board">
-                        ${icon('rotateCcw', 13)} Limpar / Nova Cartela
-                      </button>
+                      ${!isHistoryView ? `
+                        <button type="button" class="btn btn-primary btn-xs" id="btn-bingo-fill-board">
+                          ${icon('shuffle', 13)} Sortear Cartela Completa
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-xs" id="btn-bingo-reset-board">
+                          ${icon('rotateCcw', 13)} Limpar / Nova Cartela
+                        </button>
+                      ` : `<span class="table-meta">Cartela arquivada de ${selectedYear}</span>`}
                     </div>
                     <span class="table-meta">${p.extra.bingoEmptyCount > 0 ? `${p.extra.bingoEmptyCount} espaço(s) vazio(s)` : 'Cartela preenchida'}</span>
                   </div>
@@ -874,11 +1255,14 @@ window.LibApp.ViewChallenges = (function () {
                                role="gridcell"
                                tabindex="0"
                                data-bingo-cell="${cell.index}"
+                               data-bingo-book-id="${cell.book ? cell.book.id : ''}"
                                title="${M.escapeHtml(tipText)}">
                             ${hasPrompt ? `
-                              <button type="button" class="bingo5-edit-btn" data-bingo-edit-cell="${cell.index}" title="Editar ou sortear outro desafio para este quadrado">
-                                ${icon('edit', 11)}
-                              </button>
+                              ${!isHistoryView ? `
+                                <button type="button" class="bingo5-edit-btn" data-bingo-edit-cell="${cell.index}" title="Editar ou sortear outro desafio para este quadrado">
+                                  ${icon('edit', 11)}
+                                </button>
+                              ` : ''}
                               ${cell.isStamped ? `<span class="bingo5-stamp-seal" aria-hidden="true">${icon(cell.isFreeSpace && !cell.book ? 'starFilled' : 'check', 11)}</span>` : ''}
                               <div class="bingo5-cell-title">${M.escapeHtml(cell.title)}</div>
                               ${cell.book ? `
@@ -890,10 +1274,10 @@ window.LibApp.ViewChallenges = (function () {
                                 </div>
                               ` : (cell.isStamped
                                 ? `<span class="bingo5-stamped-tag">${cell.isFreeSpace ? 'Espaço Livre' : 'Carimbado'}</span>`
-                                : `<span class="bingo5-empty-hint">Vincular livro</span>`)}
+                                : `<span class="bingo5-empty-hint">${isHistoryView ? 'Pendente' : 'Vincular livro'}</span>`)}
                             ` : `
                               <span class="bingo5-plus">${icon('plus', 15)}</span>
-                              <span class="bingo5-empty-hint">Definir</span>
+                              <span class="bingo5-empty-hint">${isHistoryView ? 'Vazio' : 'Definir'}</span>
                             `}
                           </div>
                         `;
@@ -921,16 +1305,19 @@ window.LibApp.ViewChallenges = (function () {
                           </button>
                         `;
                       }).join('')}
-                      <button type="button"
-                              class="tijolao-add-spine"
-                              data-slot-key="tijolao:add"
-                              data-slot-challenge="Estante dos Tijolões"
-                              data-slot-label="Adicionar Tijolão (+${p.extra.tijolaoPages} págs.)"
-                              data-slot-hint="Vincule um livro longo do acervo ou sorteie um tijolão no Pote"
-                              data-slot-raffle="${M.escapeHtml(JSON.stringify({ onlyTijolao: true }))}"
-                              title="Vincular tijolão ou sortear no Pote">
-                        ${icon('plus', 15)}
-                      </button>
+                      ${!isHistoryView ? `
+                        <button type="button"
+                                class="tijolao-add-spine"
+                                data-slot-key="tijolao:add"
+                                data-slot-challenge-id="tijolao"
+                                data-slot-challenge="Estante dos Tijolões"
+                                data-slot-label="Adicionar Tijolão (+${p.extra.tijolaoPages} págs.)"
+                                data-slot-hint="Vincule um livro longo do acervo ou sorteie um tijolão no Pote"
+                                data-slot-raffle="${M.escapeHtml(JSON.stringify({ onlyTijolao: true }))}"
+                                title="Vincular tijolão ou sortear no Pote">
+                          ${icon('plus', 15)}
+                        </button>
+                      ` : ''}
                     </div>
                     <div class="tijolao-plank"></div>
                   </div>
@@ -978,6 +1365,14 @@ window.LibApp.ViewChallenges = (function () {
 
                   <div class="vch-card-body">
                     ${bodyHtml}
+                  </div>
+
+                  <div class="vch-card-foot">
+                    <label class="annual-toggle-label ${p.isAnnual ? 'is-annual' : ''}" data-stop-card="1" title="Quando ativo, reinicia automaticamente na virada do ano preservando o histórico anterior">
+                      <input type="checkbox" data-ch-annual="${p.id}" ${p.isAnnual ? 'checked' : ''} ${isHistoryView ? 'disabled' : ''} />
+                      ${icon('calendar', 11)} Meta Anual
+                    </label>
+                    <span class="table-meta" style="font-size:0.72rem">${p.isAnnual ? `Ciclo ${selectedYear}` : 'Contínuo'}</span>
                   </div>
                 </article>
               `;
@@ -1102,7 +1497,60 @@ window.LibApp.ViewChallenges = (function () {
       </div>
     `;
 
-    // Bindings comuns
+    // Bindings comuns e Seletor de Ano (◄ 2026 ►)
+    const prevYearBtn = container.querySelector('#btn-year-prev');
+    if (prevYearBtn) {
+      prevYearBtn.addEventListener('click', () => {
+        if (selectedYear > minYear) {
+          selectedYear -= 1;
+          render(container, state, actions);
+        }
+      });
+    }
+    const nextYearBtn = container.querySelector('#btn-year-next');
+    if (nextYearBtn) {
+      nextYearBtn.addEventListener('click', () => {
+        if (selectedYear < maxYear) {
+          selectedYear += 1;
+          render(container, state, actions);
+        }
+      });
+    }
+    const backCurrentBtn = container.querySelector('#btn-year-back-current');
+    if (backCurrentBtn) {
+      backCurrentBtn.addEventListener('click', () => {
+        selectedYear = currentYear;
+        render(container, state, actions);
+      });
+    }
+
+    container.querySelectorAll('[data-stop-card]').forEach(el => {
+      el.addEventListener('click', e => e.stopPropagation());
+    });
+
+    container.querySelectorAll('[data-ch-annual]').forEach(cb => {
+      cb.addEventListener('change', e => {
+        e.stopPropagation();
+        actions.toggleChallengeAnnualFlag(cb.dataset.chAnnual, cb.checked);
+      });
+    });
+
+    container.querySelectorAll('[data-goal-annual]').forEach(cb => {
+      cb.addEventListener('change', e => {
+        e.stopPropagation();
+        actions.toggleGoalAnnualFlag(cb.dataset.goalAnnual, cb.checked);
+      });
+    });
+
+    const editGenresBtn = container.querySelector('#btn-edit-passport-genres');
+    if (editGenresBtn) {
+      editGenresBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const gp = presets.find(x => x.id === 'genresPassport');
+        actions.openGenresPassportEditor((gp && gp.extra && gp.extra.passportGenres) || DEFAULT_PASSPORT_GENRES);
+      });
+    }
+
     container.querySelector('#btn-raffle-challenge').addEventListener('click', () => actions.openChallengeRaffle());
     const inlineRaffleBtn = container.querySelector('#btn-inline-raffle-challenge');
     if (inlineRaffleBtn) inlineRaffleBtn.addEventListener('click', () => actions.openChallengeRaffle());
@@ -1181,27 +1629,43 @@ window.LibApp.ViewChallenges = (function () {
 
     container.querySelectorAll('[data-open-goal]').forEach(card => {
       card.addEventListener('click', e => {
-        if (e.target.closest('[data-open-goal-history]')) return;
+        if (e.target.closest('[data-open-goal-history]') || e.target.closest('[data-stop-card]')) return;
         actions.openGoalDetail(card.dataset.openGoal, false);
       });
     });
 
     container.querySelectorAll('[data-slot-key]').forEach(btn => {
-      btn.addEventListener('click', e => {
+      const handleSlot = e => {
         e.stopPropagation();
+        const linkedBookId = btn.dataset.slotBookId || '';
+        if (isHistoryView) {
+          if (linkedBookId) actions.openBookDetail(linkedBookId);
+          return;
+        }
         let raffleFilters = {};
         if (btn.dataset.slotRaffle) {
           try { raffleFilters = JSON.parse(btn.dataset.slotRaffle); } catch { /* ignore */ }
         }
         actions.openChallengeSlotPicker({
           slotKey: btn.dataset.slotKey,
+          challengeId: btn.dataset.slotChallengeId || (btn.dataset.slotKey || '').split(':')[0],
           challengeTitle: btn.dataset.slotChallenge,
           slotLabel: btn.dataset.slotLabel,
           slotHint: btn.dataset.slotHint,
-          currentBookId: btn.dataset.slotBookId || '',
+          currentBookId: linkedBookId,
+          year: selectedYear,
           raffleFilters
         });
-      });
+      };
+      btn.addEventListener('click', handleSlot);
+      if (btn.tagName.toLowerCase() !== 'button') {
+        btn.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleSlot(e);
+          }
+        });
+      }
     });
 
     container.querySelectorAll('[data-tijolao-book]').forEach(btn => {
@@ -1215,7 +1679,7 @@ window.LibApp.ViewChallenges = (function () {
     if (bingoFillBtn) {
       bingoFillBtn.addEventListener('click', e => {
         e.stopPropagation();
-        actions.openBingoFillModal();
+        actions.openBingoFillModal(selectedYear);
       });
     }
 
@@ -1223,8 +1687,8 @@ window.LibApp.ViewChallenges = (function () {
     if (bingoResetBtn) {
       bingoResetBtn.addEventListener('click', e => {
         e.stopPropagation();
-        if (window.confirm('Limpar a cartela atual do Bingo Literário e começar uma nova cartela 5×5?')) {
-          actions.resetBingoBoard();
+        if (window.confirm(`Limpar a cartela de ${selectedYear} do Bingo Literário e começar uma nova cartela 5×5?`)) {
+          actions.resetBingoBoard(selectedYear);
         }
       });
     }
@@ -1232,7 +1696,7 @@ window.LibApp.ViewChallenges = (function () {
     container.querySelectorAll('[data-bingo-edit-cell]').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
-        actions.openBingoCellModal(Number(btn.dataset.bingoEditCell), 'edit');
+        actions.openBingoCellModal(Number(btn.dataset.bingoEditCell), 'edit', selectedYear);
       });
     });
 
@@ -1240,9 +1704,14 @@ window.LibApp.ViewChallenges = (function () {
       const openCell = e => {
         if (e.target.closest('[data-bingo-edit-cell]')) return;
         e.stopPropagation();
+        if (isHistoryView) {
+          const bId = cellEl.dataset.bingoBookId;
+          if (bId) actions.openBookDetail(bId);
+          return;
+        }
         const idx = Number(cellEl.dataset.bingoCell);
         const mode = cellEl.classList.contains('has-prompt') ? 'book' : 'edit';
-        actions.openBingoCellModal(idx, mode);
+        actions.openBingoCellModal(idx, mode, selectedYear);
       };
       cellEl.addEventListener('click', openCell);
       cellEl.addEventListener('keydown', e => {
@@ -1262,6 +1731,8 @@ window.LibApp.ViewChallenges = (function () {
           e.target.closest('[data-tijolao-book]') ||
           e.target.closest('[data-bingo-cell]') ||
           e.target.closest('[data-bingo-edit-cell]') ||
+          e.target.closest('[data-stop-card]') ||
+          e.target.closest('#btn-edit-passport-genres') ||
           e.target.closest('#btn-bingo-fill-board') ||
           e.target.closest('#btn-bingo-reset-board')
         ) return;
@@ -1277,6 +1748,11 @@ window.LibApp.ViewChallenges = (function () {
   return {
     ALPHABET,
     BINGO_5X5_LINES,
+    DEFAULT_ANNUAL_FLAGS,
+    isChallengeAnnual,
+    getBingoBoardForYear,
+    setSelectedYear,
+    getSelectedYear,
     createDefaultBingo5x5,
     normalizeBingo5x5,
     resolveGoalCycle,

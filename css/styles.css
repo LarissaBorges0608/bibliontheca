@@ -3363,7 +3363,6 @@ h1, h2, h3 {
 }
 
 .read-card-cover {
-  position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 10px;
@@ -3378,7 +3377,7 @@ h1, h2, h3 {
 
 .read-cover-card:hover .read-card-cover {
   border-color: #c5a059;
-  box-shadow: 0 14px 30px rgba(12, 9, 7, 0.32), 0 0 0 1px rgba(197, 160, 89, 0.45);
+  box-shadow: 0 14px 30px rgba(12, 9, 7, 0.32), 0 0 0 1px rgba(197, 160, 89, 0.55);
 }
 
 .read-card-cover img {
@@ -3393,7 +3392,10 @@ h1, h2, h3 {
 }
 
 .read-placeholder-icon {
-  opacity: 0.42;
+  opacity: 0.45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .read-card-meta {
@@ -5043,4 +5045,551 @@ h1, h2, h3 {
   font-size: 0.64rem;
   color: var(--text-muted);
   opacity: 0.8;
+}
+
+/* ============================================================
+   RODA DAS ESTAÇÕES, ESCALA DE PÁGINAS, PASSAPORTE DE GÊNEROS
+   & SISTEMA DE RENOVAÇÃO ANUAL (SELETOR ◄ 2026 ►)
+   ============================================================ */
+
+.year-switcher-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.year-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.year-nav-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.year-nav-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.year-switcher-label {
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 0 8px;
+  min-width: 58px;
+  text-align: center;
+}
+
+.history-mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(197, 160, 89, 0.45);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+}
+
+/* Toggle discreto "Meta Anual" em cada card */
+.annual-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: all 0.14s ease;
+}
+
+.annual-toggle-label:hover {
+  color: var(--accent);
+  border-color: var(--border);
+}
+
+.annual-toggle-label.is-annual {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(197, 160, 89, 0.35);
+}
+
+.annual-toggle-label input {
+  accent-color: #c5a059;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.vch-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+}
+
+/* A. Roda das Estações (4 Quadrantes) */
+.seasons-wheel-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.seasons-wheel-svg {
+  width: 138px;
+  height: 138px;
+  flex-shrink: 0;
+  margin: 0 auto;
+  display: block;
+}
+
+.season-wedge {
+  cursor: pointer;
+  fill: var(--bg-surface-alt);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  transition: fill 0.16s ease, stroke 0.16s ease, opacity 0.16s ease;
+}
+
+.season-wedge:hover {
+  stroke: #c5a059;
+  fill: var(--accent-soft);
+}
+
+.season-wedge.done {
+  fill: #c5a059;
+  stroke: #e2c27d;
+}
+
+.season-wedge-text {
+  font-family: var(--font-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: var(--text-secondary);
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.season-wedge-text.done {
+  fill: #12100e;
+}
+
+.seasons-legend-col {
+  flex: 1;
+  min-width: 150px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.season-chip-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  text-align: left;
+  transition: all 0.14s ease;
+  min-width: 0;
+}
+
+.season-chip-btn:hover {
+  border-color: #c5a059;
+}
+
+.season-chip-btn.done {
+  border-color: #c5a059;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.season-chip-name {
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.season-chip-book {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.season-chip-btn.done .season-chip-book {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* B. Escala de Páginas (Escadinha de 5 Lombadas) */
+.page-scale-shelf {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
+
+.page-scale-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  min-height: 136px;
+  padding: 12px 10px 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--shelf-back);
+  border: 1px solid var(--border);
+  border-bottom: none;
+}
+
+.page-scale-spine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 4px 6px;
+  border-radius: 5px 5px 1px 1px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  min-width: 0;
+}
+
+.page-scale-spine:hover {
+  transform: translateY(-3px);
+  border-style: solid;
+  border-color: #c5a059;
+}
+
+.page-scale-spine.done {
+  border-style: solid;
+  border-color: #e2c27d;
+  background: linear-gradient(180deg, #d4b068 0%, #b89043 100%);
+  color: #12100e;
+  box-shadow: inset 3px 0 6px rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.page-scale-lbl {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.page-scale-range {
+  font-size: 0.58rem;
+  opacity: 0.85;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.page-scale-book {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* C. Passaporte de Gêneros (6 Medalhões/Carimbos) */
+.genres-passport-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .genres-passport-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.genre-stamp-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 7px;
+  border-radius: 11px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  text-align: center;
+  transition: all 0.15s ease;
+  min-width: 0;
+}
+
+.genre-stamp-btn:hover {
+  border-style: solid;
+  border-color: #c5a059;
+  transform: translateY(-2px);
+}
+
+.genre-stamp-btn.done {
+  border-style: solid;
+  border-color: #c5a059;
+  background: linear-gradient(155deg, var(--bg-surface-alt) 0%, var(--accent-soft) 100%);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px rgba(197, 160, 89, 0.28);
+}
+
+.genre-stamp-seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.genre-stamp-btn.done .genre-stamp-seal {
+  background: #c5a059;
+  border-color: #e2c27d;
+  color: #12100e;
+}
+
+.genre-stamp-name {
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.15;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.genre-stamp-book {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.genre-stamp-btn.done .genre-stamp-book {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ============================================================
+   BACKUP & DADOS (Botão Discreto na Sidebar + Modal)
+   ============================================================ */
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.backup-sidebar-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.backup-sidebar-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.backup-sidebar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.backup-sidebar-sub {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.backup-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c5a059;
+  box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.22);
+  flex-shrink: 0;
+}
+
+.backup-dot.hidden {
+  display: none;
+}
+
+.backup-mobile-btn {
+  position: relative;
+}
+
+.backup-mobile-btn .backup-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+}
+
+.backup-status-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.backup-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.backup-shield-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.backup-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.backup-reminder-box {
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+  color: var(--text-secondary);
+}
+
+.backup-reminder-box.is-warning {
+  background: var(--accent-soft);
+  border-color: rgba(197, 160, 89, 0.5);
+  color: var(--text-primary);
+}
+
+.backup-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .backup-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.backup-action-box {
+  padding: 14px 15px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.backup-action-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.backup-import-preview {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid rgba(197, 160, 89, 0.5);
+}
+
+.supa-auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .supa-auth-grid {
+    grid-template-columns: 1fr;
+  }
 }

@@ -15,9 +15,151 @@ window.LibApp.Storage = (function () {
     CHALLENGES: 'bibliotheca_v4_challenges',
     CHALLENGE_BANK: 'bibliotheca_v6_challenge_bank',
     PARTNERS: 'bibliotheca_v5_reading_partners',
+    BACKUP_META: 'bibliotheca_v1_backup_meta',
     CLEAN_SLATE_DONE: 'bibliotheca_clean_slate_v1',
     ICON_PALETTE_DONE: 'bibliotheca_icon_palette_v1'
   };
+
+  const IDB_NAME = 'indice_biblioteca_idb_v1';
+  const IDB_STORE = 'snapshots';
+  const IDB_KEY = 'latest';
+  let idbTimer = null;
+
+  function openIDB() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        resolve(null);
+        return;
+      }
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function loadBackupMeta() {
+    try {
+      const raw = localStorage.getItem(KEYS.BACKUP_META);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        lastSavedAt: parsed.lastSavedAt || '',
+        lastExportedAt: parsed.lastExportedAt || '',
+        changesSinceBackup: Number(parsed.changesSinceBackup) || 0
+      };
+    } catch {
+      return { lastSavedAt: '', lastExportedAt: '', changesSinceBackup: 0 };
+    }
+  }
+
+  function saveBackupMeta(meta) {
+    try {
+      localStorage.setItem(KEYS.BACKUP_META, JSON.stringify({
+        lastSavedAt: meta.lastSavedAt || '',
+        lastExportedAt: meta.lastExportedAt || '',
+        changesSinceBackup: Math.max(0, Number(meta.changesSinceBackup) || 0)
+      }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function recordLocalSave(isDataMutation) {
+    try { localStorage.setItem(KEYS.CLEAN_SLATE_DONE, '1'); } catch { /* ignore */ }
+    const meta = loadBackupMeta();
+    meta.lastSavedAt = new Date().toISOString();
+    if (isDataMutation) {
+      meta.changesSinceBackup = (Number(meta.changesSinceBackup) || 0) + 1;
+    }
+    saveBackupMeta(meta);
+    scheduleMirrorToIndexedDB();
+    if (isDataMutation && window.LibApp.SupabaseSync) {
+      window.LibApp.SupabaseSync.scheduleAutoSync(buildFullSnapshot);
+    }
+  }
+
+  function scheduleMirrorToIndexedDB() {
+    if (typeof indexedDB === 'undefined') return;
+    if (idbTimer) clearTimeout(idbTimer);
+    idbTimer = setTimeout(() => {
+      idbTimer = null;
+      mirrorToIndexedDB();
+    }, 180);
+  }
+
+  function mirrorToIndexedDB() {
+    return openIDB().then(db => {
+      if (!db) return false;
+      const snap = buildFullSnapshot();
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(snap, IDB_KEY);
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onerror = () => { db.close(); resolve(false); };
+        } catch {
+          db.close();
+          resolve(false);
+        }
+      });
+    }).catch(() => false);
+  }
+
+  function readSnapshotFromIndexedDB() {
+    return openIDB().then(db => {
+      if (!db) return null;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+          req.onsuccess = () => { db.close(); resolve(req.result || null); };
+          req.onerror = () => { db.close(); resolve(null); };
+        } catch {
+          db.close();
+          resolve(null);
+        }
+      });
+    }).catch(() => null);
+  }
+
+  function hasAnyLocalData() {
+    try {
+      const books = JSON.parse(localStorage.getItem(KEYS.BOOKS) || '[]');
+      const goals = JSON.parse(localStorage.getItem(KEYS.GOALS) || '[]');
+      const authors = JSON.parse(localStorage.getItem(KEYS.AUTHORS_META) || '{}');
+      const upcoming = JSON.parse(localStorage.getItem(KEYS.UPCOMING) || '[]');
+      return (Array.isArray(books) && books.length > 0) ||
+        (Array.isArray(goals) && goals.length > 0) ||
+        Object.keys(authors || {}).length > 0 ||
+        (Array.isArray(upcoming) && upcoming.length > 0);
+    } catch {
+      return false;
+    }
+  }
+
+  function restoreFromIndexedDBIfNeeded() {
+    if (hasAnyLocalData()) return Promise.resolve(false);
+    return readSnapshotFromIndexedDB().then(snap => {
+      if (!snap || !snap.data) return false;
+      const d = snap.data;
+      const hasData = (Array.isArray(d.books) && d.books.length > 0) ||
+        (Array.isArray(d.goals) && d.goals.length > 0) ||
+        Object.keys(d.authorsMeta || {}).length > 0;
+      if (!hasData) return false;
+      importFullBackup(snap, true);
+      return true;
+    }).catch(() => false);
+  }
 
   const DEFAULT_PREFS = {
     theme: 'dark',             // 'dark' (paleta oficial do ícone #12100E + #C5A059) | 'light'
@@ -59,8 +201,22 @@ window.LibApp.Storage = (function () {
     }
   }
 
+  const DEFAULT_ANNUAL_FLAGS = {
+    az: true,
+    rainbow: true,
+    months: true,
+    decades: false,
+    elements: true,
+    seasons: true,
+    pageScale: true,
+    genresPassport: true,
+    tijolao: true,
+    world: false,
+    bingo: true
+  };
+
   function defaultChallengesState() {
-    return JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || {
+    const base = JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || {
       presetLinks: {},
       slotLinks: {},
       bingo5x5: null,
@@ -71,10 +227,14 @@ window.LibApp.Storage = (function () {
         sagasTarget: 3,
         tijolaoPages: 500,
         tijolaoTarget: 3,
-        nacionaisTarget: 5
+        nacionaisTarget: 5,
+        passportGenres: []
       },
       custom: []
     }));
+    base.annualFlags = { ...DEFAULT_ANNUAL_FLAGS, ...(base.annualFlags || {}) };
+    base.yearlyData = base.yearlyData || {};
+    return base;
   }
 
   function loadBooks() {
@@ -98,6 +258,7 @@ window.LibApp.Storage = (function () {
   function saveBooks(books) {
     try {
       localStorage.setItem(KEYS.BOOKS, JSON.stringify(books));
+      recordLocalSave(true);
       return true;
     } catch (err) {
       console.error('Erro ao salvar no localStorage:', err);
@@ -123,6 +284,7 @@ window.LibApp.Storage = (function () {
   function savePrefs(prefs) {
     try {
       localStorage.setItem(KEYS.PREFS, JSON.stringify(prefs));
+      recordLocalSave(false);
       return true;
     } catch {
       return false;
@@ -142,6 +304,7 @@ window.LibApp.Storage = (function () {
   function saveSeriesMeta(meta) {
     try {
       localStorage.setItem(KEYS.SERIES_META, JSON.stringify(meta));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -162,6 +325,7 @@ window.LibApp.Storage = (function () {
   function saveCollections(list) {
     try {
       localStorage.setItem(KEYS.COLLECTIONS, JSON.stringify(list));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -182,6 +346,7 @@ window.LibApp.Storage = (function () {
   function saveUpcoming(list) {
     try {
       localStorage.setItem(KEYS.UPCOMING, JSON.stringify(list));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -201,6 +366,7 @@ window.LibApp.Storage = (function () {
   function saveAuthorsMeta(meta) {
     try {
       localStorage.setItem(KEYS.AUTHORS_META, JSON.stringify(meta));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -221,6 +387,7 @@ window.LibApp.Storage = (function () {
   function saveGoals(list) {
     try {
       localStorage.setItem(KEYS.GOALS, JSON.stringify(list));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -233,10 +400,27 @@ window.LibApp.Storage = (function () {
       const raw = localStorage.getItem(KEYS.CHALLENGES);
       if (!raw) return defaultChallengesState();
       const parsed = JSON.parse(raw);
+      const curYearKey = String(new Date().getFullYear());
+      const annualFlags = { ...DEFAULT_ANNUAL_FLAGS, ...((parsed && parsed.annualFlags) || {}) };
+      const yearlyData = (parsed && parsed.yearlyData && typeof parsed.yearlyData === 'object')
+        ? parsed.yearlyData
+        : {};
+
+      // Migração suave: copia dados legados preenchidos no ano atual para yearlyData[curYearKey] sem perder nada
+      if (!yearlyData[curYearKey] && ((parsed && parsed.slotLinks && Object.keys(parsed.slotLinks).length > 0) || (parsed && Array.isArray(parsed.bingo5x5)))) {
+        yearlyData[curYearKey] = {
+          slotLinks: { ...((parsed && parsed.slotLinks) || {}) },
+          presetLinks: { ...((parsed && parsed.presetLinks) || {}) },
+          bingo5x5: Array.isArray(parsed && parsed.bingo5x5) && parsed.bingo5x5.length === 25 ? parsed.bingo5x5 : null
+        };
+      }
+
       return {
         presetLinks: (parsed && parsed.presetLinks) || {},
         slotLinks: (parsed && parsed.slotLinks) || {},
         bingo5x5: (parsed && Array.isArray(parsed.bingo5x5) && parsed.bingo5x5.length === 25) ? parsed.bingo5x5 : null,
+        annualFlags,
+        yearlyData,
         presetConfig: { ...defaultChallengesState().presetConfig, ...((parsed && parsed.presetConfig) || {}) },
         custom: Array.isArray(parsed && parsed.custom) ? parsed.custom : []
       };
@@ -248,6 +432,7 @@ window.LibApp.Storage = (function () {
   function saveChallenges(data) {
     try {
       localStorage.setItem(KEYS.CHALLENGES, JSON.stringify(data));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -274,6 +459,7 @@ window.LibApp.Storage = (function () {
   function saveChallengeBank(data) {
     try {
       localStorage.setItem(KEYS.CHALLENGE_BANK, JSON.stringify(data));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
@@ -296,10 +482,209 @@ window.LibApp.Storage = (function () {
   function saveReadingPartners(list) {
     try {
       localStorage.setItem(KEYS.PARTNERS, JSON.stringify(list));
+      recordLocalSave(true);
       return true;
     } catch {
       return false;
     }
+  }
+
+  function buildFullSnapshot() {
+    return {
+      schemaVersion: 2,
+      app: 'Índice',
+      exportedAt: new Date().toISOString(),
+      data: {
+        books: loadBooks(),
+        prefs: loadPrefs(),
+        seriesMeta: loadSeriesMeta(),
+        collections: loadCollections(),
+        upcoming: loadUpcoming(),
+        authorsMeta: loadAuthorsMeta(),
+        goals: loadGoals(),
+        challenges: loadChallenges(),
+        challengeBank: loadChallengeBank(),
+        readingPartners: loadReadingPartners()
+      }
+    };
+  }
+
+  function formatBackupFilename(dateObj) {
+    const d = dateObj || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `biblioteca-backup-${y}-${m}-${day}.json`;
+  }
+
+  function exportBackupJSON() {
+    const snapshot = buildFullSnapshot();
+    const filename = formatBackupFilename(new Date());
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    const meta = loadBackupMeta();
+    meta.lastExportedAt = snapshot.exportedAt;
+    meta.changesSinceBackup = 0;
+    saveBackupMeta(meta);
+    mirrorToIndexedDB();
+
+    return { filename, snapshot };
+  }
+
+  function parseBackupPayload(rawText) {
+    try {
+      const parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
+      if (!parsed || typeof parsed !== 'object') {
+        return { ok: false, error: 'Arquivo JSON inválido.' };
+      }
+
+      // Aceita: v2 { schemaVersion: 2, data: {...} }, v1 { books: [...] } ou array puro de livros
+      let data = null;
+      let exportedAt = '';
+      if (parsed.data && typeof parsed.data === 'object' && Array.isArray(parsed.data.books)) {
+        data = parsed.data;
+        exportedAt = parsed.exportedAt || '';
+      } else if (Array.isArray(parsed.books)) {
+        data = parsed;
+        exportedAt = parsed.exportedAt || '';
+      } else if (Array.isArray(parsed)) {
+        data = { books: parsed };
+      } else {
+        return { ok: false, error: 'Formato não reconhecido. Selecione um arquivo biblioteca-backup-*.json exportado pelo Índice.' };
+      }
+
+      const books = (data.books || []).map((b, idx) =>
+        window.LibApp.Models.normalizeBook({
+          ...b,
+          manualOrder: typeof b.manualOrder === 'number' ? b.manualOrder : idx
+        })
+      );
+      const readCount = books.filter(b => b.status === 'read').length;
+      const authorsCount = Object.keys(data.authorsMeta || {}).length;
+      const goalsCount = Array.isArray(data.goals) ? data.goals.length : 0;
+      const yearsCount = data.challenges && data.challenges.yearlyData
+        ? Object.keys(data.challenges.yearlyData).length
+        : 0;
+      const customChallengesCount = data.challenges && Array.isArray(data.challenges.custom)
+        ? data.challenges.custom.length
+        : 0;
+
+      return {
+        ok: true,
+        payload: { exportedAt, data: { ...data, books } },
+        summary: {
+          booksCount: books.length,
+          readCount,
+          authorsCount,
+          goalsCount,
+          yearsCount,
+          customChallengesCount,
+          exportedAt
+        }
+      };
+    } catch {
+      return { ok: false, error: 'Não foi possível ler o arquivo JSON. Verifique se o arquivo está íntegro.' };
+    }
+  }
+
+  function importFullBackup(parsedPayload, silentMetaReset) {
+    const src = (parsedPayload && parsedPayload.data) ? parsedPayload.data : parsedPayload;
+    if (!src || typeof src !== 'object') return null;
+
+    localStorage.setItem(KEYS.CLEAN_SLATE_DONE, '1');
+
+    if (Array.isArray(src.books)) {
+      const normalized = src.books.map((b, idx) =>
+        window.LibApp.Models.normalizeBook({
+          ...b,
+          manualOrder: typeof b.manualOrder === 'number' ? b.manualOrder : idx
+        })
+      );
+      localStorage.setItem(KEYS.BOOKS, JSON.stringify(normalized));
+    }
+    if (src.prefs && typeof src.prefs === 'object') {
+      localStorage.setItem(KEYS.PREFS, JSON.stringify({ ...DEFAULT_PREFS, ...src.prefs }));
+    }
+    if (src.seriesMeta && typeof src.seriesMeta === 'object') {
+      localStorage.setItem(KEYS.SERIES_META, JSON.stringify(src.seriesMeta));
+    }
+    if (Array.isArray(src.collections)) {
+      localStorage.setItem(KEYS.COLLECTIONS, JSON.stringify(src.collections));
+    }
+    if (Array.isArray(src.upcoming)) {
+      localStorage.setItem(KEYS.UPCOMING, JSON.stringify(src.upcoming));
+    }
+    if (src.authorsMeta && typeof src.authorsMeta === 'object') {
+      localStorage.setItem(KEYS.AUTHORS_META, JSON.stringify(src.authorsMeta));
+    }
+    if (Array.isArray(src.goals)) {
+      localStorage.setItem(KEYS.GOALS, JSON.stringify(src.goals));
+    }
+    if (src.challenges && typeof src.challenges === 'object') {
+      localStorage.setItem(KEYS.CHALLENGES, JSON.stringify(src.challenges));
+    }
+    if (src.challengeBank && typeof src.challengeBank === 'object') {
+      const normBank = window.LibApp.ChallengesBank.normalizeState(src.challengeBank);
+      localStorage.setItem(KEYS.CHALLENGE_BANK, JSON.stringify(normBank));
+    }
+    if (Array.isArray(src.readingPartners)) {
+      const normPartners = src.readingPartners.map(window.LibApp.Models.normalizePartnerEntry).filter(p => p.name);
+      localStorage.setItem(KEYS.PARTNERS, JSON.stringify(normPartners));
+    }
+
+    const nowIso = new Date().toISOString();
+    if (!silentMetaReset) {
+      saveBackupMeta({
+        lastSavedAt: nowIso,
+        lastExportedAt: (parsedPayload && parsedPayload.exportedAt) || nowIso,
+        changesSinceBackup: 0
+      });
+      mirrorToIndexedDB();
+    }
+
+    return {
+      books: loadBooks(),
+      prefs: loadPrefs(),
+      seriesMeta: loadSeriesMeta(),
+      collections: loadCollections(),
+      upcoming: loadUpcoming(),
+      authorsMeta: loadAuthorsMeta(),
+      goals: loadGoals(),
+      challenges: loadChallenges(),
+      challengeBank: loadChallengeBank(),
+      readingPartners: loadReadingPartners()
+    };
+  }
+
+  function getBackupStatus() {
+    const meta = loadBackupMeta();
+    const hasData = hasAnyLocalData();
+    let daysSinceExport = null;
+    if (meta.lastExportedAt) {
+      const diffMs = Date.now() - new Date(meta.lastExportedAt).getTime();
+      if (Number.isFinite(diffMs) && diffMs >= 0) {
+        daysSinceExport = Math.floor(diffMs / 86400000);
+      }
+    }
+    const needsBackupReminder = hasData && (
+      (!meta.lastExportedAt && meta.changesSinceBackup >= 5) ||
+      meta.changesSinceBackup >= 10 ||
+      (daysSinceExport !== null && daysSinceExport >= 14 && meta.changesSinceBackup >= 1)
+    );
+    return {
+      ...meta,
+      hasData,
+      daysSinceExport,
+      needsBackupReminder
+    };
   }
 
   function clearAllData() {
@@ -349,6 +734,15 @@ window.LibApp.Storage = (function () {
     saveChallengeBank,
     loadReadingPartners,
     saveReadingPartners,
+    loadBackupMeta,
+    getBackupStatus,
+    buildFullSnapshot,
+    formatBackupFilename,
+    exportBackupJSON,
+    parseBackupPayload,
+    importFullBackup,
+    mirrorToIndexedDB,
+    restoreFromIndexedDBIfNeeded,
     clearAllData,
     resetToMockData: clearAllData
   };

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261228" />
 </head>
 <body>
   <div class="app-shell">
@@ -85,6 +85,17 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button type="button" class="backup-sidebar-btn" id="btn-backup-sidebar" aria-label="Backup e Dados">
+          <span class="backup-sidebar-left">
+            <span data-icon="settings"></span>
+            <span style="min-width:0">
+              <span style="display:block;line-height:1.15">Backup & Dados</span>
+              <span class="backup-sidebar-sub" id="backup-sidebar-sub">Salvo no navegador</span>
+            </span>
+          </span>
+          <span class="backup-dot hidden" id="backup-dot-desktop" title="Alterações pendentes desde o último backup"></span>
+        </button>
+
         <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="Alternar tema claro ou escuro">
           <span class="theme-icon" id="theme-icon-desktop"></span>
           <span id="theme-label-desktop">Modo Escuro</span>
@@ -101,6 +112,10 @@
           <span class="brand-name">Índice</span>
         </div>
         <div class="mobile-header-actions">
+          <button type="button" class="icon-btn backup-mobile-btn" id="btn-backup-mobile" aria-label="Backup e Dados">
+            <span data-icon="settings"></span>
+            <span class="backup-dot hidden" id="backup-dot-mobile"></span>
+          </button>
           <button type="button" class="icon-btn" id="btn-theme-toggle-mobile" aria-label="Alternar tema"></button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-add-book-mobile">
             <span data-icon="plus"></span>
@@ -179,27 +194,33 @@
   <script src="vendor/topojson-client.min.js"></script>
   <script src="vendor/countries-110m.js"></script>
 
+  <!-- Supabase JS Client (optional cloud sync, app stays 100% functional offline) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <!-- Application Scripts -->
-  <script src="js/icons.js"></script>
-  <script src="js/models.js"></script>
-  <script src="js/challenges-bank.js"></script>
-  <script src="js/mock-data.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/amazon-import.js"></script>
-  <script src="js/author-import.js"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/world-map.js"></script>
-  <script src="js/raffle-jar.js"></script>
-  <script src="js/views-home.js"></script>
-  <script src="js/views-catalog.js"></script>
-  <script src="js/views-tools.js"></script>
-  <script src="js/views-authors.js"></script>
-  <script src="js/views-challenges.js"></script>
-  <script src="js/views-stats.js"></script>
-  <script src="js/modal-book.js"></script>
-  <script src="js/modal-author.js"></script>
-  <script src="js/modal-challenge.js"></script>
-  <script src="js/modal-challenge-bank.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/icons.js?v=20261228"></script>
+  <script src="js/models.js?v=20261228"></script>
+  <script src="js/challenges-bank.js?v=20261228"></script>
+  <script src="js/mock-data.js?v=20261228"></script>
+  <script src="js/supabase-config.js?v=20261228"></script>
+  <script src="js/supabase-sync.js?v=20261228"></script>
+  <script src="js/storage.js?v=20261228"></script>
+  <script src="js/amazon-import.js?v=20261228"></script>
+  <script src="js/author-import.js?v=20261228"></script>
+  <script src="js/charts.js?v=20261228"></script>
+  <script src="js/world-map.js?v=20261228"></script>
+  <script src="js/raffle-jar.js?v=20261228"></script>
+  <script src="js/views-home.js?v=20261228"></script>
+  <script src="js/views-catalog.js?v=20261228"></script>
+  <script src="js/views-tools.js?v=20261228"></script>
+  <script src="js/views-authors.js?v=20261228"></script>
+  <script src="js/views-challenges.js?v=20261228"></script>
+  <script src="js/views-stats.js?v=20261228"></script>
+  <script src="js/modal-book.js?v=20261228"></script>
+  <script src="js/modal-author.js?v=20261228"></script>
+  <script src="js/modal-challenge.js?v=20261228"></script>
+  <script src="js/modal-challenge-bank.js?v=20261228"></script>
+  <script src="js/modal-backup.js?v=20261228"></script>
+  <script src="js/app.js?v=20261228"></script>
 </body>
 </html>

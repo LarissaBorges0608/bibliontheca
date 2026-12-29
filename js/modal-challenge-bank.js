@@ -706,7 +706,7 @@ window.LibApp.ModalChallengeBank = (function () {
 
       listEl.querySelectorAll('[data-pick-slot-book]').forEach(row => {
         row.addEventListener('click', () => {
-          actions.setChallengeSlotBook(slotSpec.slotKey, row.dataset.pickSlotBook);
+          actions.setChallengeSlotBook(slotSpec.slotKey, row.dataset.pickSlotBook, slotSpec.challengeId, slotSpec.year);
           actions.closeModal();
         });
       });
@@ -772,7 +772,7 @@ window.LibApp.ModalChallengeBank = (function () {
     const clearCurBtn = dialogEl.querySelector('#slot-clear-current-book');
     if (clearCurBtn) {
       clearCurBtn.addEventListener('click', () => {
-        actions.setChallengeSlotBook(slotSpec.slotKey, '');
+        actions.setChallengeSlotBook(slotSpec.slotKey, '', slotSpec.challengeId, slotSpec.year);
         actions.closeModal();
       });
     }
@@ -783,12 +783,12 @@ window.LibApp.ModalChallengeBank = (function () {
   // ==========================================================
   let bingoFillCats = [];
 
-  function renderBingoFillModal(dialogEl, state, actions) {
+  function renderBingoFillModal(dialogEl, state, actions, year) {
     const categories = Bank.getAllCategories(state.challengeBank);
     bingoFillCats = bingoFillCats.filter(c => categories.includes(c));
     const isAll = bingoFillCats.length === 0;
 
-    const board = window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+    const board = window.LibApp.ViewChallenges.getBingoBoardForYear(state, year);
     const usedTitles = new Set(board.map(c => (c.title || '').toLowerCase()).filter(Boolean));
     const emptyCount = board.filter(c => !c.title).length;
 
@@ -853,14 +853,14 @@ window.LibApp.ModalChallengeBank = (function () {
         if (v === '__all__') bingoFillCats = [];
         else if (bingoFillCats.includes(v)) bingoFillCats = bingoFillCats.filter(x => x !== v);
         else bingoFillCats = [...bingoFillCats, v];
-        renderBingoFillModal(dialogEl, state, actions);
+        renderBingoFillModal(dialogEl, state, actions, year);
       });
     });
 
     const fillEmptyBtn = dialogEl.querySelector('#btn-bfill-empty');
     if (fillEmptyBtn) {
       fillEmptyBtn.addEventListener('click', () => {
-        actions.fillBingoBoardFromBank([...bingoFillCats], false);
+        actions.fillBingoBoardFromBank([...bingoFillCats], false, year);
         actions.closeModal();
       });
     }
@@ -868,7 +868,7 @@ window.LibApp.ModalChallengeBank = (function () {
     const fillAllBtn = dialogEl.querySelector('#btn-bfill-all');
     if (fillAllBtn) {
       fillAllBtn.addEventListener('click', () => {
-        actions.fillBingoBoardFromBank([...bingoFillCats], true);
+        actions.fillBingoBoardFromBank([...bingoFillCats], true, year);
         actions.closeModal();
       });
     }
@@ -877,8 +877,8 @@ window.LibApp.ModalChallengeBank = (function () {
   // ==========================================================
   // 7. BINGO 5x5: QUADRADO INDIVIDUAL (DEFINIR/SORTEAR OU VINCULAR LIVRO/CARIMBAR)
   // ==========================================================
-  function renderBingoCellModal(dialogEl, cellIndex, initialMode, state, actions) {
-    const board = window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+  function renderBingoCellModal(dialogEl, cellIndex, initialMode, state, actions, year) {
+    const board = window.LibApp.ViewChallenges.getBingoBoardForYear(state, year);
     const cell = board[cellIndex];
     if (!cell) return actions.closeModal();
 
@@ -929,7 +929,7 @@ window.LibApp.ModalChallengeBank = (function () {
               category: chosen.category,
               bankId: chosen.id,
               isFreeSpace: false
-            });
+            }, year);
             actions.closeModal();
           });
         });
@@ -1026,7 +1026,7 @@ window.LibApp.ModalChallengeBank = (function () {
           category: picked.category,
           bankId: picked.id,
           isFreeSpace: false
-        });
+        }, year);
         actions.closeModal();
       });
 
@@ -1039,7 +1039,7 @@ window.LibApp.ModalChallengeBank = (function () {
           category: 'Personalizado',
           bankId: null,
           isFreeSpace: false
-        });
+        }, year);
         actions.closeModal();
       });
 
@@ -1052,7 +1052,7 @@ window.LibApp.ModalChallengeBank = (function () {
             bankId: null,
             isFreeSpace: true,
             stamped: true
-          });
+          }, year);
           actions.closeModal();
         });
       }
@@ -1076,14 +1076,14 @@ window.LibApp.ModalChallengeBank = (function () {
             isFreeSpace: false,
             stamped: false,
             bookId: ''
-          });
+          }, year);
           actions.closeModal();
         });
       }
 
       const goBookBtn = dialogEl.querySelector('#btn-bcell-go-book');
       if (goBookBtn) {
-        goBookBtn.addEventListener('click', () => renderBingoCellModal(dialogEl, cellIndex, 'book', state, actions));
+        goBookBtn.addEventListener('click', () => renderBingoCellModal(dialogEl, cellIndex, 'book', state, actions, year));
       }
       return;
     }
@@ -1134,7 +1134,7 @@ window.LibApp.ModalChallengeBank = (function () {
 
       listEl.querySelectorAll('[data-bcell-link-book]').forEach(row => {
         row.addEventListener('click', () => {
-          actions.updateBingoCell(cellIndex, { bookId: row.dataset.bcellLinkBook, stamped: true });
+          actions.updateBingoCell(cellIndex, { bookId: row.dataset.bcellLinkBook, stamped: true }, year);
           actions.closeModal();
         });
       });
@@ -1192,7 +1192,7 @@ window.LibApp.ModalChallengeBank = (function () {
 
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#bcell-close').addEventListener('click', actions.closeModal);
-    dialogEl.querySelector('#bcell-switch-edit').addEventListener('click', () => renderBingoCellModal(dialogEl, cellIndex, 'edit', state, actions));
+    dialogEl.querySelector('#bcell-switch-edit').addEventListener('click', () => renderBingoCellModal(dialogEl, cellIndex, 'edit', state, actions, year));
     dialogEl.querySelector('#bcell-open-jar').addEventListener('click', () => actions.openRaffleModal({}));
     dialogEl.querySelector('#bcell-book-search').addEventListener('input', e => {
       bookSearch = e.target.value;
@@ -1205,7 +1205,7 @@ window.LibApp.ModalChallengeBank = (function () {
     const unlinkCur = dialogEl.querySelector('#bcell-unlink-cur-book');
     if (unlinkCur) {
       unlinkCur.addEventListener('click', () => {
-        actions.updateBingoCell(cellIndex, { bookId: '', stamped: Boolean(cell.isFreeSpace) });
+        actions.updateBingoCell(cellIndex, { bookId: '', stamped: Boolean(cell.isFreeSpace) }, year);
         actions.closeModal();
       });
     }
@@ -1214,7 +1214,64 @@ window.LibApp.ModalChallengeBank = (function () {
       actions.updateBingoCell(cellIndex, {
         stamped: !isStamped,
         bookId: isStamped ? '' : cell.bookId
-      });
+      }, year);
+      actions.closeModal();
+    });
+  }
+
+  // ==========================================================
+  // 8. PERSONALIZAR OS 6 GÊNEROS DO PASSAPORTE DE GÊNEROS
+  // ==========================================================
+  function renderGenresPassportEditor(dialogEl, currentGenres, state, actions) {
+    const suggestions = [...new Set([...M.GENRE_SUGGESTIONS, ...state.books.map(b => b.genre).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const slots = Array.from({ length: 6 }, (_, i) => (currentGenres && currentGenres[i]) || '');
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('award', 12)} Passaporte de Gêneros</span>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+      </div>
+      <form id="passport-genres-form">
+        <div class="modal-body">
+          <h3 style="font-size:1.25rem;margin-bottom:6px">Personalizar os 6 Selos de Gênero</h3>
+          <p class="table-meta" style="margin:0 0 14px">Escolha os 6 gêneros que deseja carimbar no seu Passaporte.</p>
+          <div class="form-grid">
+            ${slots.map((g, idx) => `
+              <div class="form-group">
+                <label class="form-label" for="pg-slot-${idx}">Selo ${idx + 1}</label>
+                <input class="form-input" id="pg-slot-${idx}" name="g${idx}" list="dl-pg-genres" required value="${M.escapeHtml(g)}" placeholder="Ex.: Fantasia" />
+              </div>
+            `).join('')}
+          </div>
+          <datalist id="dl-pg-genres">
+            ${suggestions.map(s => `<option value="${M.escapeHtml(s)}"></option>`).join('')}
+          </datalist>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-pg-reset">Usar automático do acervo</button>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pg-cancel">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar Selos</button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#btn-pg-cancel').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#btn-pg-reset').addEventListener('click', () => {
+      actions.updatePresetConfig({ passportGenres: [] });
+      actions.closeModal();
+    });
+    dialogEl.querySelector('#passport-genres-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const next = [0, 1, 2, 3, 4, 5].map(i => String(fd.get(`g${i}`) || '').trim()).filter(Boolean);
+      if (next.length < 6) {
+        actions.showToast('Preencha todos os 6 selos de gênero.');
+        return;
+      }
+      actions.updatePresetConfig({ passportGenres: next });
       actions.closeModal();
     });
   }
@@ -1226,6 +1283,7 @@ window.LibApp.ModalChallengeBank = (function () {
     renderBankManager,
     renderSlotPicker,
     renderBingoFillModal,
-    renderBingoCellModal
+    renderBingoCellModal,
+    renderGenresPassportEditor
   };
 })();

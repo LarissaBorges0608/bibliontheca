@@ -86,6 +86,30 @@ window.LibApp.App = (function () {
     });
   }
 
+  function updateBackupIndicator() {
+    const status = Storage.getBackupStatus();
+    const subEl = document.getElementById('backup-sidebar-sub');
+    const dotDesk = document.getElementById('backup-dot-desktop');
+    const dotMob = document.getElementById('backup-dot-mobile');
+
+    if (subEl) {
+      if (status.needsBackupReminder) {
+        subEl.textContent = `${status.changesSinceBackup} alt. sem backup`;
+      } else if (status.lastExportedAt) {
+        const d = new Date(status.lastExportedAt);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        subEl.textContent = `Backup: ${dd}/${mm}/${d.getFullYear()}`;
+      } else if (status.lastSavedAt) {
+        subEl.textContent = 'Salvo automaticamente';
+      } else {
+        subEl.textContent = 'Salvo no navegador';
+      }
+    }
+    if (dotDesk) dotDesk.classList.toggle('hidden', !status.needsBackupReminder);
+    if (dotMob) dotMob.classList.toggle('hidden', !status.needsBackupReminder);
+  }
+
   function renderActiveView() {
     const main = document.getElementById('main-content');
     if (!main) return;
@@ -94,6 +118,7 @@ window.LibApp.App = (function () {
 
     syncNavActive();
     updateSidebarBadges();
+    updateBackupIndicator();
 
     switch (state.activeTab) {
       case 'home':
@@ -783,56 +808,131 @@ window.LibApp.App = (function () {
       openModal();
     },
 
-    setChallengeSlotBook(slotKey, bookId) {
-      const curSlotLinks = { ...((state.challenges && state.challenges.slotLinks) || {}) };
-      if (slotKey === 'tijolao:add') {
-        if (bookId) {
-          const curLinks = (state.challenges.presetLinks && state.challenges.presetLinks.tijolao) || [];
-          state.challenges = {
-            ...state.challenges,
-            presetLinks: { ...(state.challenges.presetLinks || {}), tijolao: [...new Set([...curLinks, bookId])] }
-          };
+    setChallengeSlotBook(slotKey, bookId, challengeId, year) {
+      const ch = state.challenges || {};
+      const chId = challengeId || (slotKey ? slotKey.split(':')[0] : '');
+      const isAnnual = window.LibApp.ViewChallenges.isChallengeAnnual(state, chId);
+      const yKey = String(year || new Date().getFullYear());
+
+      if (isAnnual) {
+        const yearly = { ...(ch.yearlyData || {}) };
+        const yBucket = {
+          slotLinks: { ...((yearly[yKey] && yearly[yKey].slotLinks) || {}) },
+          presetLinks: { ...((yearly[yKey] && yearly[yKey].presetLinks) || {}) },
+          bingo5x5: (yearly[yKey] && yearly[yKey].bingo5x5) || null
+        };
+        if (slotKey === 'tijolao:add') {
+          if (bookId) {
+            const cur = yBucket.presetLinks.tijolao || [];
+            yBucket.presetLinks.tijolao = [...new Set([...cur, bookId])];
+          }
+        } else if (bookId) {
+          yBucket.slotLinks[slotKey] = bookId;
+        } else {
+          delete yBucket.slotLinks[slotKey];
         }
-      } else if (bookId) {
-        curSlotLinks[slotKey] = bookId;
-        state.challenges = { ...state.challenges, slotLinks: curSlotLinks };
+        yearly[yKey] = yBucket;
+        state.challenges = { ...ch, yearlyData: yearly };
       } else {
-        delete curSlotLinks[slotKey];
-        state.challenges = { ...state.challenges, slotLinks: curSlotLinks };
+        const curSlotLinks = { ...(ch.slotLinks || {}) };
+        if (slotKey === 'tijolao:add') {
+          if (bookId) {
+            const curLinks = (ch.presetLinks && ch.presetLinks.tijolao) || [];
+            state.challenges = {
+              ...ch,
+              presetLinks: { ...(ch.presetLinks || {}), tijolao: [...new Set([...curLinks, bookId])] }
+            };
+          }
+        } else if (bookId) {
+          curSlotLinks[slotKey] = bookId;
+          state.challenges = { ...ch, slotLinks: curSlotLinks };
+        } else {
+          delete curSlotLinks[slotKey];
+          state.challenges = { ...ch, slotLinks: curSlotLinks };
+        }
       }
+
       Storage.saveChallenges(state.challenges);
       renderActiveView();
       showToast(bookId ? 'Livro vinculado ao desafio!' : 'Vínculo removido do slot.');
     },
 
-    // ---- Bingo Literário 5x5 ----
-    openBingoFillModal() {
-      const dialog = document.getElementById('modal-dialog');
-      window.LibApp.ModalChallengeBank.renderBingoFillModal(dialog, state, actions);
-      openModal();
-    },
-
-    openBingoCellModal(cellIndex, mode) {
-      const dialog = document.getElementById('modal-dialog');
-      window.LibApp.ModalChallengeBank.renderBingoCellModal(dialog, cellIndex, mode, state, actions);
-      openModal();
-    },
-
-    updateBingoCell(cellIndex, patch) {
-      const board = window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
-      if (cellIndex < 0 || cellIndex >= 25) return;
-      board[cellIndex] = { ...board[cellIndex], ...patch, index: cellIndex };
-      state.challenges = { ...state.challenges, bingo5x5: board };
+    toggleChallengeAnnualFlag(challengeId, isAnnual) {
+      const ch = state.challenges || {};
+      state.challenges = {
+        ...ch,
+        annualFlags: { ...(ch.annualFlags || {}), [challengeId]: Boolean(isAnnual) }
+      };
       Storage.saveChallenges(state.challenges);
       renderActiveView();
+      showToast(isAnnual ? 'Renovação anual ativada neste desafio.' : 'Desafio definido como contínuo.');
+    },
+
+    toggleGoalAnnualFlag(goalId, isAnnual) {
+      state.goals = (state.goals || []).map(g => {
+        if (g.id !== goalId) return g;
+        return {
+          ...g,
+          durationType: isAnnual ? 'recurring_annual' : 'continuous',
+          periodType: isAnnual ? 'current_year' : 'continuous'
+        };
+      });
+      Storage.saveGoals(state.goals);
+      renderActiveView();
+      showToast(isAnnual ? 'Meta configurada com renovação anual.' : 'Meta alterada para contínua.');
+    },
+
+    openGenresPassportEditor(currentGenres) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderGenresPassportEditor(dialog, currentGenres, state, actions);
+      openModal();
+    },
+
+    // ---- Bingo Literário 5x5 (com suporte a Renovação Anual) ----
+    openBingoFillModal(year) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderBingoFillModal(dialog, state, actions, year);
+      openModal();
+    },
+
+    openBingoCellModal(cellIndex, mode, year) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderBingoCellModal(dialog, cellIndex, mode, state, actions, year);
+      openModal();
+    },
+
+    saveBingoBoardForYear(board, year) {
+      const ch = state.challenges || {};
+      const isAnnual = window.LibApp.ViewChallenges.isChallengeAnnual(state, 'bingo');
+      const yKey = String(year || new Date().getFullYear());
+      if (isAnnual) {
+        const yearly = { ...(ch.yearlyData || {}) };
+        yearly[yKey] = {
+          slotLinks: { ...((yearly[yKey] && yearly[yKey].slotLinks) || {}) },
+          presetLinks: { ...((yearly[yKey] && yearly[yKey].presetLinks) || {}) },
+          bingo5x5: board
+        };
+        state.challenges = { ...ch, yearlyData: yearly };
+      } else {
+        state.challenges = { ...ch, bingo5x5: board };
+      }
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+    },
+
+    updateBingoCell(cellIndex, patch, year) {
+      const board = window.LibApp.ViewChallenges.getBingoBoardForYear(state, year);
+      if (cellIndex < 0 || cellIndex >= 25) return;
+      board[cellIndex] = { ...board[cellIndex], ...patch, index: cellIndex };
+      actions.saveBingoBoardForYear(board, year);
       showToast('Cartela do Bingo atualizada!');
     },
 
-    fillBingoBoardFromBank(selectedCategories, replaceAll) {
+    fillBingoBoardFromBank(selectedCategories, replaceAll, year) {
       const Bank = window.LibApp.ChallengesBank;
       const baseBoard = replaceAll
         ? window.LibApp.ViewChallenges.createDefaultBingo5x5()
-        : window.LibApp.ViewChallenges.normalizeBingo5x5(state.challenges && state.challenges.bingo5x5);
+        : window.LibApp.ViewChallenges.getBingoBoardForYear(state, year);
 
       const usedTitles = new Set(baseBoard.map(c => (c.title || '').toLowerCase()).filter(Boolean));
       const catSet = Array.isArray(selectedCategories) && selectedCategories.length > 0
@@ -845,7 +945,6 @@ window.LibApp.App = (function () {
         return true;
       });
 
-      // Embaralhamento Fisher-Yates (sem repetição)
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -867,19 +966,12 @@ window.LibApp.App = (function () {
         };
       });
 
-      state.challenges = { ...state.challenges, bingo5x5: filled };
-      Storage.saveChallenges(state.challenges);
-      renderActiveView();
+      actions.saveBingoBoardForYear(filled, year);
       showToast(cursor > 0 ? `${cursor} desafio(s) sorteado(s) na cartela 5×5!` : 'Nenhum espaço vazio para preencher.');
     },
 
-    resetBingoBoard() {
-      state.challenges = {
-        ...state.challenges,
-        bingo5x5: window.LibApp.ViewChallenges.createDefaultBingo5x5()
-      };
-      Storage.saveChallenges(state.challenges);
-      renderActiveView();
+    resetBingoBoard(year) {
+      actions.saveBingoBoardForYear(window.LibApp.ViewChallenges.createDefaultBingo5x5(), year);
       showToast('Nova cartela 5×5 pronta!');
     },
 
@@ -1088,6 +1180,40 @@ window.LibApp.App = (function () {
       window.LibApp.ModalChallenge.renderCustomDetail(dialog, chId, state, actions);
     },
 
+    openBackupModal() {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalBackup.render(dialog, state, actions);
+      openModal();
+    },
+
+    exportFullBackup() {
+      const res = Storage.exportBackupJSON();
+      updateBackupIndicator();
+      showToast(`Backup exportado: ${res.filename}`);
+      return res;
+    },
+
+    importFullBackup(parsedPayload) {
+      const restored = Storage.importFullBackup(parsedPayload);
+      if (!restored) {
+        showToast('Erro ao restaurar o backup.');
+        return;
+      }
+      state.books = restored.books;
+      state.prefs = restored.prefs;
+      state.seriesMeta = restored.seriesMeta;
+      state.collections = restored.collections;
+      state.upcomingReleases = restored.upcoming;
+      state.authorsMeta = restored.authorsMeta;
+      state.goals = restored.goals;
+      state.challenges = restored.challenges;
+      state.challengeBank = restored.challengeBank;
+      state.readingPartners = restored.readingPartners;
+      applyTheme(state.prefs.theme || 'dark');
+      renderActiveView();
+      showToast(`Backup restaurado com sucesso (${state.books.length} livros)!`);
+    },
+
     resetDemoData() {
       const reset = Storage.clearAllData();
       state.books = reset.books;
@@ -1184,6 +1310,33 @@ window.LibApp.App = (function () {
     };
     document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
     document.getElementById('btn-theme-toggle-mobile').addEventListener('click', toggleTheme);
+
+    const backupDeskBtn = document.getElementById('btn-backup-sidebar');
+    if (backupDeskBtn) backupDeskBtn.addEventListener('click', () => actions.openBackupModal());
+    const backupMobBtn = document.getElementById('btn-backup-mobile');
+    if (backupMobBtn) backupMobBtn.addEventListener('click', () => actions.openBackupModal());
+
+    if (window.LibApp.SupabaseSync && window.LibApp.SupabaseSync.isConfigured()) {
+      window.LibApp.SupabaseSync.initSession(() => updateBackupIndicator());
+    }
+
+    // Se localStorage foi limpo acidentalmente mas há espelho em IndexedDB, restaura automaticamente
+    Storage.restoreFromIndexedDBIfNeeded().then(restored => {
+      if (!restored) return;
+      state.books = Storage.loadBooks();
+      state.prefs = Storage.loadPrefs();
+      state.seriesMeta = Storage.loadSeriesMeta();
+      state.collections = Storage.loadCollections();
+      state.upcomingReleases = Storage.loadUpcoming();
+      state.authorsMeta = Storage.loadAuthorsMeta();
+      state.goals = Storage.loadGoals();
+      state.challenges = Storage.loadChallenges();
+      state.challengeBank = Storage.loadChallengeBank();
+      state.readingPartners = Storage.loadReadingPartners();
+      applyTheme(state.prefs.theme || 'dark');
+      renderActiveView();
+      showToast('Dados recuperados automaticamente do armazenamento local!');
+    });
 
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.addEventListener('click', e => {

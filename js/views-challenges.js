@@ -9,9 +9,7 @@ window.LibApp.ViewChallenges = (function () {
   const M = window.LibApp.Models;
 
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  let checklistStatusFilter = 'all'; // 'all' | 'pending' | 'completed'
-  let checklistCategoryFilter = 'all';
-  let checklistSearch = '';
+  let drawnFilter = 'all'; // 'all' | 'active' | 'completed'
 
   function isBookInDateRange(book, startDate, endDate) {
     const ref = book.readDate || book.acquisitionDate || '';
@@ -198,8 +196,10 @@ window.LibApp.ViewChallenges = (function () {
     });
     const azFilled = ALPHABET.filter(l => azMap[l].length > 0).length;
 
-    // 2. Volta ao Mundo (integrado com WorldMap)
-    const worldTarget = Number(cfg.worldTarget) || 8;
+    // 2. Volta ao Mundo (total real de países do Mapa-Múndi + marcos motivadores)
+    const worldTotalCountries = window.LibApp.WorldMap && typeof window.LibApp.WorldMap.getTotalMapCountriesCount === 'function'
+      ? window.LibApp.WorldMap.getTotalMapCountriesCount()
+      : 176;
     const worldBooks = mergeManual(readBooks, 'world');
     const countryStats = window.LibApp.WorldMap
       ? window.LibApp.WorldMap.computeCountryData(state.books, state.authorsMeta)
@@ -209,6 +209,13 @@ window.LibApp.ViewChallenges = (function () {
       if (entry.readBooks.length > 0) conqueredCountries.push(entry);
     });
     conqueredCountries.sort((a, b) => b.readBooks.length - a.readBooks.length || a.name.localeCompare(b.name, 'pt-BR'));
+    const worldMilestones = [
+      { count: 10, label: '10' },
+      { count: 25, label: '25' },
+      { count: 50, label: '50' },
+      { count: 100, label: '100' },
+      { count: worldTotalCountries, label: 'Todos' }
+    ];
 
     // 3. Arco-íris da Estante
     const rainbowBooks = mergeManual(readBooks, 'rainbow');
@@ -269,13 +276,13 @@ window.LibApp.ViewChallenges = (function () {
         kind: 'preset',
         iconName: 'compass',
         title: 'Volta ao Mundo',
-        subtitle: 'Países diferentes lidos (integrado ao Mapa-Múndi)',
+        subtitle: 'Países lidos no Mapa-Múndi',
         current: conqueredCountries.length,
-        target: worldTarget,
+        target: worldTotalCountries,
         unit: 'países',
-        pct: Math.min(100, Math.round((conqueredCountries.length / worldTarget) * 100)),
+        pct: worldTotalCountries > 0 ? Math.min(100, Math.round((conqueredCountries.length / worldTotalCountries) * 100)) : 0,
         books: worldBooks,
-        extra: { conqueredCountries }
+        extra: { conqueredCountries, milestones: worldMilestones }
       },
       {
         id: 'rainbow',
@@ -445,28 +452,26 @@ window.LibApp.ViewChallenges = (function () {
     const pendingChecklistCount = allChecklistItems.length - completedChecklistCount;
     const checklistPct = allChecklistItems.length > 0 ? Math.round((completedChecklistCount / allChecklistItems.length) * 100) : 0;
 
-    const pinnedItems = (bankNorm.pinnedIds || [])
+    // Na página principal exibimos APENAS desafios sorteados/aceitos (ativos) e já concluídos
+    const pinnedSet = new Set(bankNorm.pinnedIds || []);
+    const activeDrawnItems = (bankNorm.pinnedIds || [])
       .map(id => allChecklistItems.find(it => it.id === id))
-      .filter(Boolean);
+      .filter(it => it && !(bankNorm.progress[it.id] || {}).completed);
+    const completedItems = allChecklistItems
+      .filter(it => (bankNorm.progress[it.id] || {}).completed);
 
-    const q = checklistSearch.trim().toLowerCase();
-    const filteredChecklist = allChecklistItems.filter(it => {
-      const p = bankNorm.progress[it.id] || { completed: false };
-      if (checklistStatusFilter === 'pending' && p.completed) return false;
-      if (checklistStatusFilter === 'completed' && !p.completed) return false;
-      if (checklistCategoryFilter !== 'all' && it.category !== checklistCategoryFilter) return false;
-      if (q && !`${it.title} ${it.category}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
+    const visibleDrawnItems = drawnFilter === 'active'
+      ? activeDrawnItems
+      : (drawnFilter === 'completed' ? completedItems : [...activeDrawnItems, ...completedItems]);
 
-    function renderChecklistRow(it, isPinnedCard) {
+    function renderDrawnRow(it) {
       const p = bankNorm.progress[it.id] || { completed: false, linkedBookId: '' };
       const linkedBook = p.linkedBookId ? booksById.get(p.linkedBookId) : null;
-      const isPinned = (bankNorm.pinnedIds || []).includes(it.id);
+      const isPinned = pinnedSet.has(it.id);
       const fg = linkedBook ? M.getContrastText(linkedBook.spineColor) : '#fff';
 
       return `
-        <div class="checklist-item-row ${p.completed ? 'is-completed' : ''} ${isPinnedCard ? 'is-pinned-row' : ''}">
+        <div class="checklist-item-row ${p.completed ? 'is-completed' : 'is-pinned-row'}">
           <label class="chk-box-wrap" title="${p.completed ? 'Desmarcar conclusão' : 'Marcar como concluído'}">
             <input type="checkbox" class="chk-native-input" data-chk-toggle="${it.id}" ${p.completed ? 'checked' : ''} />
             <span class="chk-custom-box">${p.completed ? icon('check', 12) : ''}</span>
@@ -476,7 +481,9 @@ window.LibApp.ViewChallenges = (function () {
             <div class="chk-title-text">${M.escapeHtml(it.title)}</div>
             <div class="chk-meta-row">
               <span class="da-mini-chip">${M.escapeHtml(it.category)}</span>
-              ${it.isCustom ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-size:0.68rem">Personalizado</span>` : ''}
+              ${p.completed
+                ? `<span class="badge badge-read" style="font-size:0.68rem">Concluído</span>`
+                : `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-size:0.68rem">Em andamento</span>`}
             </div>
           </div>
 
@@ -495,13 +502,10 @@ window.LibApp.ViewChallenges = (function () {
               </button>
             `}
 
-            <button type="button" class="icon-btn chk-action-icon ${isPinned ? 'active' : ''}" data-chk-pin="${it.id}" title="${isPinned ? 'Desafixar do topo' : 'Destacar no topo'}">
-              ${icon('bookmark', 13)}
-            </button>
-
-            ${it.isCustom ? `
-              <button type="button" class="icon-btn chk-action-icon" data-chk-edit="${it.id}" title="Editar desafio">${icon('edit', 13)}</button>
-              <button type="button" class="icon-btn chk-action-icon" style="color:var(--danger)" data-chk-del="${it.id}" title="Excluir desafio">${icon('trash', 13)}</button>
+            ${isPinned ? `
+              <button type="button" class="icon-btn chk-action-icon" data-chk-pin="${it.id}" title="Remover dos ativos">
+                ${icon('x', 13)}
+              </button>
             ` : ''}
           </div>
         </div>
@@ -514,7 +518,7 @@ window.LibApp.ViewChallenges = (function () {
           <div>
             <h1 class="page-title">Desafios & Metas</h1>
             <p class="page-subtitle">
-              Metas por período, sorteio por categorias e checklist de desafios literários.
+              Metas por período, desafios literários e sorteio por categorias.
             </p>
           </div>
           <div class="page-actions">
@@ -527,7 +531,7 @@ window.LibApp.ViewChallenges = (function () {
           </div>
         </div>
 
-        <!-- 1. METAS POR PERÍODO & DESAFIOS EM DESTAQUE -->
+        <!-- 1. METAS POR PERÍODO -->
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
@@ -594,91 +598,9 @@ window.LibApp.ViewChallenges = (function () {
               `).join('')}
             </div>
           `}
-
-          ${pinnedItems.length > 0 ? `
-            <div class="pinned-checklist-section" style="margin-top:20px">
-              <div class="da-section-head" style="margin-bottom:10px">
-                <h2 class="da-section-title" style="font-size:1.1rem">
-                  ${icon('sparkles', 16)} Desafios em Destaque
-                </h2>
-              </div>
-              <div class="checklist-rows-stack">
-                ${pinnedItems.map(it => renderChecklistRow(it, true)).join('')}
-              </div>
-            </div>
-          ` : ''}
         </section>
 
-        <!-- 2. CHECKLIST DE DESAFIOS (1 LIVRO) — NA MESMA TELA -->
-        <section style="margin-bottom:32px">
-          <div class="da-section-head">
-            <div>
-              <h2 class="da-section-title">
-                ${icon('checkSquare', 18)} Checklist de Desafios
-                <span class="da-pill" style="font-family:var(--font-sans)">${completedChecklistCount}/${allChecklistItems.length}</span>
-              </h2>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-add-checklist-item">
-                ${icon('plus', 13)} Adicionar desafio
-              </button>
-              <button type="button" class="btn btn-primary btn-xs" id="btn-inline-raffle-challenge">
-                ${icon('shuffle', 13)} Sortear Desafio
-              </button>
-            </div>
-          </div>
-
-          <div class="panel" style="margin-bottom:14px;padding:14px 18px">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:7px">
-              <span class="table-meta tabular"><strong>${completedChecklistCount} / ${allChecklistItems.length}</strong> concluídos (${checklistPct}%)</span>
-              <span class="table-meta tabular">${pendingChecklistCount} pendentes no sorteio</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill ${checklistPct >= 100 ? 'green' : ''}" style="width:${checklistPct}%"></div>
-            </div>
-          </div>
-
-          <div class="shelf-toolbar" style="margin-bottom:14px" aria-label="Filtros do checklist">
-            <div class="segmented-group" role="group" aria-label="Filtrar por conclusão">
-              <button type="button" class="seg-btn ${checklistStatusFilter === 'all' ? 'active' : ''}" data-chk-status="all">
-                Todos (${allChecklistItems.length})
-              </button>
-              <button type="button" class="seg-btn ${checklistStatusFilter === 'pending' ? 'active' : ''}" data-chk-status="pending">
-                Pendentes (${pendingChecklistCount})
-              </button>
-              <button type="button" class="seg-btn ${checklistStatusFilter === 'completed' ? 'active' : ''}" data-chk-status="completed">
-                Concluídos (${completedChecklistCount})
-              </button>
-            </div>
-
-            <div class="shelf-controls-right" style="flex:1;justify-content:flex-end">
-              <div class="search-input-wrap" style="max-width:250px">
-                <span class="search-icon">${icon('search', 14)}</span>
-                <input type="search" class="form-input" id="chk-search-inp" placeholder="Buscar desafio..." value="${M.escapeHtml(checklistSearch)}" />
-              </div>
-
-              <select class="form-select" id="chk-cat-select" style="width:auto;max-width:260px" aria-label="Filtrar por categoria">
-                <option value="all">Categoria: Todas</option>
-                ${allCategories.map(c => {
-                  const cnt = allChecklistItems.filter(x => x.category === c).length;
-                  return `<option value="${M.escapeHtml(c)}" ${checklistCategoryFilter === c ? 'selected' : ''}>${M.escapeHtml(c)} (${cnt})</option>`;
-                }).join('')}
-              </select>
-            </div>
-          </div>
-
-          ${filteredChecklist.length === 0 ? `
-            <div class="da-empty-box">
-              <p>Nenhum desafio encontrado com esses filtros.</p>
-            </div>
-          ` : `
-            <div class="checklist-rows-stack">
-              ${filteredChecklist.map(it => renderChecklistRow(it, false)).join('')}
-            </div>
-          `}
-        </section>
-
-        <!-- 3. DESAFIOS DE COLEÇÃO / LONGO PRAZO -->
+        <!-- 2. DESAFIOS PRÉ-DETERMINADOS -->
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
@@ -708,11 +630,24 @@ window.LibApp.ViewChallenges = (function () {
                 `;
               } else if (p.id === 'world') {
                 const list = p.extra.conqueredCountries || [];
+                const milestones = p.extra.milestones || [];
                 previewHtml = `
-                  <div class="da-mini-chips">
-                    ${list.length > 0
-                      ? list.slice(0, 6).map(c => `<span class="da-mini-chip">${M.escapeHtml(c.name)} (${c.readBooks.length})</span>`).join('')
-                      : '<span class="ch-card-sub" style="font-size:0.76rem">Nenhum país lido ainda</span>'}
+                  <div class="world-milestones-row" aria-label="Marcos de países">
+                    ${milestones.map(ms => `
+                      <span class="world-milestone-pill ${p.current >= ms.count ? 'reached' : ''}">
+                        ${p.current >= ms.count ? icon('check', 10) : ''} ${M.escapeHtml(ms.label)}
+                      </span>
+                    `).join('')}
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <div class="da-mini-chips">
+                      ${list.length > 0
+                        ? list.slice(0, 4).map(c => `<span class="da-mini-chip">${M.escapeHtml(c.name)}</span>`).join('')
+                        : '<span class="ch-card-sub" style="font-size:0.75rem">Nenhum país lido ainda</span>'}
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-xs" data-go-world-map="1">
+                      ${icon('globe', 12)} Ver no Mapa
+                    </button>
                   </div>
                 `;
               } else if (p.id === 'rainbow') {
@@ -767,7 +702,69 @@ window.LibApp.ViewChallenges = (function () {
           </div>
         </section>
 
-        <!-- 3. DESAFIOS PERSONALIZADOS -->
+        <!-- 3. SORTEADOR DE DESAFIOS (1 LIVRO) & DESAFIOS SORTEADOS/CONCLUÍDOS -->
+        <section style="margin-bottom:28px">
+          <div class="da-section-head">
+            <div>
+              <h2 class="da-section-title">
+                ${icon('sparkles', 18)} Sorteio de Desafios
+                <span class="da-pill" style="font-family:var(--font-sans)">${completedChecklistCount}/${allChecklistItems.length}</span>
+              </h2>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-open-bank-manager">
+              ${icon('layers', 13)} Gerenciar banco / + Adicionar desafio
+            </button>
+          </div>
+
+          <!-- Card de Destaque do Sorteador -->
+          <div class="raffle-spotlight-card">
+            <div style="flex:1;min-width:220px">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+                <strong style="font-family:var(--font-serif);font-size:1.12rem">Sortear um desafio de 1 livro</strong>
+              </div>
+              <p class="ch-card-sub" style="margin:0 0 10px;font-size:0.84rem">
+                Escolha uma, várias ou todas as ${allCategories.length} categorias e sorteie entre <strong>${pendingChecklistCount} desafios pendentes</strong>.
+              </p>
+              <div class="progress-track" style="max-width:340px">
+                <div class="progress-fill ${checklistPct >= 100 ? 'green' : ''}" style="width:${checklistPct}%"></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <button type="button" class="btn btn-primary" id="btn-inline-raffle-challenge">
+                ${icon('shuffle', 15)} Sortear Desafio
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-add-bank-item">
+                ${icon('plus', 14)} Novo desafio
+              </button>
+            </div>
+          </div>
+
+          ${(activeDrawnItems.length > 0 || completedItems.length > 0) ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:14px 0 10px">
+              <div class="segmented-group" role="group" aria-label="Filtrar desafios sorteados">
+                <button type="button" class="seg-btn ${drawnFilter === 'all' ? 'active' : ''}" data-drawn-filter="all">
+                  Todos (${activeDrawnItems.length + completedItems.length})
+                </button>
+                <button type="button" class="seg-btn ${drawnFilter === 'active' ? 'active' : ''}" data-drawn-filter="active">
+                  Ativos (${activeDrawnItems.length})
+                </button>
+                <button type="button" class="seg-btn ${drawnFilter === 'completed' ? 'active' : ''}" data-drawn-filter="completed">
+                  Concluídos (${completedItems.length})
+                </button>
+              </div>
+            </div>
+
+            ${visibleDrawnItems.length === 0 ? `
+              <div class="da-empty-box"><p>Nenhum desafio neste filtro.</p></div>
+            ` : `
+              <div class="checklist-rows-stack">
+                ${visibleDrawnItems.map(renderDrawnRow).join('')}
+              </div>
+            `}
+          ` : ''}
+        </section>
+
+        <!-- 4. DESAFIOS PERSONALIZADOS -->
         <section>
           <div class="da-section-head">
             <div>
@@ -827,40 +824,22 @@ window.LibApp.ViewChallenges = (function () {
     const inlineRaffleBtn = container.querySelector('#btn-inline-raffle-challenge');
     if (inlineRaffleBtn) inlineRaffleBtn.addEventListener('click', () => actions.openChallengeRaffle());
 
-    const addChkBtn = container.querySelector('#btn-add-checklist-item');
-    if (addChkBtn) addChkBtn.addEventListener('click', () => actions.openChecklistItemForm(null));
+    const openBankBtn = container.querySelector('#btn-open-bank-manager');
+    if (openBankBtn) openBankBtn.addEventListener('click', () => actions.openChallengeBankManager(false));
+
+    const quickAddBankBtn = container.querySelector('#btn-quick-add-bank-item');
+    if (quickAddBankBtn) quickAddBankBtn.addEventListener('click', () => actions.openChallengeBankManager(true));
 
     const newGoalHeaderBtn = container.querySelector('#btn-new-challenge-goal');
     if (newGoalHeaderBtn) newGoalHeaderBtn.addEventListener('click', () => actions.openChallengeCreator('goal'));
 
-    // Bindings do Checklist de 1 Livro
-    container.querySelectorAll('[data-chk-status]').forEach(btn => {
+    // Bindings dos Desafios Sorteados / Concluídos
+    container.querySelectorAll('[data-drawn-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        checklistStatusFilter = btn.dataset.chkStatus;
+        drawnFilter = btn.dataset.drawnFilter;
         render(container, state, actions);
       });
     });
-
-    const chkCatSel = container.querySelector('#chk-cat-select');
-    if (chkCatSel) {
-      chkCatSel.addEventListener('change', () => {
-        checklistCategoryFilter = chkCatSel.value;
-        render(container, state, actions);
-      });
-    }
-
-    const chkSearchInp = container.querySelector('#chk-search-inp');
-    if (chkSearchInp) {
-      chkSearchInp.addEventListener('input', () => {
-        checklistSearch = chkSearchInp.value;
-        render(container, state, actions);
-        const refocused = container.querySelector('#chk-search-inp');
-        if (refocused) {
-          refocused.focus();
-          refocused.setSelectionRange(refocused.value.length, refocused.value.length);
-        }
-      });
-    }
 
     container.querySelectorAll('[data-chk-toggle]').forEach(cb => {
       cb.addEventListener('change', () => {
@@ -890,15 +869,10 @@ window.LibApp.ViewChallenges = (function () {
       btn.addEventListener('click', () => actions.togglePinChecklistItem(btn.dataset.chkPin));
     });
 
-    container.querySelectorAll('[data-chk-edit]').forEach(btn => {
-      btn.addEventListener('click', () => actions.openChecklistItemForm(btn.dataset.chkEdit));
-    });
-
-    container.querySelectorAll('[data-chk-del]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (window.confirm('Deseja excluir este desafio personalizado do checklist e do sorteio?')) {
-          actions.deleteBankCustomItem(btn.dataset.chkDel);
-        }
+    container.querySelectorAll('[data-go-world-map]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.openWorldMap();
       });
     });
 
@@ -931,7 +905,7 @@ window.LibApp.ViewChallenges = (function () {
 
     container.querySelectorAll('[data-open-preset]').forEach(card => {
       card.addEventListener('click', e => {
-        if (e.target.closest('[data-az-mode]')) return;
+        if (e.target.closest('[data-az-mode]') || e.target.closest('[data-go-world-map]')) return;
         actions.openPresetChallengeDetail(card.dataset.openPreset);
       });
     });

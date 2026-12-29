@@ -137,6 +137,14 @@ window.LibApp.ModalChallenge = (function () {
 
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#btn-close-footer').addEventListener('click', actions.closeModal);
+
+    const goMapBtn = dialogEl.querySelector('#btn-preset-go-world-map');
+    if (goMapBtn) {
+      goMapBtn.addEventListener('click', () => {
+        actions.closeModal();
+        actions.openWorldMap();
+      });
+    }
     dialogEl.querySelector('#btn-edit-goal').addEventListener('click', () => actions.openChallengeCreator('goal', goal));
     dialogEl.querySelector('#btn-del-goal').addEventListener('click', () => {
       if (window.confirm(`Excluir a meta "${goal.title}"?`)) {
@@ -201,9 +209,28 @@ window.LibApp.ModalChallenge = (function () {
         </div>
       `;
     } else if (p.id === 'world') {
+      const milestones = p.extra.milestones || [
+        { count: 10, label: '10' },
+        { count: 25, label: '25' },
+        { count: 50, label: '50' },
+        { count: 100, label: '100' },
+        { count: p.target, label: `Todos (${p.target})` }
+      ];
       extraHtml = `
         <div class="form-section">
-          <div class="form-section-title">${icon('globe', 16)} Países Conquistados (${p.extra.conqueredCountries.length})</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <div class="form-section-title" style="margin:0">${icon('globe', 16)} Países Conquistados (${p.current} / ${p.target})</div>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-preset-go-world-map">
+              ${icon('globe', 13)} Ver no Mapa
+            </button>
+          </div>
+          <div class="world-milestones-row" style="margin-bottom:12px">
+            ${milestones.map(ms => `
+              <span class="world-milestone-pill ${p.current >= ms.count ? 'reached' : ''}">
+                ${p.current >= ms.count ? icon('check', 11) : ''} ${M.escapeHtml(ms.label)}
+              </span>
+            `).join('')}
+          </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             ${p.extra.conqueredCountries.length > 0
               ? p.extra.conqueredCountries.map(c => `<span class="badge badge-read">${M.escapeHtml(c.name)} (${c.readBooks.length} lido${c.readBooks.length === 1 ? '' : 's'})</span>`).join('')
@@ -274,6 +301,14 @@ window.LibApp.ModalChallenge = (function () {
 
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#btn-close-footer').addEventListener('click', actions.closeModal);
+
+    const goMapBtn = dialogEl.querySelector('#btn-preset-go-world-map');
+    if (goMapBtn) {
+      goMapBtn.addEventListener('click', () => {
+        actions.closeModal();
+        actions.openWorldMap();
+      });
+    }
 
     dialogEl.querySelectorAll('[data-modal-az]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -366,6 +401,14 @@ window.LibApp.ModalChallenge = (function () {
 
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#btn-close-footer').addEventListener('click', actions.closeModal);
+
+    const goMapBtn = dialogEl.querySelector('#btn-preset-go-world-map');
+    if (goMapBtn) {
+      goMapBtn.addEventListener('click', () => {
+        actions.closeModal();
+        actions.openWorldMap();
+      });
+    }
     dialogEl.querySelector('#btn-edit-custom').addEventListener('click', () => actions.openChallengeCreator('custom', ch));
     dialogEl.querySelector('#btn-del-custom').addEventListener('click', () => {
       if (window.confirm(`Excluir o desafio "${ch.title}"?`)) {

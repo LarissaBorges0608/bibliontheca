@@ -14,6 +14,11 @@ window.LibApp.ModalChallengeBank = (function () {
   let raffleSelectedCats = []; // [] = Todas as categorias
   let raffleDrawnItem = null;
   let showInlineBookPicker = false;
+  let bankModalSearch = '';
+  let bankModalCategory = 'all';
+  let bankModalStatus = 'all'; // 'all' | 'pending' | 'completed'
+  let bankModalShowAddForm = false;
+  let bankModalEditingId = null;
 
   function prefersReducedMotion() {
     return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -410,9 +415,244 @@ window.LibApp.ModalChallengeBank = (function () {
     }
   }
 
+  // ==========================================================
+  // 4. MODAL: GERENCIAR BANCO DE DESAFIOS / + ADICIONAR DESAFIO
+  // ==========================================================
+  function renderBankManager(dialogEl, state, actions, opts) {
+    if (opts && typeof opts.openAddForm === 'boolean') {
+      bankModalShowAddForm = opts.openAddForm;
+      if (!bankModalShowAddForm) bankModalEditingId = null;
+    }
+
+    const bankNorm = Bank.normalizeState(state.challengeBank);
+    const allItems = Bank.getAllItems(bankNorm);
+    const categories = Bank.getAllCategories(bankNorm);
+    const booksById = new Map(state.books.map(b => [b.id, b]));
+    const completedCount = allItems.filter(it => (bankNorm.progress[it.id] || {}).completed).length;
+    const pendingCount = allItems.length - completedCount;
+
+    const editingItem = bankModalEditingId
+      ? allItems.find(it => it.id === bankModalEditingId && it.isCustom)
+      : null;
+
+    const q = bankModalSearch.trim().toLowerCase();
+    const filtered = allItems.filter(it => {
+      const p = bankNorm.progress[it.id] || { completed: false };
+      if (bankModalStatus === 'pending' && p.completed) return false;
+      if (bankModalStatus === 'completed' && !p.completed) return false;
+      if (bankModalCategory !== 'all' && it.category !== bankModalCategory) return false;
+      if (q && !`${it.title} ${it.category}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 style="font-size:1.3rem">Banco de Desafios</h2>
+          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${completedCount}/${allItems.length} concluídos</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="btn btn-primary btn-xs" id="btn-bm-toggle-add">
+            ${icon(bankModalShowAddForm ? 'x' : 'plus', 13)} ${bankModalShowAddForm ? 'Fechar formulário' : 'Adicionar desafio'}
+          </button>
+          <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        ${bankModalShowAddForm ? `
+          <form class="form-section" id="bm-custom-form" style="margin-bottom:16px">
+            <div class="form-section-title">${icon('sparkles', 15)} ${editingItem ? 'Editar desafio' : 'Novo desafio para o banco de sorteio'}</div>
+            <div class="form-grid">
+              <div class="form-group span-2">
+                <label class="form-label" for="bm-title">Título / Descrição do desafio *</label>
+                <input class="form-input" id="bm-title" name="title" required placeholder="Ex.: Um livro ambientado em uma ilha isolada." value="${M.escapeHtml(editingItem ? editingItem.title : '')}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bm-category">Categoria *</label>
+                <select class="form-select" id="bm-category" name="category">
+                  ${categories.map(c => `<option value="${M.escapeHtml(c)}" ${editingItem && editingItem.category === c ? 'selected' : ''}>${M.escapeHtml(c)}</option>`).join('')}
+                  <option value="__new__">+ Criar nova categoria...</option>
+                </select>
+              </div>
+              <div class="form-group hidden" id="bm-new-cat-group">
+                <label class="form-label" for="bm-new-category">Nome da nova categoria *</label>
+                <input class="form-input" id="bm-new-category" name="newCategory" placeholder="Ex.: Adaptações Recentes, Clube..." />
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+              <button type="button" class="btn btn-secondary btn-xs" id="bm-cancel-add">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-xs">${icon('check', 13)} ${editingItem ? 'Salvar' : 'Adicionar ao banco'}</button>
+            </div>
+          </form>
+        ` : ''}
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+          <div class="segmented-group">
+            <button type="button" class="seg-btn ${bankModalStatus === 'all' ? 'active' : ''}" data-bm-status="all">Todos (${allItems.length})</button>
+            <button type="button" class="seg-btn ${bankModalStatus === 'pending' ? 'active' : ''}" data-bm-status="pending">Pendentes (${pendingCount})</button>
+            <button type="button" class="seg-btn ${bankModalStatus === 'completed' ? 'active' : ''}" data-bm-status="completed">Concluídos (${completedCount})</button>
+          </div>
+          <div class="search-input-wrap" style="flex:1;min-width:180px">
+            <span class="search-icon">${icon('search', 14)}</span>
+            <input type="search" class="form-input" id="bm-search" placeholder="Buscar no banco..." value="${M.escapeHtml(bankModalSearch)}" />
+          </div>
+          <select class="form-select" id="bm-cat-sel" style="width:auto;max-width:240px">
+            <option value="all">Categoria: Todas</option>
+            ${categories.map(c => {
+              const cnt = allItems.filter(it => it.category === c).length;
+              return `<option value="${M.escapeHtml(c)}" ${bankModalCategory === c ? 'selected' : ''}>${M.escapeHtml(c)} (${cnt})</option>`;
+            }).join('')}
+          </select>
+        </div>
+
+        <div class="checklist-rows-stack">
+          ${filtered.length === 0 ? `
+            <div class="da-empty-box"><p>Nenhum desafio encontrado com esses filtros.</p></div>
+          ` : filtered.map(it => {
+            const p = bankNorm.progress[it.id] || { completed: false, linkedBookId: '' };
+            const isPinned = bankNorm.pinnedIds.includes(it.id);
+            const linkedBook = p.linkedBookId ? booksById.get(p.linkedBookId) : null;
+            return `
+              <div class="checklist-item-row ${p.completed ? 'is-completed' : ''}">
+                <label class="chk-box-wrap" title="${p.completed ? 'Desmarcar' : 'Concluir'}">
+                  <input type="checkbox" class="chk-native-input" data-bm-toggle="${it.id}" ${p.completed ? 'checked' : ''} />
+                  <span class="chk-custom-box">${p.completed ? icon('check', 12) : ''}</span>
+                </label>
+                <div class="chk-main-col">
+                  <div class="chk-title-text">${M.escapeHtml(it.title)}</div>
+                  <div class="chk-meta-row">
+                    <span class="da-mini-chip">${M.escapeHtml(it.category)}</span>
+                    ${it.isCustom ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-size:0.68rem">Personalizado</span>` : ''}
+                    ${linkedBook ? `<span class="table-meta">• ${M.escapeHtml(linkedBook.title)}</span>` : ''}
+                  </div>
+                </div>
+                <div class="chk-right-col">
+                  <button type="button" class="btn btn-xs ${isPinned ? 'btn-primary' : 'btn-secondary'}" data-bm-pin="${it.id}">
+                    ${icon('bookmark', 12)} ${isPinned ? 'Ativo' : 'Ativar'}
+                  </button>
+                  ${it.isCustom ? `
+                    <button type="button" class="icon-btn chk-action-icon" data-bm-edit="${it.id}" title="Editar">${icon('edit', 13)}</button>
+                    <button type="button" class="icon-btn chk-action-icon" style="color:var(--danger)" data-bm-del="${it.id}" title="Excluir">${icon('trash', 13)}</button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-bm-go-raffle">
+          ${icon('shuffle', 14)} Sortear Desafio
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-bm-close">Fechar</button>
+      </div>
+    `;
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#btn-bm-close').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#btn-bm-go-raffle').addEventListener('click', () => {
+      renderRaffle(dialogEl, state, actions, { resetDraw: true });
+    });
+
+    dialogEl.querySelector('#btn-bm-toggle-add').addEventListener('click', () => {
+      bankModalShowAddForm = !bankModalShowAddForm;
+      bankModalEditingId = null;
+      renderBankManager(dialogEl, state, actions);
+    });
+
+    const addForm = dialogEl.querySelector('#bm-custom-form');
+    if (addForm) {
+      const catSel = addForm.querySelector('#bm-category');
+      const newCatGrp = addForm.querySelector('#bm-new-cat-group');
+      const newCatInp = addForm.querySelector('#bm-new-category');
+      catSel.addEventListener('change', () => {
+        const isNew = catSel.value === '__new__';
+        newCatGrp.classList.toggle('hidden', !isNew);
+        if (isNew) newCatInp.focus();
+      });
+      addForm.querySelector('#bm-cancel-add').addEventListener('click', () => {
+        bankModalShowAddForm = false;
+        bankModalEditingId = null;
+        renderBankManager(dialogEl, state, actions);
+      });
+      addForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(addForm);
+        const title = String(fd.get('title') || '').trim();
+        let category = String(fd.get('category') || '').trim();
+        if (category === '__new__') category = String(fd.get('newCategory') || '').trim();
+        if (!title || !category) {
+          actions.showToast('Informe o título e a categoria do desafio.');
+          return;
+        }
+        actions.saveBankCustomItem({ id: editingItem ? editingItem.id : null, title, category });
+        bankModalShowAddForm = false;
+        bankModalEditingId = null;
+        renderBankManager(dialogEl, state, actions);
+      });
+    }
+
+    dialogEl.querySelectorAll('[data-bm-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        bankModalStatus = btn.dataset.bmStatus;
+        renderBankManager(dialogEl, state, actions);
+      });
+    });
+
+    const sInp = dialogEl.querySelector('#bm-search');
+    sInp.addEventListener('input', () => {
+      bankModalSearch = sInp.value;
+      renderBankManager(dialogEl, state, actions);
+      const refocused = dialogEl.querySelector('#bm-search');
+      if (refocused) {
+        refocused.focus();
+        refocused.setSelectionRange(refocused.value.length, refocused.value.length);
+      }
+    });
+
+    dialogEl.querySelector('#bm-cat-sel').addEventListener('change', e => {
+      bankModalCategory = e.target.value;
+      renderBankManager(dialogEl, state, actions);
+    });
+
+    dialogEl.querySelectorAll('[data-bm-toggle]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        actions.toggleChecklistItem(cb.dataset.bmToggle, cb.checked);
+        renderBankManager(dialogEl, state, actions);
+      });
+    });
+
+    dialogEl.querySelectorAll('[data-bm-pin]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        actions.togglePinChecklistItem(btn.dataset.bmPin);
+        renderBankManager(dialogEl, state, actions);
+      });
+    });
+
+    dialogEl.querySelectorAll('[data-bm-edit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        bankModalEditingId = btn.dataset.bmEdit;
+        bankModalShowAddForm = true;
+        renderBankManager(dialogEl, state, actions);
+      });
+    });
+
+    dialogEl.querySelectorAll('[data-bm-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (window.confirm('Excluir este desafio personalizado do banco de sorteio?')) {
+          actions.deleteBankCustomItem(btn.dataset.bmDel);
+          renderBankManager(dialogEl, state, actions);
+        }
+      });
+    });
+  }
+
   return {
     renderRaffle,
     renderItemForm,
-    renderBookPicker
+    renderBookPicker,
+    renderBankManager
   };
 })();

@@ -303,6 +303,13 @@ window.LibApp.WorldMap = (function () {
     return ISO_TABLE.map(row => row[2]).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }
 
+  function getTotalMapCountriesCount() {
+    const atlas = buildRealAtlas();
+    return atlas && Array.isArray(atlas.features) && atlas.features.length > 0
+      ? atlas.features.length
+      : ISO_TABLE.length;
+  }
+
   function computeCountryData(books, authorsMeta) {
     const meta = authorsMeta || {};
     const byId = new Map();
@@ -733,6 +740,7 @@ window.LibApp.WorldMap = (function () {
     resolveCountryCode,
     getCountryByCode,
     getAllCountryNames,
+    getTotalMapCountriesCount,
     computeCountryData,
     renderWidget
   };

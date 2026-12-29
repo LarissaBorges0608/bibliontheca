@@ -771,6 +771,21 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    openChallengeBankManager(openAddForm) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderBankManager(dialog, state, actions, { openAddForm: Boolean(openAddForm) });
+      openModal();
+    },
+
+    openWorldMap() {
+      state.activeTab = 'authors';
+      renderActiveView();
+      setTimeout(() => {
+        const mapEl = document.getElementById('authors-world-map-slot');
+        if (mapEl) mapEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    },
+
     saveBankCustomItem(item) {
       const cur = window.LibApp.ChallengesBank.normalizeState(state.challengeBank);
       const list = [...cur.customItems];

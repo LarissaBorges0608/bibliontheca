@@ -917,6 +917,15 @@ window.LibApp.ViewTools = (function () {
         });
       }
 
+      const typeSel = form.querySelector('select[name="seriesType"]');
+      const totalInp = form.querySelector('input[name="totalVolumes"]');
+      if (typeSel && totalInp) {
+        typeSel.addEventListener('change', () => {
+          if (typeSel.value === 'duology') totalInp.value = 2;
+          else if (typeSel.value === 'trilogy') totalInp.value = 3;
+        });
+      }
+
       form.addEventListener('submit', e => {
         e.preventDefault();
         const key = form.dataset.saveSmetaForm;
@@ -926,14 +935,38 @@ window.LibApp.ViewTools = (function () {
         const newP = String(fd.get('smetaNewPartners') || '').split(',').map(s => s.trim()).filter(Boolean);
         const mergedP = readingMode === 'shared' ? [...new Set([...checkedP, ...newP])] : [];
         const applyToVolumes = fd.get('applyToVolumes') === 'on';
+        const parseNum = v => {
+          const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
+          if (!s) return null;
+          const n = Number(s);
+          return Number.isNaN(n) ? null : n;
+        };
 
+        const bookEdits = [];
+        form.querySelectorAll('[data-sedit-book-row]').forEach(row => {
+          const bid = row.dataset.seditBookRow;
+          bookEdits.push({
+            id: bid,
+            volumeNumber: parseNum(row.querySelector('[data-sedit-field="volumeNumber"]').value),
+            readingOrder: parseNum(row.querySelector('[data-sedit-field="readingOrder"]').value),
+            publicationOrder: parseNum(row.querySelector('[data-sedit-field="publicationOrder"]').value),
+            recommendedOrder: parseNum(row.querySelector('[data-sedit-field="recommendedOrder"]').value),
+            isSeriesExtra: Boolean(row.querySelector('[data-sedit-field="isSeriesExtra"]').checked)
+          });
+        });
+
+        const totalVal = parseNum(fd.get('totalVolumes'));
         actions.updateSeriesMeta(key, {
+          newName: String(fd.get('seriesName') || '').trim(),
+          type: fd.get('seriesType') || 'saga',
+          totalVolumes: totalVal && totalVal >= 1 ? Math.round(totalVal) : null,
+          universe: String(fd.get('universe') || '').trim(),
           releaseStatus: fd.get('releaseStatus'),
           nextVolumeYear: String(fd.get('nextVolumeYear') || '').trim(),
           abandoned: fd.get('seriesAbandoned') === 'on',
           readingMode,
           readingPartners: mergedP
-        }, applyToVolumes, newP);
+        }, applyToVolumes, newP, bookEdits);
         editingSeriesMetaKey = null;
       });
     });
@@ -981,18 +1014,22 @@ window.LibApp.ViewTools = (function () {
     const goAuthorsGallery = container.querySelector('#btn-go-authors-gallery');
     if (goAuthorsGallery) goAuthorsGallery.addEventListener('click', () => actions.navigate('authors'));
 
-    // Bidirectional Universe Reorder in Sagas & Universos
+    // Bidirectional Series & Universe Reorder (Leitura, Publicação e Recomendada)
     container.querySelectorAll('[data-ser-move]').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
-        const [bookId, dir, groupIdsRaw] = btn.dataset.serMove.split('||');
+        const [bookId, dir, groupIdsRaw, mode] = btn.dataset.serMove.split('||');
         const ids = groupIdsRaw.split(',').filter(Boolean);
         const idx = ids.indexOf(bookId);
         const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
         if (idx < 0 || swapIdx < 0 || swapIdx >= ids.length) return;
         const copy = [...ids];
         [copy[idx], copy[swapIdx]] = [copy[swapIdx], copy[idx]];
-        actions.reorderUniverseBooks(copy, null);
+        if (mode && mode !== 'reading' && actions.reorderSeriesBooks) {
+          actions.reorderSeriesBooks(copy, mode);
+        } else {
+          actions.reorderUniverseBooks(copy, null);
+        }
       });
     });
 
@@ -1107,6 +1144,24 @@ window.LibApp.ViewTools = (function () {
               ${isEditingMeta ? `
                 <form class="series-meta-editor" data-save-smeta-form="${M.escapeHtml(g.key)}" style="grid-template-columns:1fr 1fr">
                   <div class="form-group">
+                    <label class="form-label">Nome da saga</label>
+                    <input class="form-input" name="seriesName" required value="${M.escapeHtml(g.name)}" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Tipo da série</label>
+                    <select class="form-select" name="seriesType">
+                      ${M.SERIES_TYPES.filter(t => t.id !== 'standalone').map(t => `<option value="${t.id}" ${g.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Quantidade total de livros (volumes principais)</label>
+                    <input class="form-input" type="number" min="1" max="200" name="totalVolumes" placeholder="Ex.: 3, 5, 7..." value="${g.expectedTotal || ''}" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Universo compartilhado</label>
+                    <input class="form-input" name="universe" placeholder="Ex.: Cosmere, Grishaverse..." value="${M.escapeHtml(g.universe || '')}" />
+                  </div>
+                  <div class="form-group">
                     <label class="form-label">Status de lançamento da série</label>
                     <select class="form-select" name="releaseStatus">
                       ${M.SERIES_RELEASE_STATUSES.map(st => `<option value="${st.id}" ${g.releaseStatus === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
@@ -1125,7 +1180,7 @@ window.LibApp.ViewTools = (function () {
                   <div class="form-group" style="justify-content:center">
                     <label class="format-check-pill" style="margin-top:16px">
                       <input type="checkbox" name="applyToVolumes" checked />
-                      <span>Aplicar como padrão a todos os volumes desta saga</span>
+                      <span>Aplicar tipo de leitura a todos os volumes</span>
                     </label>
                   </div>
                   <div class="form-group span-2 smeta-partners-area ${seriesReadingMode === 'shared' ? '' : 'hidden'}">
@@ -1146,6 +1201,40 @@ window.LibApp.ViewTools = (function () {
                       <span>Saga abandonada (não pretendo continuar lendo)</span>
                     </label>
                   </div>
+                  ${g.books.length > 0 ? `
+                    <div class="form-group span-2">
+                      <label class="form-label" style="margin-bottom:6px">Volumes e Ordens dos Livros nesta Saga</label>
+                      <div class="series-volumes-editor">
+                        <table class="series-volumes-table">
+                          <thead>
+                            <tr>
+                              <th>Livro</th>
+                              <th>Vol.</th>
+                              <th>Leitura</th>
+                              <th>Publicação</th>
+                              <th>Recomendada</th>
+                              <th>Extra</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${g.slots.filter(s => s.book).map(s => {
+                              const b = s.book;
+                              return `
+                                <tr data-sedit-book-row="${b.id}">
+                                  <td class="svt-title">${M.escapeHtml(b.title)}</td>
+                                  <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="volumeNumber" value="${b.volumeNumber !== null && b.volumeNumber !== undefined ? b.volumeNumber : ''}" placeholder="1" /></td>
+                                  <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="readingOrder" value="${b.readingOrder !== null && b.readingOrder !== undefined ? b.readingOrder : ''}" placeholder="1" /></td>
+                                  <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="publicationOrder" value="${b.publicationOrder !== null && b.publicationOrder !== undefined ? b.publicationOrder : ''}" placeholder="1" /></td>
+                                  <td><input type="number" step="any" min="0" class="form-input svt-num" data-sedit-field="recommendedOrder" value="${b.recommendedOrder !== null && b.recommendedOrder !== undefined ? b.recommendedOrder : ''}" placeholder="1" /></td>
+                                  <td style="text-align:center"><input type="checkbox" data-sedit-field="isSeriesExtra" ${b.isSeriesExtra ? 'checked' : ''} /></td>
+                                </tr>
+                              `;
+                            }).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ` : ''}
                   <div class="form-group span-2" style="align-items:flex-end">
                     <button type="submit" class="btn btn-primary btn-sm">${icon('check', 14)} Salvar Configurações da Saga</button>
                   </div>
@@ -1229,10 +1318,10 @@ window.LibApp.ViewTools = (function () {
                             ${icon('check', 12)} Já adquiri!
                           </button>
                         ` : '<span></span>'}
-                        ${orderMode === 'reading' && existingSlotIds.length > 1 ? `
-                          <div style="display:inline-flex;gap:3px" title="Reordenar ordem de leitura (sincroniza com o perfil do autor)">
-                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${existingSlotIds.join(',')}" ${exIdx === 0 ? 'disabled' : ''}>${icon('arrowUp', 12)}</button>
-                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${existingSlotIds.join(',')}" ${exIdx === existingSlotIds.length - 1 ? 'disabled' : ''}>${icon('arrowDown', 12)}</button>
+                        ${existingSlotIds.length > 1 ? `
+                          <div style="display:inline-flex;gap:3px" title="Reordenar volumes neste modo de ordenação">
+                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${existingSlotIds.join(',')}||${orderMode}" ${exIdx === 0 ? 'disabled' : ''}>${icon('arrowUp', 12)}</button>
+                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${existingSlotIds.join(',')}||${orderMode}" ${exIdx === existingSlotIds.length - 1 ? 'disabled' : ''}>${icon('arrowDown', 12)}</button>
                           </div>
                         ` : ''}
                       </div>

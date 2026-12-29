@@ -699,22 +699,22 @@ window.LibApp.ModalBook = (function () {
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-vol">
                 <label class="form-label" for="f-volumeNumber">Volume / Total</label>
                 <div style="display:flex;gap:6px">
-                  <input class="form-input" style="width:52%" type="number" step="0.1" min="0" id="f-volumeNumber" name="volumeNumber" placeholder="Vol." value="${data.volumeNumber !== null ? data.volumeNumber : ''}" />
+                  <input class="form-input" style="width:52%" type="number" step="any" min="0" id="f-volumeNumber" name="volumeNumber" placeholder="Vol." value="${data.volumeNumber !== null ? data.volumeNumber : ''}" />
                   <input class="form-input" style="width:48%" type="number" min="1" id="f-seriesTotalVolumes" name="seriesTotalVolumes" placeholder="Total" value="${data.seriesTotalVolumes || ''}" />
                 </div>
               </div>
 
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-read">
                 <label class="form-label" for="f-readingOrder">Ordem de leitura</label>
-                <input class="form-input" type="number" step="0.1" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
+                <input class="form-input" type="number" step="any" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-pub">
                 <label class="form-label" for="f-publicationOrder">Ordem de publicação</label>
-                <input class="form-input" type="number" step="0.1" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
+                <input class="form-input" type="number" step="any" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-rec">
                 <label class="form-label" for="f-recommendedOrder">Ordem recomendada</label>
-                <input class="form-input" type="number" step="0.1" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
+                <input class="form-input" type="number" step="any" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
               </div>
 
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-flag">

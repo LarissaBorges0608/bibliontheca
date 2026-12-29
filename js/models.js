@@ -620,10 +620,19 @@ window.LibApp.Models = (function () {
 
     const result = [];
     map.forEach(entry => {
+      const meta = metaMap[entry.key] || { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false };
+      if (meta.type && meta.type !== 'standalone') entry.type = meta.type;
+      if (meta.universe !== undefined && meta.universe !== '') entry.universe = meta.universe;
+
       const mainVols = entry.books.filter(b => Number.isInteger(Number(b.volumeNumber)) && Number(b.volumeNumber) >= 1);
       const maxMainVol = mainVols.reduce((acc, b) => Math.max(acc, Number(b.volumeNumber) || 0), 0);
       const typeDefault = (SERIES_TYPES.find(t => t.id === entry.type) || {}).defaultTotal || 0;
-      const expectedTotal = Math.max(entry.totalVolumes || 0, typeDefault, maxMainVol);
+      const metaTotal = meta.totalVolumes !== undefined && meta.totalVolumes !== null && Number(meta.totalVolumes) > 0
+        ? Number(meta.totalVolumes)
+        : 0;
+      const expectedTotal = metaTotal > 0
+        ? Math.max(metaTotal, maxMainVol)
+        : Math.max(entry.totalVolumes || 0, typeDefault, maxMainVol);
 
       // Build combined slots: existing books (including decimal extras like 0.5 / 1.5) + missing integer main volumes
       const slots = [];
@@ -663,8 +672,6 @@ window.LibApp.Models = (function () {
       const extrasCount = entry.books.filter(b => Boolean(b.isSeriesExtra) || (b.volumeNumber && !Number.isInteger(Number(b.volumeNumber)))).length;
       const totalDenominator = Math.max(expectedTotal, entry.books.length);
       const missingCount = Math.max(0, expectedTotal - ownedMainCount);
-
-      const meta = metaMap[entry.key] || { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false };
 
       result.push({
         ...entry,

@@ -431,6 +431,23 @@ window.LibApp.App = (function () {
           showToast(`"${bookPayload.title}" adicionado à biblioteca!`);
         }
       }
+      // Sincroniza quantidade total de volumes da saga quando preenchida na ficha do livro
+      if (bookPayload.seriesName && bookPayload.seriesType !== 'standalone' && bookPayload.seriesTotalVolumes) {
+        const sKey = bookPayload.seriesName.trim().toLowerCase();
+        const nextTotal = Number(bookPayload.seriesTotalVolumes);
+        if (nextTotal > 0) {
+          state.seriesMeta = {
+            ...state.seriesMeta,
+            [sKey]: { ...(state.seriesMeta[sKey] || {}), totalVolumes: nextTotal, type: bookPayload.seriesType }
+          };
+          Storage.saveSeriesMeta(state.seriesMeta);
+          state.books = state.books.map(b =>
+            b.seriesName && b.seriesName.trim().toLowerCase() === sKey
+              ? { ...b, seriesTotalVolumes: nextTotal, seriesType: bookPayload.seriesType }
+              : b
+          );
+        }
+      }
       Storage.saveBooks(state.books);
       renderActiveView();
     },
@@ -548,11 +565,43 @@ window.LibApp.App = (function () {
       showToast(nextAbandoned ? 'Saga marcada como abandonada.' : 'Saga retomada!');
     },
 
-    updateSeriesMeta(seriesKey, metaPatch, applyToVolumes, newlyCreatedPartners) {
-      state.seriesMeta = {
-        ...state.seriesMeta,
-        [seriesKey]: { ...(state.seriesMeta[seriesKey] || {}), ...metaPatch }
-      };
+    reorderSeriesBooks(orderedIds, orderMode) {
+      const mode = orderMode || 'reading';
+      if (mode === 'reading') {
+        actions.reorderUniverseBooks(orderedIds, null);
+        return;
+      }
+      const field = mode === 'publication' ? 'publicationOrder' : 'recommendedOrder';
+      const existingMap = new Map(state.books.map(b => [b.id, b]));
+      const assigned = new Map();
+      let cursor = 0;
+      orderedIds.forEach((id, idx) => {
+        const b = existingMap.get(id);
+        if (!b) return;
+        if (b.isSeriesExtra && idx === 0) cursor = 0.5;
+        else if (b.isSeriesExtra) cursor = Number((cursor + 0.5).toFixed(1));
+        else cursor = Math.floor(cursor) + 1;
+        assigned.set(id, cursor > 0 ? cursor : idx + 1);
+      });
+      state.books = state.books.map(b =>
+        assigned.has(b.id) ? { ...b, [field]: assigned.get(b.id) } : b
+      );
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      showToast(mode === 'publication' ? 'Ordem de publicação atualizada!' : 'Ordem recomendada atualizada!');
+    },
+
+    updateSeriesMeta(seriesKey, metaPatch, applyToVolumes, newlyCreatedPartners, bookEdits) {
+      const oldKey = String(seriesKey || '').trim().toLowerCase();
+      const renamedName = metaPatch.newName ? String(metaPatch.newName).trim() : '';
+      const targetKey = renamedName ? renamedName.toLowerCase() : oldKey;
+
+      const nextMetaMap = { ...state.seriesMeta };
+      const mergedEntry = { ...(nextMetaMap[oldKey] || {}), ...(nextMetaMap[targetKey] || {}), ...metaPatch };
+      delete mergedEntry.newName;
+      if (targetKey !== oldKey) delete nextMetaMap[oldKey];
+      nextMetaMap[targetKey] = mergedEntry;
+      state.seriesMeta = nextMetaMap;
       Storage.saveSeriesMeta(state.seriesMeta);
 
       const allNewPartners = [...(newlyCreatedPartners || []), ...(metaPatch.readingPartners || [])].filter(Boolean);
@@ -568,20 +617,41 @@ window.LibApp.App = (function () {
         Storage.saveReadingPartners(state.readingPartners);
       }
 
-      if (applyToVolumes) {
-        state.books = state.books.map(b => {
-          if (!b.seriesName || b.seriesName.trim().toLowerCase() !== seriesKey) return b;
-          return {
-            ...b,
-            readingMode: metaPatch.readingMode === 'shared' ? 'shared' : 'individual',
-            readingPartners: metaPatch.readingMode === 'shared' ? [...(metaPatch.readingPartners || [])] : []
-          };
-        });
-        Storage.saveBooks(state.books);
-      }
+      const bookEditMap = new Map((Array.isArray(bookEdits) ? bookEdits : []).map(e => [e.id, e]));
+      let booksChanged = false;
+      state.books = state.books.map(b => {
+        const belongsToSeries = b.seriesName && b.seriesName.trim().toLowerCase() === oldKey;
+        const edit = bookEditMap.get(b.id);
+        if (!belongsToSeries && !edit) return b;
+        booksChanged = true;
+        const updated = { ...b };
+        if (belongsToSeries) {
+          if (renamedName) updated.seriesName = renamedName;
+          if (metaPatch.type && metaPatch.type !== 'standalone') updated.seriesType = metaPatch.type;
+          if (metaPatch.totalVolumes !== undefined && metaPatch.totalVolumes !== null && Number(metaPatch.totalVolumes) > 0) {
+            updated.seriesTotalVolumes = Number(metaPatch.totalVolumes);
+          }
+          if (metaPatch.universe !== undefined) {
+            updated.universe = String(metaPatch.universe || '').trim();
+          }
+          if (applyToVolumes) {
+            updated.readingMode = metaPatch.readingMode === 'shared' ? 'shared' : 'individual';
+            updated.readingPartners = metaPatch.readingMode === 'shared' ? [...(metaPatch.readingPartners || [])] : [];
+          }
+        }
+        if (edit) {
+          if (edit.volumeNumber !== undefined) updated.volumeNumber = edit.volumeNumber;
+          if (edit.readingOrder !== undefined) updated.readingOrder = edit.readingOrder;
+          if (edit.publicationOrder !== undefined) updated.publicationOrder = edit.publicationOrder;
+          if (edit.recommendedOrder !== undefined) updated.recommendedOrder = edit.recommendedOrder;
+          if (edit.isSeriesExtra !== undefined) updated.isSeriesExtra = Boolean(edit.isSeriesExtra);
+        }
+        return updated;
+      });
+      if (booksChanged) Storage.saveBooks(state.books);
 
       renderActiveView();
-      showToast(applyToVolumes ? 'Configurações da saga aplicadas a todos os volumes!' : 'Configurações da saga salvas!');
+      showToast('Configurações da saga salvas!');
     },
 
     // ---- Gerenciamento de Clubes & Parceiros de Leitura ----

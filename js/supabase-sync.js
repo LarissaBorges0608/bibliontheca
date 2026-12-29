@@ -391,8 +391,15 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       wishlistDesiredFormat: b.wishlistDesiredFormat || '',
       declutterPrice: b.declutterPrice ?? '',
       declutterTradeReserved: Boolean(b.declutterTradeReserved),
-      seriesTotal: b.seriesTotal ?? '',
-      readingOrder: b.readingOrder ?? '',
+      seriesTotalVolumes: b.seriesTotalVolumes ?? null,
+      readingOrder: b.readingOrder ?? null,
+      publicationOrder: b.publicationOrder ?? null,
+      recommendedOrder: b.recommendedOrder ?? null,
+      isSeriesExtra: Boolean(b.isSeriesExtra),
+      extraLabel: b.extraLabel || '',
+      universe: b.universe || '',
+      amazonUrl: b.amazonUrl || '',
+      synopsis: b.synopsis || '',
       createdAt: b.createdAt || ''
     };
 

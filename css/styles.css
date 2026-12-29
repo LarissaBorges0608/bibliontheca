@@ -6240,3 +6240,47 @@ h1, h2, h3 {
   font-size: 0.8rem;
   text-align: center;
 }
+
+.series-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.series-edit-pencil {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(197, 160, 89, 0.36);
+  background: rgba(197, 160, 89, 0.08);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.16s ease;
+}
+.series-edit-pencil:hover,
+.series-edit-pencil.active {
+  background: var(--accent);
+  color: #12100E;
+  border-color: var(--accent);
+}
+
+.detail-inline-pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 160, 89, 0.32);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+.detail-inline-pencil:hover {
+  background: var(--accent);
+  color: #12100E;
+}

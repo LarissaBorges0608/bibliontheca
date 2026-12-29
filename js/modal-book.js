@@ -120,7 +120,12 @@ window.LibApp.ModalBook = (function () {
             <div class="detail-field-val">${M.escapeHtml(book.genre || '—')}</div>
           </div>
           <div class="detail-field">
-            <div class="detail-field-label">Série / Coleção</div>
+            <div class="detail-field-label" style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <span>Série / Coleção</span>
+              <button type="button" class="detail-inline-pencil" id="detail-edit-series-btn" title="Editar informações da série/saga" aria-label="Editar série/saga">
+                ${icon('edit', 13)}
+              </button>
+            </div>
             <div class="detail-field-val">${seriesText}</div>
           </div>
           ${book.universe ? `
@@ -268,6 +273,16 @@ window.LibApp.ModalBook = (function () {
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#detail-close-footer').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#detail-edit-btn').addEventListener('click', () => actions.openEditBook(book.id));
+    const editSeriesInlineBtn = dialogEl.querySelector('#detail-edit-series-btn');
+    if (editSeriesInlineBtn) {
+      editSeriesInlineBtn.addEventListener('click', () => {
+        actions.openEditBook(book.id);
+        setTimeout(() => {
+          const sec = document.getElementById('form-section-series');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 40);
+      });
+    }
     dialogEl.querySelector('#detail-toggle-fav').addEventListener('click', () => {
       actions.updateBook(book.id, { favorite: !book.favorite }, true);
     });
@@ -682,7 +697,7 @@ window.LibApp.ModalBook = (function () {
           </div>
 
           <!-- 6. Sagas, Universos e Coleções -->
-          <div class="form-section">
+          <div class="form-section" id="form-section-series">
             <div class="form-section-title">${icon('layers', 16)} Sagas, Universos e Coleções</div>
             <div class="form-grid form-grid-3">
               <div class="form-group">

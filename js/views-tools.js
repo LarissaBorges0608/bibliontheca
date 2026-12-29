@@ -1043,8 +1043,15 @@ window.LibApp.ViewTools = (function () {
     // Card & Slot Clicks
     container.querySelectorAll('[data-open-book]').forEach(el => {
       el.addEventListener('click', e => {
-        if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]') || e.target.closest('[data-unlink-partner-book]')) return;
+        if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]') || e.target.closest('[data-unlink-partner-book]') || e.target.closest('[data-edit-book-direct]')) return;
         actions.openBookDetail(el.dataset.openBook);
+      });
+    });
+
+    container.querySelectorAll('[data-edit-book-direct]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.openEditBook(btn.dataset.editBookDirect);
       });
     });
 
@@ -1113,7 +1120,16 @@ window.LibApp.ViewTools = (function () {
                     ${seriesSharedBadge ? `<span class="badge badge-shared" title="Participantes: ${M.escapeHtml(seriesPartners.join(', '))}">${icon('users', 11)} ${M.escapeHtml(seriesSharedBadge)}</span>` : ''}
                     ${g.universe ? `<span class="badge" style="background:var(--bg-hover);color:var(--text-secondary)">${icon('sparkles', 11)} Universo: ${M.escapeHtml(g.universe)}</span>` : ''}
                   </div>
-                  <h2 style="font-size:1.35rem">${M.escapeHtml(g.name)}</h2>
+                  <div class="series-title-row">
+                    <h2 style="font-size:1.35rem;margin:0">${M.escapeHtml(g.name)}</h2>
+                    <button type="button"
+                            class="icon-btn series-edit-pencil ${isEditingMeta ? 'active' : ''}"
+                            data-edit-smeta="${M.escapeHtml(g.key)}"
+                            title="${isEditingMeta ? 'Fechar edição da saga' : 'Editar informações da saga (nome, total de livros, ordem...)'}"
+                            aria-label="Editar informações da saga">
+                      ${icon('edit', 15)}
+                    </button>
+                  </div>
                   <div class="text-secondary" style="font-size:0.88rem">
                     ${g.author ? `<button type="button" class="link-inline-btn" data-ser-open-author="${M.escapeHtml(g.author)}">${M.escapeHtml(g.author)}</button>` : ''}
                     ${g.genre ? ` • ${M.escapeHtml(g.genre)}` : ''}${g.extrasCount ? ` • +${g.extrasCount} extra(s)/novela(s)` : ''}
@@ -1128,9 +1144,6 @@ window.LibApp.ViewTools = (function () {
                         : `<span class="badge badge-unread">Falta${g.missingCount === 1 ? '' : 'm'} ${g.missingCount} vol. principal</span>`)}
                     <button type="button" class="btn btn-secondary btn-xs" data-toggle-series-abandoned="${M.escapeHtml(g.key)}">
                       ${g.abandoned ? `${icon('rotateCcw', 12)} Retomar saga` : `${icon('x', 12)} Abandonar saga`}
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-xs" data-edit-smeta="${M.escapeHtml(g.key)}">
-                      ${icon('edit', 12)} Configurar saga
                     </button>
                   </div>
                   <div class="segmented-group" style="padding:2px">
@@ -1318,12 +1331,15 @@ window.LibApp.ViewTools = (function () {
                             ${icon('check', 12)} Já adquiri!
                           </button>
                         ` : '<span></span>'}
-                        ${existingSlotIds.length > 1 ? `
-                          <div style="display:inline-flex;gap:3px" title="Reordenar volumes neste modo de ordenação">
-                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${existingSlotIds.join(',')}||${orderMode}" ${exIdx === 0 ? 'disabled' : ''}>${icon('arrowUp', 12)}</button>
-                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${existingSlotIds.join(',')}||${orderMode}" ${exIdx === existingSlotIds.length - 1 ? 'disabled' : ''}>${icon('arrowDown', 12)}</button>
-                          </div>
-                        ` : ''}
+                        <div style="display:inline-flex;gap:3px;align-items:center">
+                          <button type="button" class="icon-btn uorder-arrow-btn" data-edit-book-direct="${b.id}" title="Editar livro, volume e ordem" aria-label="Editar livro">
+                            ${icon('edit', 12)}
+                          </button>
+                          ${existingSlotIds.length > 1 ? `
+                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||up||${existingSlotIds.join(',')}||${orderMode}" ${exIdx === 0 ? 'disabled' : ''} title="Mover para cima">${icon('arrowUp', 12)}</button>
+                            <button type="button" class="icon-btn uorder-arrow-btn" data-ser-move="${b.id}||down||${existingSlotIds.join(',')}||${orderMode}" ${exIdx === existingSlotIds.length - 1 ? 'disabled' : ''} title="Mover para baixo">${icon('arrowDown', 12)}</button>
+                          ` : ''}
+                        </div>
                       </div>
                     </div>
                   `;

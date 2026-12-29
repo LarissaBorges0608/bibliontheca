@@ -870,8 +870,8 @@ window.LibApp.App = (function () {
   function hydrateStaticIcons() {
     const logoDesk = document.getElementById('brand-logo-icon');
     const logoMob = document.getElementById('brand-logo-mobile');
-    if (logoDesk) logoDesk.innerHTML = icon('bookOpen', 21);
-    if (logoMob) logoMob.innerHTML = icon('bookOpen', 17);
+    if (logoDesk) logoDesk.innerHTML = window.LibApp.Icons.brandEmblem(42, 'desk');
+    if (logoMob) logoMob.innerHTML = window.LibApp.Icons.brandEmblem(34, 'mob');
 
     document.querySelectorAll('[data-icon]').forEach(el => {
       const name = el.dataset.icon;

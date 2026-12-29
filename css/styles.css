@@ -156,19 +156,25 @@ h1, h2, h3 {
 }
 
 .brand-logo, .brand-logo-sm {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
-  color: #fff;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(154, 52, 18, 0.28);
+  box-shadow: 0 3px 12px rgba(18, 16, 14, 0.28);
   flex-shrink: 0;
+  overflow: hidden;
 }
 
-.brand-logo-sm { width: 32px; height: 32px; border-radius: 9px; }
+.brand-logo-sm { width: 34px; height: 34px; }
+
+.brand-emblem-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
 .brand-text { display: flex; flex-direction: column; }
 .brand-name {

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Bibliotheca">
+  <defs>
+    <radialGradient id="daBg" cx="38%" cy="32%" r="70%">
+      <stop offset="0%" stop-color="#221b16" />
+      <stop offset="100%" stop-color="#12100E" />
+    </radialGradient>
+    <linearGradient id="lampGlow" x1="23" y1="26" x2="34" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E8CB8B" stop-opacity="0.34" />
+      <stop offset="65%" stop-color="#C5A059" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#C5A059" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fundo circular mogno/carvão profundo -->
+  <circle cx="32" cy="32" r="30.8" fill="url(#daBg)" />
+
+  <!-- Moldura circular dupla concêntrica + detalhes sutis de gravura -->
+  <circle cx="32" cy="32" r="29" fill="none" stroke="#C5A059" stroke-width="1.35" />
+  <circle cx="32" cy="32" r="26.2" fill="none" stroke="#C5A059" stroke-opacity="0.55" stroke-width="0.75" />
+  <g fill="#C5A059" opacity="0.8">
+    <circle cx="32" cy="4.4" r="0.95" />
+    <circle cx="32" cy="59.6" r="0.95" />
+    <circle cx="4.4" cy="32" r="0.95" />
+    <circle cx="59.6" cy="32" r="0.95" />
+  </g>
+
+  <!-- Feixe de luz suave do abajur sobre os livros -->
+  <path d="M16.5 26.8 L32.2 26.8 L38.5 47.8 L15.5 47.8 Z" fill="url(#lampGlow)" />
+
+  <!-- Linha de apoio clássica -->
+  <line x1="13.5" y1="48.5" x2="50.5" y2="48.5" stroke="#C5A059" stroke-opacity="0.5" stroke-width="0.95" stroke-linecap="round" />
+
+  <!-- Abajur clássico de biblioteca/banqueiro -->
+  <g fill="none" stroke="#C5A059" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="24" cy="16.4" r="1.15" fill="#C5A059" stroke="none" />
+    <path d="M24 17.4v1.4" stroke-width="1.15" />
+    <path d="M15.2 26.8 C15.8 21.5 19.3 18.8 24 18.8 C28.7 18.8 32.2 21.5 32.8 26.8 Z" fill="#1D1712" stroke-width="1.45" />
+    <path d="M18.3 25.2 C19.1 22.1 21.2 20.6 24 20.6" stroke="#E5C887" stroke-opacity="0.65" stroke-width="0.8" />
+    <line x1="14.5" y1="26.8" x2="33.5" y2="26.8" stroke-width="1.45" />
+    <line x1="27.2" y1="26.8" x2="27.2" y2="31.2" stroke-width="0.85" stroke-opacity="0.85" />
+    <circle cx="27.2" cy="32" r="0.95" fill="#C5A059" stroke="none" />
+    <path d="M22.2 26.8 L22.2 44.2" stroke-width="1.45" />
+    <path d="M20.6 35.2 Q22.2 33.8 23.8 35.2" stroke-width="1" />
+    <path d="M18.2 45.6 C18.8 44.4 20.2 44 22.2 44 C24.2 44 25.6 44.4 26.2 45.6" stroke-width="1.25" />
+    <path d="M16.2 48.2 L28.2 48.2 L27 45.8 L17.4 45.8 Z" fill="#1A1511" stroke-width="1.35" />
+  </g>
+
+  <!-- Pilha de 3 livros de capa dura -->
+  <g fill="none" stroke="#C5A059" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 43.4 H48.8 V48.1 H30 C28.8 48.1 28.4 47.1 28.4 45.75 C28.4 44.4 28.8 43.4 30 43.4 Z" fill="#191410" stroke-width="1.3" />
+    <line x1="31.8" y1="43.8" x2="31.8" y2="47.7" stroke-width="0.85" stroke-opacity="0.7" />
+    <line x1="34" y1="45.8" x2="47.2" y2="45.8" stroke-width="0.75" stroke-opacity="0.55" />
+
+    <path d="M31.6 38.6 H48 V43.3 H31.6 C30.4 43.3 30 42.3 30 40.95 C30 39.6 30.4 38.6 31.6 38.6 Z" fill="#1D1712" stroke-width="1.3" />
+    <line x1="33.4" y1="39" x2="33.4" y2="42.9" stroke-width="0.85" stroke-opacity="0.7" />
+    <line x1="35.6" y1="41" x2="46.4" y2="41" stroke-width="0.75" stroke-opacity="0.55" />
+
+    <path d="M30.4 33.9 H46.8 V38.5 H30.4 C29.3 38.5 28.9 37.5 28.9 36.2 C28.9 34.9 29.3 33.9 30.4 33.9 Z" fill="#191410" stroke-width="1.3" />
+    <line x1="32.2" y1="34.3" x2="32.2" y2="38.1" stroke-width="0.85" stroke-opacity="0.7" />
+    <line x1="34.4" y1="36.2" x2="45.2" y2="36.2" stroke-width="0.75" stroke-opacity="0.55" />
+  </g>
+
+  <!-- Chave antiga ornamentada pousada sobre o livro do topo -->
+  <g fill="none" stroke="#E2C27D" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="33.4" cy="30.2" r="2.35" stroke-width="1.25" />
+    <circle cx="33.4" cy="30.2" r="0.8" fill="#E2C27D" stroke="none" />
+    <line x1="35.8" y1="30.2" x2="45.8" y2="30.2" stroke-width="1.3" />
+    <line x1="37.4" y1="29" x2="37.4" y2="31.4" stroke-width="1" />
+    <path d="M42.6 30.2 V32.6 M45 30.2 V32.8 M42.6 31.8 H45" stroke-width="1.15" />
+  </g>
+</svg>

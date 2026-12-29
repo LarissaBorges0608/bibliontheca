@@ -1,12 +1,13 @@
 /* ============================================================
-   ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
+   BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229q';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229r';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './favicon.svg',
+  './favicon.svg?v=2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -17,12 +18,12 @@ const CORE_ASSETS = [
   './vendor/countries-110m.js',
   './vendor/supabase.min.js',
   './js/icons.js?v=20261229g',
-  './js/models.js?v=20261229p',
+  './js/models.js?v=20261229r',
   './js/challenges-bank.js?v=20261228b',
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20261228b',
-  './js/supabase-sync.js?v=20261229m',
-  './js/storage.js?v=20261229f',
+  './js/supabase-sync.js?v=20261229r',
+  './js/storage.js?v=20261229r',
   './js/amazon-import.js?v=20261229k',
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229g',
@@ -30,7 +31,7 @@ const CORE_ASSETS = [
   './js/world-map.js?v=20261229q',
   './js/raffle-jar.js?v=20261229',
   './js/views-home.js?v=20261229h',
-  './js/views-catalog.js?v=20261229h',
+  './js/views-catalog.js?v=20261229r',
   './js/views-tools.js?v=20261229p',
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229',
@@ -41,7 +42,7 @@ const CORE_ASSETS = [
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229q'
+  './js/app.js?v=20261229r'
 ];
 
 self.addEventListener('install', event => {
@@ -79,6 +80,10 @@ self.addEventListener('fetch', event => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then(cached => cached || caches.match('./index.html')))
+      .catch(() => caches.match(req).then(cached => {
+        if (cached) return cached;
+        if (req.mode === 'navigate') return caches.match('./index.html');
+        return new Response('', { status: 503, statusText: 'Offline' });
+      }))
   );
 });

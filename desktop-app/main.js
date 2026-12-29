@@ -16,7 +16,42 @@ protocol.registerSchemesAsPrivileged([
   }
 ]);
 
-const WWW_ROOT = path.join(__dirname, 'www');
+const WWW_ROOT = path.resolve(__dirname, 'www');
+
+function isSafeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function resolveWwwFile(pathname) {
+  let decoded = '';
+  try {
+    decoded = decodeURIComponent(pathname || '/index.html');
+  } catch {
+    return null;
+  }
+  let relPath = decoded.replace(/^\/+/, '');
+  if (!relPath || relPath.endsWith('/')) relPath += 'index.html';
+
+  const targetPath = path.resolve(WWW_ROOT, relPath);
+  const relFromRoot = path.relative(WWW_ROOT, targetPath);
+  if (relFromRoot.startsWith('..') || path.isAbsolute(relFromRoot)) {
+    return null;
+  }
+  try {
+    if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+      return targetPath;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 function createMainWindow() {
   const iconPath = path.join(__dirname, 'build', 'icon.ico');
@@ -40,17 +75,18 @@ function createMainWindow() {
   Menu.setApplicationMenu(null);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
+    if (isSafeExternalUrl(url)) {
       shell.openExternal(url);
-      return { action: 'deny' };
     }
-    return { action: 'allow' };
+    return { action: 'deny' };
   });
 
   win.webContents.on('will-navigate', (event, url) => {
     if (url && !url.startsWith('bibliontheca://')) {
       event.preventDefault();
-      shell.openExternal(url);
+      if (isSafeExternalUrl(url)) {
+        shell.openExternal(url);
+      }
     }
   });
 
@@ -60,14 +96,9 @@ function createMainWindow() {
 app.whenReady().then(() => {
   protocol.handle('bibliontheca', request => {
     const parsed = new URL(request.url);
-    let relPath = decodeURIComponent(parsed.pathname || '/index.html').replace(/^\/+/, '');
-    if (!relPath || relPath.endsWith('/')) relPath += 'index.html';
-
-    const targetPath = path.normalize(path.join(WWW_ROOT, relPath));
-    if (!targetPath.startsWith(WWW_ROOT) || !fs.existsSync(targetPath)) {
-      return net.fetch(pathToFileURL(path.join(WWW_ROOT, 'index.html')).toString());
-    }
-    return net.fetch(pathToFileURL(targetPath).toString());
+    const resolved = resolveWwwFile(parsed.pathname);
+    const finalPath = resolved || path.join(WWW_ROOT, 'index.html');
+    return net.fetch(pathToFileURL(finalPath).toString());
   });
 
   createMainWindow();

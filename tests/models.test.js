@@ -1,0 +1,109 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadAppModules } = require('./helpers/load-app');
+
+function loadModels() {
+  const { LibApp } = loadAppModules(['js/icons.js', 'js/models.js']);
+  return LibApp.Models;
+}
+
+test('Models.normalizeBook normaliza formatos legados, meias estrelas e condição física', () => {
+  const M = loadModels();
+
+  const physical = M.normalizeBook({
+    title: '  O Nome do Vento  ',
+    author: ' Patrick Rothfuss ',
+    formats: ['physical_paperback', 'digital_kindle', 'physical_hardcover'],
+    rating: 4.6,
+    arrivalCondition: 'like_new'
+  });
+
+  assert.equal(physical.title, 'O Nome do Vento');
+  assert.equal(physical.author, 'Patrick Rothfuss');
+  assert.deepEqual([...physical.formats], ['physical', 'ebook']);
+  assert.equal(physical.rating, 4.5);
+  assert.equal(physical.arrivalCondition, 'like_new');
+
+  const digitalOnly = M.normalizeBook({
+    title: 'Duna',
+    author: 'Frank Herbert',
+    formats: ['digital_epub'],
+    arrivalCondition: 'new'
+  });
+
+  assert.deepEqual([...digitalOnly.formats], ['ebook']);
+  assert.equal(digitalOnly.arrivalCondition, '');
+});
+
+test('Models.exportToCSV e importFromCSV preservam campos com quebras de linha e aspas', () => {
+  const M = loadModels();
+  const original = [
+    M.normalizeBook({
+      id: 'bk_1',
+      title: 'Torto Arado',
+      author: 'Itamar Vieira Junior',
+      status: 'read',
+      formats: ['physical', 'ebook'],
+      pages: 264,
+      rating: 5,
+      favorite: true,
+      synopsis: 'Linha 1 com "aspas", vírgula e ponto;vírgula.\nLinha 2 da sinopse.',
+      notes: 'Nota 1\nNota 2 com "citação"',
+      tags: ['nacional', 'favorito'],
+      collections: ['Estante BR']
+    }),
+    M.normalizeBook({
+      id: 'bk_2',
+      title: 'A Hora da Estrela',
+      author: 'Clarice Lispector',
+      status: 'unread',
+      formats: ['physical'],
+      pages: 88
+    })
+  ];
+
+  const csv = M.exportToCSV(original);
+  const imported = M.importFromCSV(csv);
+
+  assert.equal(imported.length, 2);
+  assert.equal(imported[0].id, 'bk_1');
+  assert.equal(imported[0].title, 'Torto Arado');
+  assert.equal(imported[0].synopsis, original[0].synopsis);
+  assert.equal(imported[0].notes, original[0].notes);
+  assert.deepEqual([...imported[0].formats], ['physical', 'ebook']);
+  assert.deepEqual([...imported[0].tags], ['nacional', 'favorito']);
+  assert.equal(imported[0].favorite, true);
+  assert.equal(imported[1].title, 'A Hora da Estrela');
+});
+
+test('Models.evaluateRaffleEligibility bloqueia continuações sem volume anterior lido', () => {
+  const M = loadModels();
+  const books = [
+    M.normalizeBook({ id: 'v1', title: 'Livro 1', status: 'unread', seriesType: 'trilogy', seriesName: 'Mistborn', volumeNumber: 1 }),
+    M.normalizeBook({ id: 'v2', title: 'Livro 2', status: 'unread', seriesType: 'trilogy', seriesName: 'Mistborn', volumeNumber: 2 }),
+    M.normalizeBook({ id: 'v15', title: 'Novela 1.5', status: 'unread', seriesType: 'trilogy', seriesName: 'Mistborn', volumeNumber: 1.5 }),
+    M.normalizeBook({ id: 's1', title: 'Avulso', status: 'unread', seriesType: 'standalone' })
+  ];
+
+  const res1 = M.evaluateRaffleEligibility(books);
+  assert.deepEqual([...res1.eligible.map(b => b.id)].sort(), ['s1', 'v1']);
+  assert.deepEqual([...res1.excluded.map(e => e.book.id)].sort(), ['v15', 'v2']);
+
+  books[0].status = 'read';
+  const res2 = M.evaluateRaffleEligibility(books);
+  assert.deepEqual([...res2.eligible.map(b => b.id)].sort(), ['s1', 'v15', 'v2']);
+  assert.equal(res2.excluded.length, 0);
+});
+
+test('Models.findPotentialDuplicates detecta títulos equivalentes sem acento e respeita excludeBookId', () => {
+  const M = loadModels();
+  const books = [
+    M.normalizeBook({ id: 'a', title: 'A Memória da Água', author: 'Emmi Itäranta' }),
+    M.normalizeBook({ id: 'b', title: 'Cem Anos de Solidão', author: 'Gabriel García Márquez' })
+  ];
+
+  assert.equal(M.findPotentialDuplicates('a memoria da agua', books).length, 1);
+  assert.equal(M.findPotentialDuplicates('A Memória da Água', books, 'a').length, 0);
+});

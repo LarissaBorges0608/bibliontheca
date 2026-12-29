@@ -1017,42 +1017,81 @@ window.LibApp.Models = (function () {
     return '\uFEFF' + [header, ...rows].join('\r\n');
   }
 
-  function parseCSVLine(line) {
-    const res = [];
-    let cur = '';
+  function parseCSVRows(rawText) {
+    const text = String(rawText || '').replace(/^\uFEFF/, '');
+    if (!text.trim()) return [];
+    // Detecta delimitador na primeira linha fora de aspas (vírgula ou ponto e vírgula)
+    let firstHeader = '';
+    let inQ = false;
+    for (let i = 0; i < Math.min(text.length, 4000); i++) {
+      const c = text[i];
+      if (c === '"') inQ = !inQ;
+      else if ((c === '\n' || c === '\r') && !inQ) break;
+      else if (!inQ) firstHeader += c;
+    }
+    const delim = (firstHeader.match(/;/g) || []).length > (firstHeader.match(/,/g) || []).length ? ';' : ',';
+
+    const rows = [];
+    let row = [];
+    let field = '';
     let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
       if (inQuotes) {
-        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-        else if (ch === '"') inQuotes = false;
-        else cur += ch;
+        if (ch === '"' && next === '"') {
+          field += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          field += ch;
+        }
       } else {
-        if (ch === '"') inQuotes = true;
-        else if (ch === ',') { res.push(cur); cur = ''; }
-        else cur += ch;
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === delim) {
+          row.push(field);
+          field = '';
+        } else if (ch === '\r' && next === '\n') {
+          row.push(field);
+          if (row.some(c => c.trim() !== '')) rows.push(row);
+          row = [];
+          field = '';
+          i++;
+        } else if (ch === '\n' || ch === '\r') {
+          row.push(field);
+          if (row.some(c => c.trim() !== '')) rows.push(row);
+          row = [];
+          field = '';
+        } else {
+          field += ch;
+        }
       }
     }
-    res.push(cur);
-    return res;
+    if (field.length > 0 || row.length > 0) {
+      row.push(field);
+      if (row.some(c => c.trim() !== '')) rows.push(row);
+    }
+    return rows;
   }
 
   function importFromCSV(csvText) {
-    const clean = csvText.replace(/^\uFEFF/, '').trim();
-    const lines = clean.split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) throw new Error('Arquivo CSV vazio ou inválido.');
-    const headers = parseCSVLine(lines[0]).map(h => h.trim());
+    const matrix = parseCSVRows(csvText);
+    if (matrix.length < 2) throw new Error('Arquivo CSV vazio ou inválido.');
+    const headers = matrix[0].map(h => h.trim());
     const books = [];
 
-    for (let i = 1; i < lines.length; i++) {
-      const cols = parseCSVLine(lines[i]);
+    for (let i = 1; i < matrix.length; i++) {
+      const cols = matrix[i];
       const obj = {};
       headers.forEach((h, idx) => { obj[h] = cols[idx] !== undefined ? cols[idx] : ''; });
-      if (!obj.title) continue;
+      if (!obj.title || !obj.title.trim()) continue;
       books.push(normalizeBook({
         ...obj,
         id: obj.id || generateId(),
-        formats: obj.formats ? obj.formats.split('|').filter(Boolean) : ['physical_paperback'],
+        formats: obj.formats ? obj.formats.split('|').filter(Boolean) : ['physical'],
         tags: obj.tags ? obj.tags.split('|').filter(Boolean) : [],
         collections: obj.collections ? obj.collections.split('|').filter(Boolean) : [],
         readingPartners: obj.readingPartners ? obj.readingPartners.split('|').filter(Boolean) : [],

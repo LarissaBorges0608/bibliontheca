@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Bibliontheca — Gerenciador de Biblioteca Pessoal, Estante Visual, Desafios e Sincronização Supabase",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1"
   }

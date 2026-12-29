@@ -56,7 +56,7 @@ window.LibApp.ViewStats = (function () {
   }
 
   function render(container, state, actions) {
-    // Exclui Wishlist e Histórico ("Já foram meus") das métricas do acervo atual!
+    // Exclui Wishlist e Quero Ler das métricas do acervo atual!
     const allOwned = state.books.filter(M.isOwned);
     const physicalOwned = allOwned.filter(M.isPhysicalBook);
     const digitalOwned = allOwned.filter(M.isDigitalAudioBook);
@@ -74,7 +74,6 @@ window.LibApp.ViewStats = (function () {
       ? physicalOwned
       : (statsSpace === 'digital' ? digitalOwned : allOwned);
 
-    const formerCount = state.books.filter(M.isFormer).length;
     const totalTitles = owned.length;
     const totalCopies = owned.reduce((sum, b) => sum + ((b.formats || []).length || 1), 0);
     const readBooks = owned.filter(b => b.status === 'read');
@@ -200,7 +199,6 @@ window.LibApp.ViewStats = (function () {
             <h1 class="page-title" style="color:#f5ede0">Estatísticas</h1>
             <p class="page-subtitle" style="color:#c7bba8;display:flex;align-items:center;gap:7px">
               <span>${totalTitles} ${totalTitles === 1 ? 'título neste recorte' : 'títulos neste recorte'}</span>
-              ${formerCount > 0 ? `<span class="info-tip-icon" title="${formerCount} livro(s) arquivado(s) em 'Já foram meus' não entram nos cálculos do acervo atual">${icon('info', 14)}</span>` : ''}
             </p>
           </div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">

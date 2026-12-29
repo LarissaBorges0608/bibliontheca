@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIOTHECA — Modais de Ficha Completa e Cadastro/Edição de Livro
    Inclui extração automática de cor da capa (Canvas API), alerta de
-   duplicidade, origem da aquisição, desapego, histórico e coleções.
+   duplicidade, origem da aquisição, desapego e coleções.
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -28,7 +28,7 @@ window.LibApp.ModalBook = (function () {
       ? `${M.escapeHtml(book.seriesName)}${book.volumeNumber !== null ? ` — Vol. ${book.volumeNumber}` : ''}${book.isSeriesExtra ? ` (${M.escapeHtml(book.extraLabel || 'Extra')})` : ''}`
       : 'Volume único';
 
-    const quickStatuses = M.STATUS_OPTIONS.filter(s => !s.former);
+    const quickStatuses = M.STATUS_OPTIONS;
     const sharedBadgeText = M.formatReadingBadgeText(book.readingMode, book.readingPartners, book.status === 'read');
 
     dialogEl.innerHTML = `
@@ -70,13 +70,6 @@ window.LibApp.ModalBook = (function () {
               <div class="info-callout info-blue">
                 ${icon('user', 14)} Emprestado para <strong>${M.escapeHtml(book.loanedTo || 'Não informado')}</strong>
                 ${book.loanedDate ? ` em ${M.formatDateBR(book.loanedDate)}` : ''}
-              </div>
-            ` : ''}
-
-            ${M.isFormer(book) ? `
-              <div class="info-callout info-amber">
-                <span>${icon('archive', 14)} <strong>Arquivo Histórico (${statusMeta.shortLabel})</strong>${book.formerDate ? ` em ${M.formatDateBR(book.formerDate)}` : ''}${book.formerNote ? ` — ${M.escapeHtml(book.formerNote)}` : ''}</span>
-                <button type="button" class="btn btn-secondary btn-xs" id="detail-restore-owned">Voltar ao acervo</button>
               </div>
             ` : ''}
 
@@ -257,11 +250,6 @@ window.LibApp.ModalBook = (function () {
           <button type="button" class="btn btn-danger btn-sm" id="detail-delete-btn">
             ${icon('trash', 15)} Excluir
           </button>
-          ${M.isOwned(book) ? `
-            <button type="button" class="btn btn-secondary btn-sm" id="detail-archive-btn" title="Mover para histórico de livros que já foram seus">
-              ${icon('archive', 14)} Já foi meu
-            </button>
-          ` : ''}
           ${book.amazonUrl && /^https?:\/\//i.test(book.amazonUrl) ? `
             <a class="btn btn-secondary btn-sm" href="${M.escapeHtml(book.amazonUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
               ${icon('externalLink', 14)} Ver na Amazon
@@ -288,24 +276,6 @@ window.LibApp.ModalBook = (function () {
     if (toggleDeclutter) {
       toggleDeclutter.addEventListener('click', () => {
         actions.updateBook(book.id, { forDeclutter: !book.forDeclutter }, true);
-      });
-    }
-
-    const archiveBtn = dialogEl.querySelector('#detail-archive-btn');
-    if (archiveBtn) {
-      archiveBtn.addEventListener('click', () => {
-        actions.openEditBook(book.id, {
-          status: 'former_sold',
-          forDeclutter: false,
-          formerDate: new Date().toISOString().slice(0, 10)
-        });
-      });
-    }
-
-    const restoreBtn = dialogEl.querySelector('#detail-restore-owned');
-    if (restoreBtn) {
-      restoreBtn.addEventListener('click', () => {
-        actions.updateBook(book.id, { status: 'unread', formerDate: '', formerNote: '' }, true);
       });
     }
 
@@ -408,7 +378,6 @@ window.LibApp.ModalBook = (function () {
 
     let currentRating = data.rating || 0;
     let currentColor = data.spineColor || '#92400e';
-    const isFormerStatus = M.isFormer(data);
 
     dialogEl.innerHTML = `
       <div class="modal-header">
@@ -478,15 +447,6 @@ window.LibApp.ModalBook = (function () {
                 <select class="form-select" id="f-wishlistDesiredFormat" name="wishlistDesiredFormat">
                   ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${data.wishlistDesiredFormat === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
                 </select>
-              </div>
-
-              <div class="form-group ${isFormerStatus ? '' : 'hidden'}" id="group-former-date">
-                <label class="form-label" for="f-formerDate">Data de saída</label>
-                <input class="form-input" type="date" id="f-formerDate" name="formerDate" value="${M.escapeHtml(data.formerDate)}" />
-              </div>
-              <div class="form-group ${isFormerStatus ? '' : 'hidden'}" id="group-former-note">
-                <label class="form-label" for="f-formerNote">Destino / Nota</label>
-                <input class="form-input" id="f-formerNote" name="formerNote" placeholder="Ex.: Doado para biblioteca, vendido no sebo..." value="${M.escapeHtml(data.formerNote)}" />
               </div>
             </div>
           </div>
@@ -1115,7 +1075,6 @@ window.LibApp.ModalBook = (function () {
     const statusSel = dialogEl.querySelector('#f-status');
     statusSel.addEventListener('change', () => {
       const val = statusSel.value;
-      const isF = val.startsWith('former_');
       dialogEl.querySelector('#group-read-date').classList.toggle('hidden', val !== 'read');
       if (val === 'read') {
         const rdInp = dialogEl.querySelector('#f-readDate');
@@ -1125,8 +1084,6 @@ window.LibApp.ModalBook = (function () {
       dialogEl.querySelector('#group-loaned-date').classList.toggle('hidden', val !== 'loaned');
       dialogEl.querySelector('#group-wish-priority').classList.toggle('hidden', val !== 'wishlist');
       dialogEl.querySelector('#group-wish-format').classList.toggle('hidden', val !== 'wishlist');
-      dialogEl.querySelector('#group-former-date').classList.toggle('hidden', !isF);
-      dialogEl.querySelector('#group-former-note').classList.toggle('hidden', !isF);
     });
 
     // ---- Acquisition Source -> Gift / Trade / Other ----
@@ -1419,7 +1376,7 @@ window.LibApp.ModalBook = (function () {
         }
       }
 
-      if (selectedFormats.length === 0 && status !== 'wishlist' && status !== 'someday' && !status.startsWith('former_')) {
+      if (selectedFormats.length === 0 && status !== 'wishlist' && status !== 'someday') {
         actions.showToast('Selecione pelo menos um formato/tipo de arquivo.');
         return;
       }
@@ -1500,8 +1457,6 @@ window.LibApp.ModalBook = (function () {
         declutterType: fd.get('declutterType'),
         declutterPrice: fd.get('declutterPrice'),
         declutterReservedTrade: fd.get('declutterReservedTrade') === 'on',
-        formerDate: status.startsWith('former_') ? fd.get('formerDate') : '',
-        formerNote: status.startsWith('former_') ? fd.get('formerNote') : '',
         notes: fd.get('notes')
       });
 

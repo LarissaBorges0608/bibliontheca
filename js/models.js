@@ -5,15 +5,12 @@ window.LibApp = window.LibApp || {};
 
 window.LibApp.Models = (function () {
   const STATUS_OPTIONS = [
-    { id: 'unread', label: 'Não lido', shortLabel: 'Não lido', color: '#b45309', owned: true, former: false },
-    { id: 'read', label: 'Lido', shortLabel: 'Lido', color: '#3f6212', owned: true, former: false },
-    { id: 'abandoned', label: 'Abandonado', shortLabel: 'Abandonado', color: '#78716c', owned: true, former: false },
-    { id: 'loaned', label: 'Emprestado', shortLabel: 'Emprestado', color: '#92400e', owned: true, former: false },
-    { id: 'wishlist', label: 'Lista de desejos (Wishlist)', shortLabel: 'Wishlist', color: '#881337', owned: false, former: false },
-    { id: 'someday', label: 'Quero ler em algum momento', shortLabel: 'Quero ler', color: '#8f7240', owned: false, former: false },
-    { id: 'former_sold', label: 'Já foi meu — Vendido', shortLabel: 'Vendido', color: '#854d0e', owned: false, former: true },
-    { id: 'former_donated', label: 'Já foi meu — Doado', shortLabel: 'Doado', color: '#4d7c0f', owned: false, former: true },
-    { id: 'former_lost', label: 'Já foi meu — Perdido', shortLabel: 'Perdido', color: '#7f1d1d', owned: false, former: true }
+    { id: 'unread', label: 'Não lido', shortLabel: 'Não lido', color: '#b45309', owned: true },
+    { id: 'read', label: 'Lido', shortLabel: 'Lido', color: '#3f6212', owned: true },
+    { id: 'abandoned', label: 'Abandonado', shortLabel: 'Abandonado', color: '#78716c', owned: true },
+    { id: 'loaned', label: 'Emprestado', shortLabel: 'Emprestado', color: '#92400e', owned: true },
+    { id: 'wishlist', label: 'Lista de desejos (Wishlist)', shortLabel: 'Wishlist', color: '#881337', owned: false },
+    { id: 'someday', label: 'Quero ler em algum momento', shortLabel: 'Quero ler', color: '#8f7240', owned: false }
   ];
 
   const FORMAT_OPTIONS = [
@@ -283,8 +280,8 @@ window.LibApp.Models = (function () {
     return SERIES_RELEASE_STATUSES.find(s => s.id === statusId) || SERIES_RELEASE_STATUSES[0];
   }
 
-  function isFormer(book) {
-    return book.status === 'former_sold' || book.status === 'former_donated' || book.status === 'former_lost';
+  function isFormer() {
+    return false;
   }
 
   function isOwned(book) {
@@ -882,7 +879,7 @@ window.LibApp.Models = (function () {
     'readDate', 'readingMode', 'readingPartners', 'specialEdition', 'favorite', 'rating',
     'loanedTo', 'loanedDate', 'wishlistPriority', 'wishlistDesiredFormat',
     'forDeclutter', 'declutterType', 'declutterPrice', 'declutterReservedTrade',
-    'formerDate', 'formerNote', 'notes'
+    'notes'
   ];
 
   function csvEscape(val) {
@@ -1043,8 +1040,6 @@ window.LibApp.Models = (function () {
       declutterType: ['sale', 'trade', 'both'].includes(raw.declutterType) ? raw.declutterType : 'sale',
       declutterPrice: parseOptionalNumber(raw.declutterPrice),
       declutterReservedTrade: Boolean(raw.declutterReservedTrade),
-      formerDate: raw.formerDate || '',
-      formerNote: (raw.formerNote || '').trim(),
       notes: (raw.notes || '').trim(),
       manualOrder: typeof raw.manualOrder === 'number' ? raw.manualOrder : 9999,
       createdAt: raw.createdAt || new Date().toISOString()

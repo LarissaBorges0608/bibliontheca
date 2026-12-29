@@ -1986,13 +1986,6 @@ h1, h2, h3 {
 }
 [data-theme="dark"] .badge-preorder { color: #e2bd4a; }
 
-.badge-former_sold { background: rgba(133, 77, 14, 0.16); color: #92400e; }
-.badge-former_donated { background: rgba(77, 124, 15, 0.16); color: #3f6212; }
-.badge-former_lost { background: rgba(127, 29, 29, 0.16); color: #991b1b; }
-[data-theme="dark"] .badge-former_sold { color: #e2bd4a; }
-[data-theme="dark"] .badge-former_donated { color: #84cc16; }
-[data-theme="dark"] .badge-former_lost { color: #f87171; }
-
 .preorder-card {
   border-left: 4px solid #c9a227;
 }

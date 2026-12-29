@@ -1,5 +1,5 @@
 /* ============================================================
-   BIBLIOTHECA — Desejos, Encalhados, Desapego, Histórico ("Já foram meus"),
+   BIBLIOTHECA — Desejos, Encalhados, Desapego,
    Próximos Lançamentos (Pré-venda/Radar), Sorteio Inteligente e Sagas/Universos/Coleções
    ============================================================ */
 window.LibApp = window.LibApp || {};
@@ -9,9 +9,8 @@ window.LibApp.ViewTools = (function () {
   const M = window.LibApp.Models;
 
   // Local view states
-  let wishlistSubTab = 'wishlist'; // 'wishlist' | 'stale' | 'declutter' | 'former'
+  let wishlistSubTab = 'wishlist'; // 'wishlist' | 'stale' | 'declutter'
   let wishlistPriorityFilter = 'all';
-  let formerReasonFilter = 'all';
   let somedayQuery = '';
   let somedayGenreFilter = 'all';
 
@@ -40,7 +39,7 @@ window.LibApp.ViewTools = (function () {
   let isSpinning = false;
 
   // ==========================================================
-  // 1. DESEJOS, ENCALHADOS, DESAPEGO E HISTÓRICO ("JÁ FORAM MEUS")
+  // 1. DESEJOS, ENCALHADOS E DESAPEGO
   // ==========================================================
   function renderWishlistAndStale(container, state, actions) {
     const staleMonths = state.prefs.staleMonths || 12;
@@ -49,17 +48,10 @@ window.LibApp.ViewTools = (function () {
       .filter(b => M.isBookStale(b, staleMonths))
       .sort((a, b) => (a.acquisitionDate || '').localeCompare(b.acquisitionDate || ''));
     const declutterBooks = state.books.filter(b => M.isOwned(b) && b.forDeclutter);
-    const formerBooks = state.books
-      .filter(M.isFormer)
-      .sort((a, b) => (b.formerDate || '').localeCompare(a.formerDate || ''));
 
     const filteredWish = wishlistPriorityFilter === 'all'
       ? wishlistBooks
       : wishlistBooks.filter(b => b.wishlistPriority === wishlistPriorityFilter);
-
-    const filteredFormer = formerReasonFilter === 'all'
-      ? formerBooks
-      : formerBooks.filter(b => b.status === formerReasonFilter);
 
     const totalDeclutterValue = declutterBooks.reduce((s, b) => s + (Number(b.declutterPrice) || 0), 0);
     const totalReservedTrade = declutterBooks.filter(b => b.declutterReservedTrade).length;
@@ -68,11 +60,11 @@ window.LibApp.ViewTools = (function () {
       <div class="page-header">
         <div>
           <h1 class="page-title">Wishlist & Desapego</h1>
-          <p class="page-subtitle">Lista de desejos para comprar, encalhados, desapegos e histórico da estante.</p>
+          <p class="page-subtitle">Lista de desejos para comprar, encalhados e desapegos.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary" id="wl-add-wish">
-            ${icon('plus', 16)} ${wishlistSubTab === 'former' ? 'Registrar Livro Antigo' : 'Adicionar à Wishlist'}
+            ${icon('plus', 16)} Adicionar à Wishlist
           </button>
         </div>
       </div>
@@ -86,9 +78,6 @@ window.LibApp.ViewTools = (function () {
         </button>
         <button type="button" class="subtab-btn ${wishlistSubTab === 'declutter' ? 'active' : ''}" data-wl-tab="declutter">
           ${icon('tag', 15)} Desapego / Venda / Troca (${declutterBooks.length})
-        </button>
-        <button type="button" class="subtab-btn ${wishlistSubTab === 'former' ? 'active' : ''}" data-wl-tab="former">
-          ${icon('archive', 15)} Já foram meus (${formerBooks.length})
         </button>
       </div>
 
@@ -258,59 +247,8 @@ window.LibApp.ViewTools = (function () {
                       <button type="button" class="btn btn-ghost btn-xs" data-remove-declutter="${b.id}">Manter na estante</button>
                     </div>
                     <div style="display:flex;gap:5px">
-                      <button type="button" class="btn btn-success btn-xs" data-archive-as="${b.id}|former_sold" title="Mover para histórico como Vendido">Vendido</button>
-                      <button type="button" class="btn btn-secondary btn-xs" data-archive-as="${b.id}|former_donated" title="Mover para histórico como Doado">Doado</button>
+                      <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
                     </div>
-                  </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        `}
-      ` : ''}
-
-      ${wishlistSubTab === 'former' ? `
-        <div class="shelf-toolbar" style="margin-bottom:18px">
-          <div class="segmented-group">
-            <button type="button" class="seg-btn ${formerReasonFilter === 'all' ? 'active' : ''}" data-former-flt="all">Todos (${formerBooks.length})</button>
-            <button type="button" class="seg-btn ${formerReasonFilter === 'former_sold' ? 'active' : ''}" data-former-flt="former_sold">Vendidos (${formerBooks.filter(b => b.status === 'former_sold').length})</button>
-            <button type="button" class="seg-btn ${formerReasonFilter === 'former_donated' ? 'active' : ''}" data-former-flt="former_donated">Doados (${formerBooks.filter(b => b.status === 'former_donated').length})</button>
-            <button type="button" class="seg-btn ${formerReasonFilter === 'former_lost' ? 'active' : ''}" data-former-flt="former_lost">Perdidos (${formerBooks.filter(b => b.status === 'former_lost').length})</button>
-          </div>
-          <span class="info-tip-icon" title="Livros arquivados aqui ficam salvos como memória e não entram nas contagens da estante atual">${icon('info', 15)}</span>
-        </div>
-
-        ${filteredFormer.length === 0 ? `
-          <div class="empty-state">
-            ${icon('archive', 36)}
-            <h3>Nenhum livro neste histórico</h3>
-            <p>Quando vender, doar ou perder um livro, ele pode ser movido para cá preservando suas notas e avaliações.</p>
-          </div>
-        ` : `
-          <div class="wishlist-grid">
-            ${filteredFormer.map(b => {
-              const st = M.getStatusMeta(b.status);
-              const fg = M.getContrastText(b.spineColor);
-              return `
-                <article class="wish-card" style="opacity:0.92">
-                  <div class="wish-card-top">
-                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};filter:saturate(0.7);cursor:pointer" data-open-book="${b.id}">
-                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
-                    </div>
-                    <div style="flex:1;min-width:0">
-                      <span class="badge badge-${b.status}" style="margin-bottom:6px">${st.shortLabel}</span>
-                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
-                      <div class="card-author">${M.escapeHtml(b.author)}</div>
-                      ${b.formerDate ? `<div class="table-meta" style="margin-top:4px">Saiu em: ${M.formatDateBR(b.formerDate)}</div>` : ''}
-                      ${b.rating ? `<div style="color:#c9a227;font-size:0.82rem;margin-top:3px">${'★'.repeat(b.rating)}</div>` : ''}
-                    </div>
-                  </div>
-                  ${b.formerNote ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.formerNote)}</p>` : ''}
-                  <div class="wish-card-footer">
-                    <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
-                    <button type="button" class="btn btn-secondary btn-xs" data-restore-book="${b.id}">
-                      ${icon('rotateCcw', 13)} Readquirir / Voltar ao acervo
-                    </button>
                   </div>
                 </article>
               `;
@@ -322,11 +260,7 @@ window.LibApp.ViewTools = (function () {
 
     // Bindings
     container.querySelector('#wl-add-wish').addEventListener('click', () => {
-      if (wishlistSubTab === 'former') {
-        actions.openAddBook({ status: 'former_donated', formerDate: new Date().toISOString().slice(0, 10) });
-      } else {
-        actions.openAddBook({ status: 'wishlist', acquisitionDate: '' });
-      }
+      actions.openAddBook({ status: 'wishlist', acquisitionDate: '' });
     });
     const emptyAdd = container.querySelector('#wl-empty-add');
     if (emptyAdd) emptyAdd.addEventListener('click', () => actions.openAddBook({ status: 'wishlist', acquisitionDate: '' }));
@@ -341,13 +275,6 @@ window.LibApp.ViewTools = (function () {
     container.querySelectorAll('[data-wl-prio]').forEach(btn => {
       btn.addEventListener('click', () => {
         wishlistPriorityFilter = btn.dataset.wlPrio;
-        renderWishlistAndStale(container, state, actions);
-      });
-    });
-
-    container.querySelectorAll('[data-former-flt]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        formerReasonFilter = btn.dataset.formerFlt;
         renderWishlistAndStale(container, state, actions);
       });
     });
@@ -369,22 +296,6 @@ window.LibApp.ViewTools = (function () {
 
     container.querySelectorAll('[data-remove-declutter]').forEach(btn => {
       btn.addEventListener('click', () => actions.updateBook(btn.dataset.removeDeclutter, { forDeclutter: false, declutterReservedTrade: false }, false));
-    });
-
-    container.querySelectorAll('[data-archive-as]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const [id, status] = btn.dataset.archiveAs.split('|');
-        actions.updateBook(id, {
-          status,
-          forDeclutter: false,
-          declutterReservedTrade: false,
-          formerDate: new Date().toISOString().slice(0, 10)
-        }, false);
-      });
-    });
-
-    container.querySelectorAll('[data-restore-book]').forEach(btn => {
-      btn.addEventListener('click', () => actions.updateBook(btn.dataset.restoreBook, { status: 'unread', formerDate: '', formerNote: '' }, false));
     });
 
     container.querySelectorAll('[data-open-book]').forEach(el => {

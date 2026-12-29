@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'indice-pwa-v20261229-2';
+const CACHE_NAME = 'indice-pwa-v20261229-3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261229b',
+  './css/styles.css?v=20261229c',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -21,8 +21,8 @@ const CORE_ASSETS = [
   './js/challenges-bank.js?v=20261228b',
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20261228b',
-  './js/supabase-sync.js?v=20261228b',
-  './js/storage.js?v=20261228b',
+  './js/supabase-sync.js?v=20261229c',
+  './js/storage.js?v=20261229c',
   './js/amazon-import.js?v=20261229',
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229',
@@ -39,9 +39,9 @@ const CORE_ASSETS = [
   './js/modal-author.js?v=20261229',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
-  './js/modal-backup.js?v=20261229',
+  './js/modal-backup.js?v=20261229c',
   './js/modal-import-external.js?v=20261229',
-  './js/app.js?v=20261229'
+  './js/app.js?v=20261229c'
 ];
 
 self.addEventListener('install', event => {

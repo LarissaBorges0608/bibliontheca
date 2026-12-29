@@ -1300,6 +1300,32 @@ window.LibApp.App = (function () {
       if (!silentToast) showToast(`Backup restaurado com sucesso (${state.books.length} livros)!`);
     },
 
+    async resetAccountData(opts) {
+      const alsoCloud = Boolean(opts && opts.alsoCloud);
+      if (alsoCloud && window.LibApp.SupabaseSync && window.LibApp.SupabaseSync.getUser()) {
+        const cloudRes = await window.LibApp.SupabaseSync.wipeCloudData();
+        if (!cloudRes.ok) {
+          showToast('Erro ao apagar dados na nuvem.');
+          return { ok: false, error: cloudRes.error || 'Não foi possível apagar os dados da nuvem.' };
+        }
+      }
+      const reset = Storage.clearAllData();
+      state.books = reset.books;
+      state.seriesMeta = reset.seriesMeta;
+      state.collections = reset.collections;
+      state.upcomingReleases = reset.upcoming;
+      state.authorsMeta = reset.authorsMeta;
+      state.goals = reset.goals;
+      state.challenges = reset.challenges;
+      state.challengeBank = reset.challengeBank;
+      state.readingPartners = reset.readingPartners;
+      renderActiveView();
+      showToast(alsoCloud
+        ? 'Conta resetada: todos os dados locais e da nuvem foram apagados.'
+        : 'Conta resetada: todos os dados locais foram apagados.');
+      return { ok: true };
+    },
+
     resetDemoData() {
       const reset = Storage.clearAllData();
       state.books = reset.books;

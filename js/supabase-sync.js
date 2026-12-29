@@ -965,6 +965,41 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     return { status: 'empty_both' };
   }
 
+  async function wipeCloudData() {
+    const sb = getClient();
+    if (!sb) return { ok: false, error: 'Cliente Supabase indisponível.' };
+    if (!currentUser) return { ok: true, skipped: true };
+
+    const cfg = getConfig();
+    const t = cfg.tables;
+    const uid = currentUser.id;
+    notifyStatus('syncing', '');
+
+    try {
+      const results = await Promise.all([
+        sb.from(t.books).delete().eq('user_id', uid),
+        sb.from(t.authors).delete().eq('user_id', uid),
+        sb.from(t.loans).delete().eq('user_id', uid),
+        sb.from(t.goals).delete().eq('user_id', uid),
+        sb.from(t.challenges).delete().eq('user_id', uid),
+        sb.from(t.bingo).delete().eq('user_id', uid),
+        sb.from(t.extras).delete().eq('user_id', uid)
+      ]);
+      const firstErr = results.map(r => r.error).find(err => err && !isMissingTableError(err));
+      if (firstErr) {
+        notifyStatus('error', firstErr.message);
+        return { ok: false, error: firstErr.message };
+      }
+      saveCloudMeta({ lastCloudSyncAt: new Date().toISOString() });
+      notifyStatus('synced', '');
+      return { ok: true };
+    } catch (err) {
+      const msg = translateAuthError(err && err.message ? err.message : err);
+      notifyStatus('error', msg);
+      return { ok: false, error: msg };
+    }
+  }
+
   function scheduleAutoSync(getSnapshotFn) {
     if (!currentUser || !getClient()) return;
     if (autoSyncTimer) clearTimeout(autoSyncTimer);
@@ -994,6 +1029,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     assembleSnapshotFromTables,
     pushSnapshot,
     pullSnapshot,
+    wipeCloudData,
     syncAfterLogin,
     scheduleAutoSync
   };

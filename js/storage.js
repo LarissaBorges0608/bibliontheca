@@ -698,6 +698,23 @@ window.LibApp.Storage = (function () {
     };
   }
 
+  function clearIndexedDBSnapshot() {
+    return openIDB().then(db => {
+      if (!db) return false;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onerror = () => { db.close(); resolve(false); };
+        } catch {
+          db.close();
+          resolve(false);
+        }
+      });
+    }).catch(() => false);
+  }
+
   function clearAllData() {
     const empty = {
       books: [],
@@ -710,15 +727,18 @@ window.LibApp.Storage = (function () {
       challengeBank: window.LibApp.ChallengesBank.defaultState(),
       readingPartners: []
     };
-    saveBooks(empty.books);
-    saveSeriesMeta(empty.seriesMeta);
-    saveCollections(empty.collections);
-    saveUpcoming(empty.upcoming);
-    saveAuthorsMeta(empty.authorsMeta);
-    saveGoals(empty.goals);
-    saveChallenges(empty.challenges);
-    saveChallengeBank(empty.challengeBank);
-    saveReadingPartners(empty.readingPartners);
+    localStorage.setItem(KEYS.CLEAN_SLATE_DONE, '1');
+    localStorage.setItem(KEYS.BOOKS, JSON.stringify(empty.books));
+    localStorage.setItem(KEYS.SERIES_META, JSON.stringify(empty.seriesMeta));
+    localStorage.setItem(KEYS.COLLECTIONS, JSON.stringify(empty.collections));
+    localStorage.setItem(KEYS.UPCOMING, JSON.stringify(empty.upcoming));
+    localStorage.setItem(KEYS.AUTHORS_META, JSON.stringify(empty.authorsMeta));
+    localStorage.setItem(KEYS.GOALS, JSON.stringify(empty.goals));
+    localStorage.setItem(KEYS.CHALLENGES, JSON.stringify(empty.challenges));
+    localStorage.setItem(KEYS.CHALLENGE_BANK, JSON.stringify(empty.challengeBank));
+    localStorage.setItem(KEYS.PARTNERS, JSON.stringify(empty.readingPartners));
+    saveBackupMeta({ lastSavedAt: new Date().toISOString(), lastExportedAt: '', changesSinceBackup: 0 });
+    clearIndexedDBSnapshot();
     return empty;
   }
 
@@ -753,6 +773,7 @@ window.LibApp.Storage = (function () {
     parseBackupPayload,
     importFullBackup,
     mirrorToIndexedDB,
+    clearIndexedDBSnapshot,
     restoreFromIndexedDBIfNeeded,
     clearAllData,
     resetToMockData: clearAllData

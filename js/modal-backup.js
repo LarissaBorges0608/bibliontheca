@@ -208,6 +208,54 @@ window.LibApp.ModalBackup = (function () {
 
         <!-- Prévia antes de confirmar a restauração -->
         <div id="backup-import-preview" class="backup-import-preview hidden"></div>
+
+        <!-- 6. Zona de Perigo: Resetar Conta / Apagar Todos os Dados -->
+        <div class="danger-zone-card" id="reset-account-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div style="min-width:0;flex:1">
+              <div class="danger-zone-title">${icon('alertTriangle', 15)} Resetar Conta</div>
+              <div class="table-meta" style="margin-top:2px">
+                Apaga permanentemente todos os livros, autores, empréstimos, metas, desafios e cartelas de Bingo.
+              </div>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-open-reset-confirm">
+              ${icon('trash', 14)} Apagar Todos os Dados
+            </button>
+          </div>
+
+          <div id="reset-confirm-panel" class="reset-confirm-panel hidden">
+            <p style="margin:0 0 10px;font-size:0.84rem;color:var(--text-primary);line-height:1.45">
+              <strong>Atenção:</strong> esta ação não pode ser desfeita. Todos os seus dados serão removidos deste dispositivo${supaUser ? ' e, se marcado abaixo, também da sua conta na nuvem Supabase' : ''}.
+            </p>
+
+            ${supaUser ? `
+              <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-bottom:10px;cursor:pointer">
+                <input type="checkbox" id="chk-reset-also-cloud" checked style="accent-color:var(--danger)" />
+                <span>Também apagar todos os dados salvos na nuvem Supabase (<strong>${M.escapeHtml(supaUser.email)}</strong>)</span>
+              </label>
+            ` : ''}
+
+            <div style="margin-bottom:10px">
+              <label class="form-label" for="inp-reset-confirm-word" style="font-size:0.8rem">
+                Digite <strong style="color:var(--danger)">APAGAR</strong> para confirmar:
+              </label>
+              <input type="text" class="form-input" id="inp-reset-confirm-word" placeholder="APAGAR" autocomplete="off" />
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-reset-backup-first">
+                ${icon('download', 13)} Exportar backup antes
+              </button>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-reset-cancel">Cancelar</button>
+                <button type="button" class="btn btn-danger btn-xs" id="btn-reset-execute" disabled>
+                  ${icon('trash', 13)} Confirmar e Apagar Tudo
+                </button>
+              </div>
+            </div>
+            <div id="reset-feedback" class="table-meta" style="margin-top:8px;color:var(--danger)"></div>
+          </div>
+        </div>
       </div>
 
       <div class="modal-footer">
@@ -500,6 +548,66 @@ window.LibApp.ModalBackup = (function () {
       };
       reader.readAsText(file, 'utf-8');
     });
+
+    // Bindings: Resetar Conta com confirmação por palavra ("APAGAR")
+    const openResetBtn = dialogEl.querySelector('#btn-open-reset-confirm');
+    const resetPanel = dialogEl.querySelector('#reset-confirm-panel');
+    const resetWordInput = dialogEl.querySelector('#inp-reset-confirm-word');
+    const resetExecBtn = dialogEl.querySelector('#btn-reset-execute');
+    const resetCancelBtn = dialogEl.querySelector('#btn-reset-cancel');
+    const resetBackupFirstBtn = dialogEl.querySelector('#btn-reset-backup-first');
+    const resetFb = dialogEl.querySelector('#reset-feedback');
+
+    if (openResetBtn && resetPanel) {
+      openResetBtn.addEventListener('click', () => {
+        resetPanel.classList.remove('hidden');
+        openResetBtn.classList.add('hidden');
+        if (resetWordInput) {
+          resetWordInput.value = '';
+          resetWordInput.focus();
+        }
+        if (resetExecBtn) resetExecBtn.disabled = true;
+      });
+    }
+
+    if (resetCancelBtn && resetPanel && openResetBtn) {
+      resetCancelBtn.addEventListener('click', () => {
+        resetPanel.classList.add('hidden');
+        openResetBtn.classList.remove('hidden');
+        if (resetWordInput) resetWordInput.value = '';
+        if (resetExecBtn) resetExecBtn.disabled = true;
+        if (resetFb) resetFb.textContent = '';
+      });
+    }
+
+    if (resetBackupFirstBtn) {
+      resetBackupFirstBtn.addEventListener('click', () => {
+        actions.exportFullBackup();
+      });
+    }
+
+    if (resetWordInput && resetExecBtn) {
+      resetWordInput.addEventListener('input', () => {
+        resetExecBtn.disabled = resetWordInput.value.trim().toUpperCase() !== 'APAGAR';
+      });
+    }
+
+    if (resetExecBtn) {
+      resetExecBtn.addEventListener('click', async () => {
+        if (!resetWordInput || resetWordInput.value.trim().toUpperCase() !== 'APAGAR') return;
+        const chkCloud = dialogEl.querySelector('#chk-reset-also-cloud');
+        const alsoCloud = Boolean(chkCloud && chkCloud.checked);
+        resetExecBtn.disabled = true;
+        if (resetFb) resetFb.textContent = alsoCloud ? 'Apagando dados locais e da nuvem...' : 'Apagando todos os dados...';
+        const res = await actions.resetAccountData({ alsoCloud });
+        if (res && !res.ok && res.error) {
+          if (resetFb) resetFb.textContent = res.error;
+          resetExecBtn.disabled = false;
+          return;
+        }
+        actions.closeModal();
+      });
+    }
   }
 
   return { render, formatDateTimePT };

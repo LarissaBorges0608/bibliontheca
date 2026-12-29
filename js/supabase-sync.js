@@ -1,6 +1,7 @@
 /* ============================================================
-   ÍNDICE — Sincronização em Nuvem com Supabase (Auth E-mail + JSONB)
-   Usa exclusivamente a chave pública (publishable/anon) + RLS do Supabase.
+   ÍNDICE — Sincronização Relacional em Nuvem com Supabase
+   Persiste em 7 tabelas dedicadas (com RLS por auth.uid()):
+   books | authors | loans | annual_goals | literary_challenges | bingo_boards | library_extras
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -13,29 +14,170 @@ window.LibApp.SupabaseSync = (function () {
   let lastErrorMessage = '';
   const statusListeners = [];
 
-  const SCHEMA_SQL = `create table if not exists public.library_snapshots (
+  const BINGO_LINES = [
+    [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
+    [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
+    [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]
+  ];
+
+  const SCHEMA_SQL = `-- Execute no Supabase Dashboard → SQL Editor → New Query → Run
+create or replace function public.set_updated_at() returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end; $$;
+
+create table if not exists public.books (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  title text not null default '',
+  author text not null default '',
+  publisher text not null default '',
+  year integer,
+  isbn text not null default '',
+  pages integer not null default 0,
+  cover_url text not null default '',
+  spine_color text not null default '#4a3a2c',
+  status text not null default 'unread',
+  shelf_space text not null default 'physical',
+  formats text[] not null default '{}',
+  has_physical boolean not null default false,
+  has_pdf boolean not null default false,
+  has_epub boolean not null default false,
+  has_kindle boolean not null default false,
+  has_audiobook boolean not null default false,
+  custom_format text not null default '',
+  location text not null default '',
+  audio_duration text not null default '',
+  genre text not null default '',
+  tags text[] not null default '{}',
+  language text not null default 'Português',
+  origin text not null default 'international',
+  country text not null default '',
+  series_name text not null default '',
+  series_type text not null default 'standalone',
+  volume_number numeric,
+  collections text[] not null default '{}',
+  favorite boolean not null default false,
+  rating numeric not null default 0,
+  special_edition boolean not null default false,
+  acquisition_date text not null default '',
+  acquisition_source text not null default '',
+  acquisition_source_detail text not null default '',
+  acquisition_condition text not null default '',
+  gifted_by text not null default '',
+  price numeric,
+  read_date text not null default '',
+  reading_mode text not null default 'individual',
+  reading_partners text[] not null default '{}',
+  notes text not null default '',
+  manual_order integer not null default 0,
+  extra_data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create table if not exists public.authors (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  author_key text not null,
+  name text not null default '',
+  photo_url text not null default '',
+  country text not null default '',
+  bio text not null default '',
+  links text not null default '',
+  favorite boolean not null default false,
+  extra_data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, author_key)
+);
+
+create table if not exists public.loans (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  book_id text not null,
+  book_title text not null default '',
+  borrower_name text not null default '',
+  lent_date text not null default '',
+  returned_date text not null default '',
+  status text not null default 'active',
+  notes text not null default '',
+  updated_at timestamptz not null default now(),
+  primary key (user_id, book_id)
+);
+
+create table if not exists public.annual_goals (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  title text not null default '',
+  duration_type text not null default 'recurring_annual',
+  period_type text not null default 'current_year',
+  start_date text not null default '',
+  deadline_date text not null default '',
+  duration_value integer,
+  duration_unit text not null default 'days',
+  target_books integer not null default 12,
+  target_pages integer not null default 0,
+  auto_count_period boolean not null default true,
+  linked_book_ids text[] not null default '{}',
+  last_cycle_key text not null default '',
+  cycle_history jsonb not null default '[]'::jsonb,
+  extra_data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create table if not exists public.literary_challenges (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  challenge_key text not null,
+  challenge_type text not null default 'yearly',
+  cycle_year integer,
+  is_annual boolean not null default true,
+  title text not null default '',
+  progress_data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, challenge_key)
+);
+
+create table if not exists public.bingo_boards (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  cycle_year integer not null default 0,
+  is_annual boolean not null default true,
+  cells jsonb not null default '[]'::jsonb,
+  stamped_count integer not null default 0,
+  completed_lines integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, cycle_year)
+);
+
+create table if not exists public.library_extras (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  payload jsonb not null default '{}'::jsonb,
+  series_meta jsonb not null default '{}'::jsonb,
+  collections jsonb not null default '[]'::jsonb,
+  upcoming_releases jsonb not null default '[]'::jsonb,
+  reading_partners jsonb not null default '[]'::jsonb,
+  prefs jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 
-alter table public.library_snapshots enable row level security;
+alter table public.books enable row level security;
+alter table public.authors enable row level security;
+alter table public.loans enable row level security;
+alter table public.annual_goals enable row level security;
+alter table public.literary_challenges enable row level security;
+alter table public.bingo_boards enable row level security;
+alter table public.library_extras enable row level security;
 
-drop policy if exists "Usuario le apenas sua propria biblioteca" on public.library_snapshots;
-create policy "Usuario le apenas sua propria biblioteca"
-  on public.library_snapshots for select using (auth.uid() = user_id);
-
-drop policy if exists "Usuario insere apenas sua propria biblioteca" on public.library_snapshots;
-create policy "Usuario insere apenas sua propria biblioteca"
-  on public.library_snapshots for insert with check (auth.uid() = user_id);
-
-drop policy if exists "Usuario atualiza apenas sua propria biblioteca" on public.library_snapshots;
-create policy "Usuario atualiza apenas sua propria biblioteca"
-  on public.library_snapshots for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-
-drop policy if exists "Usuario deleta apenas sua propria biblioteca" on public.library_snapshots;
-create policy "Usuario deleta apenas sua propria biblioteca"
-  on public.library_snapshots for delete using (auth.uid() = user_id);`;
+drop policy if exists "books_owner_all" on public.books;
+create policy "books_owner_all" on public.books for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "authors_owner_all" on public.authors;
+create policy "authors_owner_all" on public.authors for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "loans_owner_all" on public.loans;
+create policy "loans_owner_all" on public.loans for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "annual_goals_owner_all" on public.annual_goals;
+create policy "annual_goals_owner_all" on public.annual_goals for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "literary_challenges_owner_all" on public.literary_challenges;
+create policy "literary_challenges_owner_all" on public.literary_challenges for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "bingo_boards_owner_all" on public.bingo_boards;
+create policy "bingo_boards_owner_all" on public.bingo_boards for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "library_extras_owner_all" on public.library_extras;
+create policy "library_extras_owner_all" on public.library_extras for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
 
   function notifyStatus(nextStatus, errMsg) {
     syncStatus = nextStatus || 'idle';
@@ -68,10 +210,19 @@ create policy "Usuario deleta apenas sua propria biblioteca"
 
   function getConfig() {
     const cfg = window.LibApp.SupabaseConfig || {};
+    const defaultTables = {
+      books: 'books',
+      authors: 'authors',
+      loans: 'loans',
+      goals: 'annual_goals',
+      challenges: 'literary_challenges',
+      bingo: 'bingo_boards',
+      extras: 'library_extras'
+    };
     return {
       url: String(cfg.url || '').trim(),
       anonKey: String(cfg.anonKey || '').trim(),
-      table: String(cfg.table || 'library_snapshots').trim()
+      tables: { ...defaultTables, ...(cfg.tables || {}) }
     };
   }
 
@@ -197,29 +348,512 @@ create policy "Usuario deleta apenas sua propria biblioteca"
   function isMissingTableError(error) {
     if (!error) return false;
     const msg = String(error.message || '') + ' ' + String(error.code || '');
-    return msg.includes('42P01') || msg.includes('PGRST205') || msg.toLowerCase().includes('library_snapshots');
+    return msg.includes('42P01') || msg.includes('PGRST205') || msg.toLowerCase().includes('does not exist') || msg.toLowerCase().includes('could not find the table');
+  }
+
+  // ---- Serialização Relacional (App State → 7 Tabelas do Supabase) ----
+  function computeBingoMetrics(cells) {
+    const list = Array.isArray(cells) ? cells : [];
+    const stampedFlags = list.map(c => Boolean(c && (c.stamped || c.bookId)));
+    const stampedCount = stampedFlags.filter(Boolean).length;
+    let completedLines = 0;
+    if (stampedFlags.length === 25) {
+      BINGO_LINES.forEach(line => {
+        if (line.every(idx => stampedFlags[idx])) completedLines++;
+      });
+    }
+    return { stampedCount, completedLines };
+  }
+
+  function bookToRow(b, userId, idx) {
+    const fmts = Array.isArray(b.formats) ? b.formats.filter(Boolean) : [];
+    const hasPhysical = fmts.some(f => String(f).startsWith('physical_'));
+    const hasPdf = fmts.includes('digital_pdf');
+    const hasEpub = fmts.includes('digital_epub');
+    const hasKindle = fmts.includes('digital_kindle');
+    const hasAudio = fmts.includes('audiobook');
+    const hasAnyDigital = hasPdf || hasEpub || hasKindle || hasAudio || fmts.includes('other');
+
+    let shelfSpace = 'physical';
+    if (b.status === 'wishlist') shelfSpace = 'wishlist';
+    else if (b.status === 'former') shelfSpace = 'former';
+    else if (hasPhysical && hasAnyDigital) shelfSpace = 'both';
+    else if (hasPhysical) shelfSpace = 'physical';
+    else if (hasAnyDigital) shelfSpace = 'digital';
+
+    const extraData = {
+      loanedTo: b.loanedTo || '',
+      loanedDate: b.loanedDate || '',
+      wishlistPriority: b.wishlistPriority || 'no_rush',
+      wishlistDesiredFormat: b.wishlistDesiredFormat || '',
+      declutterPrice: b.declutterPrice ?? '',
+      declutterTradeReserved: Boolean(b.declutterTradeReserved),
+      formerReason: b.formerReason || '',
+      formerDate: b.formerDate || '',
+      seriesTotal: b.seriesTotal ?? '',
+      readingOrder: b.readingOrder ?? '',
+      createdAt: b.createdAt || ''
+    };
+
+    return {
+      user_id: userId,
+      id: String(b.id),
+      title: String(b.title || ''),
+      author: String(b.author || ''),
+      publisher: String(b.publisher || ''),
+      year: b.year !== '' && b.year != null && Number.isFinite(Number(b.year)) ? Number(b.year) : null,
+      isbn: String(b.isbn || ''),
+      pages: Number(b.pages) || 0,
+      cover_url: String(b.coverUrl || ''),
+      spine_color: String(b.spineColor || '#4a3a2c'),
+      status: String(b.status || 'unread'),
+      shelf_space: shelfSpace,
+      formats: fmts,
+      has_physical: hasPhysical,
+      has_pdf: hasPdf,
+      has_epub: hasEpub,
+      has_kindle: hasKindle,
+      has_audiobook: hasAudio,
+      custom_format: String(b.customFormat || ''),
+      location: String(b.location || ''),
+      audio_duration: String(b.audioDuration || ''),
+      genre: String(b.genre || ''),
+      tags: Array.isArray(b.tags) ? b.tags.filter(Boolean) : [],
+      language: String(b.language || 'Português'),
+      origin: String(b.origin || 'international'),
+      country: String(b.country || ''),
+      series_name: String(b.seriesName || ''),
+      series_type: String(b.seriesType || 'standalone'),
+      volume_number: b.volumeNumber !== '' && b.volumeNumber != null && Number.isFinite(Number(b.volumeNumber)) ? Number(b.volumeNumber) : null,
+      collections: Array.isArray(b.collections) ? b.collections.filter(Boolean) : [],
+      favorite: Boolean(b.favorite),
+      rating: Number(b.rating) || 0,
+      special_edition: Boolean(b.specialEdition),
+      acquisition_date: String(b.acquisitionDate || ''),
+      acquisition_source: String(b.acquisitionSource || ''),
+      acquisition_source_detail: String(b.acquisitionSourceDetail || ''),
+      acquisition_condition: String(b.acquisitionCondition || ''),
+      gifted_by: String(b.giftedBy || ''),
+      price: b.price !== '' && b.price != null && Number.isFinite(Number(b.price)) ? Number(b.price) : null,
+      read_date: String(b.readDate || ''),
+      reading_mode: String(b.readingMode || 'individual'),
+      reading_partners: Array.isArray(b.readingPartners) ? b.readingPartners.filter(Boolean) : [],
+      notes: String(b.notes || ''),
+      manual_order: typeof b.manualOrder === 'number' ? b.manualOrder : idx,
+      extra_data: extraData
+    };
+  }
+
+  function rowToBook(r) {
+    const ex = (r && r.extra_data && typeof r.extra_data === 'object') ? r.extra_data : {};
+    const raw = {
+      ...ex,
+      id: r.id,
+      title: r.title || '',
+      author: r.author || '',
+      publisher: r.publisher || '',
+      year: r.year != null ? r.year : '',
+      isbn: r.isbn || '',
+      pages: Number(r.pages) || 0,
+      coverUrl: r.cover_url || '',
+      spineColor: r.spine_color || '#4a3a2c',
+      status: r.status || 'unread',
+      formats: Array.isArray(r.formats) ? r.formats : [],
+      customFormat: r.custom_format || '',
+      location: r.location || '',
+      audioDuration: r.audio_duration || '',
+      genre: r.genre || '',
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      language: r.language || 'Português',
+      origin: r.origin || 'international',
+      country: r.country || '',
+      seriesName: r.series_name || '',
+      seriesType: r.series_type || 'standalone',
+      volumeNumber: r.volume_number != null ? Number(r.volume_number) : '',
+      collections: Array.isArray(r.collections) ? r.collections : [],
+      favorite: Boolean(r.favorite),
+      rating: Number(r.rating) || 0,
+      specialEdition: Boolean(r.special_edition),
+      acquisitionDate: r.acquisition_date || '',
+      acquisitionSource: r.acquisition_source || '',
+      acquisitionSourceDetail: r.acquisition_source_detail || '',
+      acquisitionCondition: r.acquisition_condition || '',
+      giftedBy: r.gifted_by || '',
+      price: r.price != null ? Number(r.price) : '',
+      readDate: r.read_date || '',
+      readingMode: r.reading_mode || 'individual',
+      readingPartners: Array.isArray(r.reading_partners) ? r.reading_partners : [],
+      notes: r.notes || '',
+      manualOrder: typeof r.manual_order === 'number' ? r.manual_order : 0
+    };
+    return window.LibApp.Models ? window.LibApp.Models.normalizeBook(raw) : raw;
+  }
+
+  function buildRelationalRows(snapshot, userId) {
+    const d = (snapshot && snapshot.data) ? snapshot.data : (snapshot || {});
+    const booksList = Array.isArray(d.books) ? d.books : [];
+    const authorsObj = (d.authorsMeta && typeof d.authorsMeta === 'object') ? d.authorsMeta : {};
+    const goalsList = Array.isArray(d.goals) ? d.goals : [];
+    const ch = (d.challenges && typeof d.challenges === 'object') ? d.challenges : {};
+    const bank = (d.challengeBank && typeof d.challengeBank === 'object') ? d.challengeBank : {};
+
+    // 1. books
+    const bookRows = booksList.map((b, idx) => bookToRow(b, userId, idx));
+
+    // 2. authors
+    const authorRows = Object.entries(authorsObj).map(([key, a]) => {
+      const obj = a || {};
+      const { name, photoUrl, country, bio, links, favorite, ...rest } = obj;
+      return {
+        user_id: userId,
+        author_key: String(key),
+        name: String(name || key),
+        photo_url: String(photoUrl || ''),
+        country: String(country || ''),
+        bio: String(bio || ''),
+        links: String(links || ''),
+        favorite: Boolean(favorite),
+        extra_data: rest || {}
+      };
+    });
+
+    // 3. loans (derivado dos livros com status = 'loaned')
+    const loanRows = booksList
+      .filter(b => b.status === 'loaned')
+      .map(b => ({
+        user_id: userId,
+        book_id: String(b.id),
+        book_title: String(b.title || ''),
+        borrower_name: String(b.loanedTo || ''),
+        lent_date: String(b.loanedDate || ''),
+        returned_date: '',
+        status: 'active',
+        notes: String(b.notes || '')
+      }));
+
+    // 4. annual_goals
+    const goalRows = goalsList.map(g => {
+      const {
+        id, title, durationType, periodType, startDate, deadlineDate,
+        durationValue, durationUnit, targetBooks, targetPages,
+        autoCountPeriod, linkedBookIds, lastCycleKey, cycleHistory, ...rest
+      } = g || {};
+      return {
+        user_id: userId,
+        id: String(id),
+        title: String(title || ''),
+        duration_type: String(durationType || 'recurring_annual'),
+        period_type: String(periodType || 'current_year'),
+        start_date: String(startDate || ''),
+        deadline_date: String(deadlineDate || ''),
+        duration_value: durationValue != null && durationValue !== '' ? Number(durationValue) : null,
+        duration_unit: String(durationUnit || 'days'),
+        target_books: Number(targetBooks) || 1,
+        target_pages: Number(targetPages) || 0,
+        auto_count_period: autoCountPeriod !== false,
+        linked_book_ids: Array.isArray(linkedBookIds) ? linkedBookIds.map(String) : [],
+        last_cycle_key: String(lastCycleKey || ''),
+        cycle_history: Array.isArray(cycleHistory) ? cycleHistory : [],
+        extra_data: rest || {}
+      };
+    });
+
+    // 5. literary_challenges (config + contínuo + ciclos anuais + banco de 1 livro + personalizados)
+    const challengeRows = [
+      {
+        user_id: userId,
+        challenge_key: 'config:global',
+        challenge_type: 'config',
+        cycle_year: null,
+        is_annual: false,
+        title: 'Configurações de Desafios',
+        progress_data: {
+          annualFlags: ch.annualFlags || {},
+          presetConfig: ch.presetConfig || {}
+        }
+      },
+      {
+        user_id: userId,
+        challenge_key: 'continuous:slots',
+        challenge_type: 'continuous',
+        cycle_year: null,
+        is_annual: false,
+        title: 'Desafios Contínuos',
+        progress_data: {
+          slotLinks: ch.slotLinks || {},
+          presetLinks: ch.presetLinks || {}
+        }
+      },
+      {
+        user_id: userId,
+        challenge_key: 'bank:state',
+        challenge_type: 'bank',
+        cycle_year: null,
+        is_annual: false,
+        title: 'Banco de Desafios de 1 Livro',
+        progress_data: bank
+      }
+    ];
+
+    const yearlyData = (ch.yearlyData && typeof ch.yearlyData === 'object') ? ch.yearlyData : {};
+    Object.entries(yearlyData).forEach(([yKey, bucket]) => {
+      const yNum = Number(yKey);
+      if (!Number.isFinite(yNum)) return;
+      challengeRows.push({
+        user_id: userId,
+        challenge_key: `yearly:${yNum}`,
+        challenge_type: 'yearly',
+        cycle_year: yNum,
+        is_annual: true,
+        title: `Ciclo Anual ${yNum}`,
+        progress_data: {
+          slotLinks: (bucket && bucket.slotLinks) || {},
+          presetLinks: (bucket && bucket.presetLinks) || {}
+        }
+      });
+    });
+
+    const customList = Array.isArray(ch.custom) ? ch.custom : [];
+    customList.forEach(item => {
+      if (!item || !item.id) return;
+      challengeRows.push({
+        user_id: userId,
+        challenge_key: `custom:${item.id}`,
+        challenge_type: 'custom',
+        cycle_year: null,
+        is_annual: item.durationType === 'recurring_annual',
+        title: String(item.title || 'Desafio Personalizado'),
+        progress_data: item
+      });
+    });
+
+    // 6. bingo_boards (contínuo = 0 + cada ano em yearlyData)
+    const bingoRows = [];
+    const bingoAnnual = ch.annualFlags ? ch.annualFlags.bingo !== false : true;
+    if (Array.isArray(ch.bingo5x5) && ch.bingo5x5.length === 25) {
+      const m = computeBingoMetrics(ch.bingo5x5);
+      bingoRows.push({
+        user_id: userId,
+        cycle_year: 0,
+        is_annual: false,
+        cells: ch.bingo5x5,
+        stamped_count: m.stampedCount,
+        completed_lines: m.completedLines
+      });
+    }
+    Object.entries(yearlyData).forEach(([yKey, bucket]) => {
+      const yNum = Number(yKey);
+      if (!Number.isFinite(yNum) || !bucket || !Array.isArray(bucket.bingo5x5) || bucket.bingo5x5.length !== 25) return;
+      const m = computeBingoMetrics(bucket.bingo5x5);
+      bingoRows.push({
+        user_id: userId,
+        cycle_year: yNum,
+        is_annual: bingoAnnual,
+        cells: bucket.bingo5x5,
+        stamped_count: m.stampedCount,
+        completed_lines: m.completedLines
+      });
+    });
+
+    // 7. library_extras
+    const extrasRow = {
+      user_id: userId,
+      series_meta: d.seriesMeta || {},
+      collections: Array.isArray(d.collections) ? d.collections : [],
+      upcoming_releases: Array.isArray(d.upcoming) ? d.upcoming : [],
+      reading_partners: Array.isArray(d.readingPartners) ? d.readingPartners : [],
+      prefs: d.prefs || {}
+    };
+
+    return { bookRows, authorRows, loanRows, goalRows, challengeRows, bingoRows, extrasRow };
+  }
+
+  function assembleSnapshotFromTables(tablesData) {
+    const books = (tablesData.books || [])
+      .map(rowToBook)
+      .sort((a, b) => (a.manualOrder ?? 9999) - (b.manualOrder ?? 9999));
+
+    // Garante sincronia de empréstimos da tabela loans de volta nos livros
+    const activeLoansMap = new Map();
+    (tablesData.loans || []).forEach(l => {
+      if (l && l.status === 'active' && l.book_id) activeLoansMap.set(String(l.book_id), l);
+    });
+    books.forEach(b => {
+      const loan = activeLoansMap.get(String(b.id));
+      if (loan) {
+        if (!b.loanedTo && loan.borrower_name) b.loanedTo = loan.borrower_name;
+        if (!b.loanedDate && loan.lent_date) b.loanedDate = loan.lent_date;
+      }
+    });
+
+    const authorsMeta = {};
+    (tablesData.authors || []).forEach(a => {
+      if (!a || !a.author_key) return;
+      const ex = (a.extra_data && typeof a.extra_data === 'object') ? a.extra_data : {};
+      authorsMeta[a.author_key] = {
+        ...ex,
+        name: a.name || a.author_key,
+        photoUrl: a.photo_url || '',
+        country: a.country || '',
+        bio: a.bio || '',
+        links: a.links || '',
+        favorite: Boolean(a.favorite)
+      };
+    });
+
+    const goals = (tablesData.goals || []).map(g => {
+      const ex = (g.extra_data && typeof g.extra_data === 'object') ? g.extra_data : {};
+      return {
+        ...ex,
+        id: g.id,
+        title: g.title || '',
+        durationType: g.duration_type || 'recurring_annual',
+        periodType: g.period_type || 'current_year',
+        startDate: g.start_date || '',
+        deadlineDate: g.deadline_date || '',
+        durationValue: g.duration_value != null ? Number(g.duration_value) : 30,
+        durationUnit: g.duration_unit || 'days',
+        targetBooks: Number(g.target_books) || 1,
+        targetPages: Number(g.target_pages) || 0,
+        autoCountPeriod: g.auto_count_period !== false,
+        linkedBookIds: Array.isArray(g.linked_book_ids) ? g.linked_book_ids : [],
+        lastCycleKey: g.last_cycle_key || '',
+        cycleHistory: Array.isArray(g.cycle_history) ? g.cycle_history : []
+      };
+    });
+
+    const challenges = {
+      presetLinks: {},
+      slotLinks: {},
+      bingo5x5: null,
+      annualFlags: {},
+      yearlyData: {},
+      presetConfig: {},
+      custom: []
+    };
+    let challengeBank = window.LibApp.ChallengesBank ? window.LibApp.ChallengesBank.defaultState() : { customItems: [], progress: {}, pinnedIds: [] };
+
+    (tablesData.challenges || []).forEach(row => {
+      const pd = (row && row.progress_data && typeof row.progress_data === 'object') ? row.progress_data : {};
+      if (row.challenge_type === 'config' || row.challenge_key === 'config:global') {
+        challenges.annualFlags = pd.annualFlags || {};
+        challenges.presetConfig = pd.presetConfig || {};
+      } else if (row.challenge_type === 'continuous' || row.challenge_key === 'continuous:slots') {
+        challenges.slotLinks = pd.slotLinks || {};
+        challenges.presetLinks = pd.presetLinks || {};
+      } else if (row.challenge_type === 'bank' || row.challenge_key === 'bank:state') {
+        challengeBank = pd;
+      } else if (row.challenge_type === 'yearly' && row.cycle_year != null) {
+        const yKey = String(row.cycle_year);
+        challenges.yearlyData[yKey] = {
+          ...(challenges.yearlyData[yKey] || {}),
+          slotLinks: pd.slotLinks || {},
+          presetLinks: pd.presetLinks || {}
+        };
+      } else if (row.challenge_type === 'custom' && pd.id) {
+        challenges.custom.push(pd);
+      }
+    });
+
+    (tablesData.bingo || []).forEach(b => {
+      if (!b || !Array.isArray(b.cells) || b.cells.length !== 25) return;
+      if (Number(b.cycle_year) === 0) {
+        challenges.bingo5x5 = b.cells;
+      } else {
+        const yKey = String(b.cycle_year);
+        challenges.yearlyData[yKey] = {
+          slotLinks: {},
+          presetLinks: {},
+          ...(challenges.yearlyData[yKey] || {}),
+          bingo5x5: b.cells
+        };
+      }
+    });
+
+    const ex = tablesData.extras || {};
+    const updatedCandidates = [
+      ex.updated_at,
+      ...(tablesData.books || []).map(x => x.updated_at),
+      ...(tablesData.bingo || []).map(x => x.updated_at),
+      ...(tablesData.goals || []).map(x => x.updated_at)
+    ].filter(Boolean).sort();
+    const latestUpdatedAt = updatedCandidates[updatedCandidates.length - 1] || new Date().toISOString();
+
+    return {
+      schemaVersion: 2,
+      app: 'Índice',
+      exportedAt: latestUpdatedAt,
+      data: {
+        books,
+        prefs: ex.prefs || {},
+        seriesMeta: ex.series_meta || {},
+        collections: Array.isArray(ex.collections) ? ex.collections : [],
+        upcoming: Array.isArray(ex.upcoming_releases) ? ex.upcoming_releases : [],
+        authorsMeta,
+        goals,
+        challenges,
+        challengeBank,
+        readingPartners: Array.isArray(ex.reading_partners) ? ex.reading_partners : []
+      }
+    };
+  }
+
+  async function syncTableRows(sb, tableName, pkCol, rows, userId, onConflict) {
+    if (rows.length > 0) {
+      const { error: upErr } = await sb.from(tableName).upsert(rows, { onConflict });
+      if (upErr) return upErr;
+    }
+
+    // Remove registros excluídos localmente para manter a nuvem 100% espelhada
+    const { data: existing, error: selErr } = await sb
+      .from(tableName)
+      .select(pkCol)
+      .eq('user_id', userId);
+    if (selErr) return selErr;
+
+    const keepSet = new Set(rows.map(r => String(r[pkCol])));
+    const toDelete = (existing || []).map(r => r[pkCol]).filter(v => !keepSet.has(String(v)));
+    if (toDelete.length > 0) {
+      const { error: delErr } = await sb
+        .from(tableName)
+        .delete()
+        .eq('user_id', userId)
+        .in(pkCol, toDelete);
+      if (delErr) return delErr;
+    }
+    return null;
   }
 
   async function pushSnapshot(snapshot) {
     const sb = getClient();
     if (!sb) return { ok: false, error: 'Cliente Supabase indisponível.' };
     if (!currentUser) return { ok: false, error: 'Entre na sua conta para salvar na nuvem.' };
+
     const cfg = getConfig();
+    const t = cfg.tables;
+    const uid = currentUser.id;
     notifyStatus('syncing', '');
+
     try {
-      const nowIso = new Date().toISOString();
-      const { error } = await sb
-        .from(cfg.table)
-        .upsert({
-          user_id: currentUser.id,
-          payload: snapshot,
-          updated_at: nowIso
-        }, { onConflict: 'user_id' });
-      if (error) {
-        const missing = isMissingTableError(error);
-        notifyStatus('error', error.message);
-        return { ok: false, missingTable: missing, error: error.message };
+      const rows = buildRelationalRows(snapshot, uid);
+      const errors = await Promise.all([
+        syncTableRows(sb, t.books, 'id', rows.bookRows, uid, 'user_id,id'),
+        syncTableRows(sb, t.authors, 'author_key', rows.authorRows, uid, 'user_id,author_key'),
+        syncTableRows(sb, t.loans, 'book_id', rows.loanRows, uid, 'user_id,book_id'),
+        syncTableRows(sb, t.goals, 'id', rows.goalRows, uid, 'user_id,id'),
+        syncTableRows(sb, t.challenges, 'challenge_key', rows.challengeRows, uid, 'user_id,challenge_key'),
+        syncTableRows(sb, t.bingo, 'cycle_year', rows.bingoRows, uid, 'user_id,cycle_year'),
+        sb.from(t.extras).upsert(rows.extrasRow, { onConflict: 'user_id' }).then(r => r.error)
+      ]);
+
+      const firstErr = errors.find(Boolean);
+      if (firstErr) {
+        const missing = isMissingTableError(firstErr);
+        notifyStatus('error', firstErr.message);
+        return { ok: false, missingTable: missing, error: firstErr.message };
       }
+
+      const nowIso = new Date().toISOString();
       saveCloudMeta({ lastCloudSyncAt: nowIso, lastEmail: currentUser.email || '' });
       notifyStatus('synced', '');
       return { ok: true, updatedAt: nowIso };
@@ -234,26 +868,66 @@ create policy "Usuario deleta apenas sua propria biblioteca"
     const sb = getClient();
     if (!sb) return { ok: false, error: 'Cliente Supabase indisponível.' };
     if (!currentUser) return { ok: false, error: 'Entre na sua conta para baixar da nuvem.' };
+
     const cfg = getConfig();
+    const t = cfg.tables;
+    const uid = currentUser.id;
     notifyStatus('syncing', '');
+
     try {
-      const { data, error } = await sb
-        .from(cfg.table)
-        .select('payload, updated_at')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-      if (error) {
-        const missing = isMissingTableError(error);
-        notifyStatus('error', error.message);
-        return { ok: false, missingTable: missing, error: error.message };
+      const [
+        booksRes,
+        authorsRes,
+        loansRes,
+        goalsRes,
+        challengesRes,
+        bingoRes,
+        extrasRes
+      ] = await Promise.all([
+        sb.from(t.books).select('*').eq('user_id', uid),
+        sb.from(t.authors).select('*').eq('user_id', uid),
+        sb.from(t.loans).select('*').eq('user_id', uid),
+        sb.from(t.goals).select('*').eq('user_id', uid),
+        sb.from(t.challenges).select('*').eq('user_id', uid),
+        sb.from(t.bingo).select('*').eq('user_id', uid),
+        sb.from(t.extras).select('*').eq('user_id', uid).maybeSingle()
+      ]);
+
+      const firstErr = [booksRes, authorsRes, loansRes, goalsRes, challengesRes, bingoRes, extrasRes]
+        .map(r => r.error)
+        .find(Boolean);
+
+      if (firstErr) {
+        const missing = isMissingTableError(firstErr);
+        notifyStatus('error', firstErr.message);
+        return { ok: false, missingTable: missing, error: firstErr.message };
       }
-      if (!data || !data.payload) {
+
+      const tablesData = {
+        books: booksRes.data || [],
+        authors: authorsRes.data || [],
+        loans: loansRes.data || [],
+        goals: goalsRes.data || [],
+        challenges: challengesRes.data || [],
+        bingo: bingoRes.data || [],
+        extras: extrasRes.data || null
+      };
+
+      const hasAnyCloudData = tablesData.books.length > 0 ||
+        tablesData.authors.length > 0 ||
+        tablesData.goals.length > 0 ||
+        tablesData.bingo.length > 0 ||
+        tablesData.challenges.some(c => c.challenge_type === 'custom' || c.challenge_type === 'yearly');
+
+      if (!hasAnyCloudData) {
         notifyStatus('idle', '');
-        return { ok: false, empty: true, error: 'Nenhum backup salvo na nuvem para esta conta ainda.' };
+        return { ok: false, empty: true, error: 'Nenhum dado salvo na nuvem para esta conta ainda.' };
       }
-      saveCloudMeta({ lastCloudSyncAt: data.updated_at || new Date().toISOString(), lastEmail: currentUser.email || '' });
+
+      const assembled = assembleSnapshotFromTables(tablesData);
+      saveCloudMeta({ lastCloudSyncAt: assembled.exportedAt, lastEmail: currentUser.email || '' });
       notifyStatus('synced', '');
-      return { ok: true, payload: data.payload, updatedAt: data.updated_at };
+      return { ok: true, payload: assembled, updatedAt: assembled.exportedAt };
     } catch (err) {
       const msg = translateAuthError(err && err.message ? err.message : err);
       notifyStatus('error', msg);
@@ -269,7 +943,6 @@ create policy "Usuario deleta apenas sua propria biblioteca"
       Object.keys(d.authorsMeta || {}).length > 0;
   }
 
-  // Reconciliação inteligente ao entrar na conta: nunca sobrescreve dados locais sem perguntar
   async function syncAfterLogin(localSnapshot) {
     const pull = await pullSnapshot();
     if (pull.missingTable) return { status: 'missing_table', error: pull.error };
@@ -317,6 +990,8 @@ create policy "Usuario deleta apenas sua propria biblioteca"
     signUp,
     resetPassword,
     signOut,
+    buildRelationalRows,
+    assembleSnapshotFromTables,
     pushSnapshot,
     pullSnapshot,
     syncAfterLogin,

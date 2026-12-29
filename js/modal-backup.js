@@ -229,7 +229,7 @@ window.LibApp.ModalBackup = (function () {
           const newFb = dialogEl.querySelector('#supa-feedback');
           if (newFb) {
             newFb.style.color = 'var(--danger)';
-            newFb.innerHTML = `<span>Conta conectada! Falta apenas rodar o SQL da tabela <code>library_snapshots</code> no Supabase SQL Editor.</span> <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-supa-sql" style="margin-left:6px">Copiar SQL</button>`;
+            newFb.innerHTML = `<span>Conta conectada! Falta apenas executar o SQL das tabelas em <code>supabase-schema.sql</code> no Supabase SQL Editor.</span> <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-supa-sql" style="margin-left:6px">Copiar SQL</button>`;
             const cp = newFb.querySelector('#btn-copy-supa-sql');
             if (cp) cp.addEventListener('click', () => {
               if (navigator.clipboard) navigator.clipboard.writeText(Supa.SCHEMA_SQL);
@@ -371,7 +371,7 @@ window.LibApp.ModalBackup = (function () {
           if (!res.ok) {
             showSupaMessage(
               res.missingTable
-                ? 'Tabela library_snapshots ainda não criada no Supabase. Rode o SQL no SQL Editor.'
+                ? 'As tabelas ainda não foram criadas no Supabase. Execute o SQL de supabase-schema.sql no SQL Editor.'
                 : (res.error || 'Erro ao enviar.'),
               true,
               Boolean(res.missingTable)
@@ -390,7 +390,7 @@ window.LibApp.ModalBackup = (function () {
           if (!res.ok) {
             showSupaMessage(
               res.missingTable
-                ? 'Tabela library_snapshots ainda não criada no Supabase. Rode o SQL no SQL Editor.'
+                ? 'As tabelas ainda não foram criadas no Supabase. Execute o SQL de supabase-schema.sql no SQL Editor.'
                 : (res.error || 'Erro ao baixar.'),
               true,
               Boolean(res.missingTable)

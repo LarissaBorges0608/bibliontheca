@@ -62,8 +62,7 @@ window.LibApp.ModalChallenge = (function () {
     const historyHtml = ev.isRecurring ? `
       <div class="form-section" id="goal-history-section" style="margin-top:16px;${focusHistory ? 'border-color:#c9a227' : ''}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <div class="form-section-title" style="margin:0">${icon('archive', 16)} Histórico de Ciclos Anteriores (${ev.history.length})</div>
-          <span class="table-meta">Reinicia automaticamente a cada novo ciclo</span>
+          <div class="form-section-title" style="margin:0">${icon('archive', 16)} Ciclos Anteriores (${ev.history.length})</div>
         </div>
         ${ev.history.length === 0 ? `
           <p class="text-muted" style="font-size:0.83rem;margin:0">Nenhum ciclo anterior registrado ainda. Ao virar o período, o resultado atual será arquivado aqui automaticamente.</p>
@@ -268,7 +267,7 @@ window.LibApp.ModalChallenge = (function () {
       </div>
 
       <div class="modal-footer">
-        <span class="table-meta">Livros marcados como Lido entram automaticamente; você também pode vincular outros livros manualmente.</span>
+        <span class="info-tip-icon" title="Livros marcados como Lido entram automaticamente; você também pode vincular outros livros manualmente.">${icon('info', 15)}</span>
         <button type="button" class="btn btn-primary btn-sm" id="btn-close-footer">Fechar</button>
       </div>
     `;
@@ -520,13 +519,13 @@ window.LibApp.ModalChallenge = (function () {
                     <input class="form-input" type="number" min="1" id="cg-targetBooks" name="targetBooks" required value="${g.targetBooks || 12}" />
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="cg-targetPages">Meta de páginas (opcional)</label>
+                    <label class="form-label" for="cg-targetPages">Meta de páginas</label>
                     <input class="form-input" type="number" min="0" id="cg-targetPages" name="targetPages" placeholder="Ex.: 4000" value="${g.targetPages || ''}" />
                   </div>
                   <div class="form-group span-2">
                     <label class="format-check-pill">
                       <input type="checkbox" name="autoCountPeriod" ${g.autoCountPeriod !== false ? 'checked' : ''} />
-                      <span>Contabilizar automaticamente livros marcados como Lido dentro deste período/ciclo</span>
+                      <span>Incluir livros lidos no período</span>
                     </label>
                   </div>
                 </div>
@@ -540,11 +539,11 @@ window.LibApp.ModalChallenge = (function () {
                     <input class="form-input" id="cc-title" name="title" required placeholder="Ex.: Maratona de Fantasia, Leituras de Inverno..." value="${M.escapeHtml(ch.title)}" />
                   </div>
                   <div class="form-group span-2">
-                    <label class="form-label" for="cc-desc">Descrição curta</label>
-                    <input class="form-input" id="cc-desc" name="description" placeholder="Objetivo ou regras gerais do desafio..." value="${M.escapeHtml(ch.description)}" />
+                    <label class="form-label" for="cc-desc">Descrição</label>
+                    <input class="form-input" id="cc-desc" name="description" placeholder="Breve descrição do desafio..." value="${M.escapeHtml(ch.description)}" />
                   </div>
                   <div class="form-group span-2">
-                    <label class="form-label" for="cc-durationType">Tipo de Duração / Recorrência</label>
+                    <label class="form-label" for="cc-durationType">Duração / Recorrência</label>
                     <select class="form-select" id="cc-durationType" name="durationType">
                       ${M.GOAL_DURATION_TYPES.map(dt => `<option value="${dt.id}" ${ch.durationType === dt.id ? 'selected' : ''}>${dt.label}</option>`).join('')}
                     </select>

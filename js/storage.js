@@ -19,12 +19,15 @@ window.LibApp.Storage = (function () {
 
   const DEFAULT_PREFS = {
     theme: 'light',            // 'light' | 'dark'
+    shelfSpace: 'physical',    // 'physical' | 'digital'
     shelfViewMode: 'spine',    // 'spine' | 'cover'
     realSpineProportion: true, // Proporção real por quantidade de páginas
     shelfSort: 'rainbow',      // 'rainbow' | 'author' | 'title' | 'genre' | 'series' | 'pages' | 'manual'
-    shelfFormatFilter: 'all',  // 'all' | 'physical' | 'digital' | 'audio'
+    shelfFormatFilter: 'all',  // subfiltro dentro do espaço ativo
     shelfOnlyFavorites: false,
+    catalogSpace: 'all',       // 'physical' | 'digital' | 'all'
     catalogViewMode: 'table',  // 'table' | 'grid'
+    statsSpace: 'both',        // 'physical' | 'digital' | 'both'
     staleMonths: 12,           // 6 | 12 | 24
     mapColors: {}
   };

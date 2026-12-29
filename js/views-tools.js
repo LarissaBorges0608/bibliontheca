@@ -64,8 +64,8 @@ window.LibApp.ViewTools = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Desejos, Desapego & Histórico</h1>
-          <p class="page-subtitle">Gerencie sua wishlist, livros encalhados, itens para venda/troca e o arquivo de livros que já passaram pela estante.</p>
+          <h1 class="page-title">Desejos & Desapego</h1>
+          <p class="page-subtitle">Wishlist, encalhados, desapegos e histórico da estante.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary" id="wl-add-wish">
@@ -267,10 +267,6 @@ window.LibApp.ViewTools = (function () {
       ` : ''}
 
       ${wishlistSubTab === 'former' ? `
-        <div class="info-callout info-amber" style="margin-bottom:16px">
-          <span>${icon('archive', 15)} <strong>Memória do Acervo:</strong> Livros vendidos, doados ou perdidos ficam salvos aqui para consulta histórica e <strong>não entram</strong> na contagem nem nos gráficos do acervo atual.</span>
-        </div>
-
         <div class="shelf-toolbar" style="margin-bottom:18px">
           <div class="segmented-group">
             <button type="button" class="seg-btn ${formerReasonFilter === 'all' ? 'active' : ''}" data-former-flt="all">Todos (${formerBooks.length})</button>
@@ -278,6 +274,7 @@ window.LibApp.ViewTools = (function () {
             <button type="button" class="seg-btn ${formerReasonFilter === 'former_donated' ? 'active' : ''}" data-former-flt="former_donated">Doados (${formerBooks.filter(b => b.status === 'former_donated').length})</button>
             <button type="button" class="seg-btn ${formerReasonFilter === 'former_lost' ? 'active' : ''}" data-former-flt="former_lost">Perdidos (${formerBooks.filter(b => b.status === 'former_lost').length})</button>
           </div>
+          <span class="info-tip-icon" title="Livros arquivados aqui ficam salvos como memória e não entram nas contagens da estante atual">${icon('info', 15)}</span>
         </div>
 
         ${filteredFormer.length === 0 ? `
@@ -418,12 +415,12 @@ window.LibApp.ViewTools = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Próximos Lançamentos (Radar & Pré-venda)</h1>
-          <p class="page-subtitle">Acompanhe livros anunciados, continuações de sagas e controle o que você já garantiu na pré-venda.</p>
+          <h1 class="page-title">Próximos Lançamentos</h1>
+          <p class="page-subtitle">Radar de lançamentos e pré-vendas.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary" id="btn-toggle-upcoming-form">
-            ${icon(showUpcomingForm ? 'x' : 'plus', 16)} ${showUpcomingForm ? 'Fechar Formulário' : 'Novo Lançamento no Radar'}
+            ${icon(showUpcomingForm ? 'x' : 'plus', 16)} ${showUpcomingForm ? 'Fechar' : 'Novo Lançamento'}
           </button>
         </div>
       </div>
@@ -677,8 +674,8 @@ window.LibApp.ViewTools = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Sorteio Inteligente da Estante</h1>
-          <p class="page-subtitle">Indeciso sobre o que pegar no acervo? Deixe a estante escolher — respeitando automaticamente a ordem das suas sagas.</p>
+          <h1 class="page-title">Sorteio da Estante</h1>
+          <p class="page-subtitle">Escolha sua próxima leitura entre os livros disponíveis do acervo.</p>
         </div>
       </div>
 
@@ -728,12 +725,10 @@ window.LibApp.ViewTools = (function () {
           </div>
 
           <div class="raffle-excluded-box">
-            <div style="display:flex;align-items:center;gap:7px;font-weight:700;font-size:0.84rem">
-              ${icon('lock', 15)} Proteção de Sagas (${excluded.length} ignorado${excluded.length === 1 ? '' : 's'})
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:7px;font-weight:700;font-size:0.84rem">
+              <span style="display:inline-flex;align-items:center;gap:7px">${icon('lock', 15)} Continuações protegidas (${excluded.length})</span>
+              <span class="info-tip-icon" title="Continuações cujos volumes anteriores ainda não foram lidos ficam fora do sorteio">${icon('info', 14)}</span>
             </div>
-            <p style="margin:5px 0 0;font-size:0.78rem;color:var(--text-muted)">
-              Continuações cujos volumes anteriores ainda não foram marcados como <strong>Lido</strong> ficam automaticamente fora do sorteio.
-            </p>
             ${excluded.length > 0 ? `
               <ul class="excluded-list">
                 ${excluded.map(ex => `
@@ -853,8 +848,8 @@ window.LibApp.ViewTools = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Sagas, Universos & Coleções</h1>
-          <p class="page-subtitle">Ordem de leitura vs. publicação, extras decimais, leitura individual ou conjunta, universos compartilhados e coleções.</p>
+          <h1 class="page-title">Sagas & Coleções</h1>
+          <p class="page-subtitle">Séries, universos, coleções e leituras conjuntas.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary" id="series-add-book">
@@ -1221,7 +1216,7 @@ window.LibApp.ViewTools = (function () {
                       ? `<span class="badge badge-read">${icon('checkCircle', 13)} Volumes Principais Completos!</span>`
                       : `<span class="badge badge-unread">Falta${g.missingCount === 1 ? '' : 'm'} ${g.missingCount} vol. principal</span>`}
                     <button type="button" class="btn btn-secondary btn-xs" data-edit-smeta="${M.escapeHtml(g.key)}">
-                      ${icon('edit', 12)} Status & Leitura Conjunta
+                      ${icon('edit', 12)} Configurar saga
                     </button>
                   </div>
                   <div class="segmented-group" style="padding:2px">
@@ -1393,7 +1388,7 @@ window.LibApp.ViewTools = (function () {
           <article class="series-card">
             <div class="series-header">
               <div>
-                <span class="badge" style="background:var(--accent-soft);color:var(--accent);margin-bottom:5px">${icon('sparkles', 12)} Universo Compartilhado • Ordem de Leitura Sincronizada</span>
+                <span class="badge" style="background:var(--accent-soft);color:var(--accent);margin-bottom:5px">${icon('sparkles', 12)} Universo</span>
                 <h2 style="font-size:1.35rem">${M.escapeHtml(u.name)}</h2>
                 <div class="text-secondary" style="font-size:0.86rem">
                   ${u.ownedCount} no acervo • ${u.readCount} lido(s)

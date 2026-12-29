@@ -5,11 +5,11 @@ window.LibApp = window.LibApp || {};
 
 window.LibApp.Models = (function () {
   const STATUS_OPTIONS = [
-    { id: 'unread', label: 'No acervo — Não lido', shortLabel: 'Não lido', color: '#b45309', owned: true, former: false },
-    { id: 'read', label: 'No acervo — Lido', shortLabel: 'Lido', color: '#3f6212', owned: true, former: false },
+    { id: 'unread', label: 'Não lido', shortLabel: 'Não lido', color: '#b45309', owned: true, former: false },
+    { id: 'read', label: 'Lido', shortLabel: 'Lido', color: '#3f6212', owned: true, former: false },
     { id: 'abandoned', label: 'Abandonado', shortLabel: 'Abandonado', color: '#78716c', owned: true, former: false },
     { id: 'loaned', label: 'Emprestado', shortLabel: 'Emprestado', color: '#92400e', owned: true, former: false },
-    { id: 'wishlist', label: 'Lista de desejos (Ainda não possuo)', shortLabel: 'Desejado', color: '#881337', owned: false, former: false },
+    { id: 'wishlist', label: 'Lista de desejos', shortLabel: 'Desejado', color: '#881337', owned: false, former: false },
     { id: 'former_sold', label: 'Já foi meu — Vendido', shortLabel: 'Vendido', color: '#854d0e', owned: false, former: true },
     { id: 'former_donated', label: 'Já foi meu — Doado', shortLabel: 'Doado', color: '#4d7c0f', owned: false, former: true },
     { id: 'former_lost', label: 'Já foi meu — Perdido', shortLabel: 'Perdido', color: '#7f1d1d', owned: false, former: true }
@@ -27,14 +27,20 @@ window.LibApp.Models = (function () {
   ];
 
   const ACQUISITION_SOURCES = [
-    { id: 'bought_store', label: 'Comprado — Loja / Livraria (novo)', shortLabel: 'Loja / Livraria', icon: 'shoppingBag' },
-    { id: 'bought_used_store', label: 'Comprado — Sebo / Livraria usada', shortLabel: 'Sebo / Usada', icon: 'book' },
-    { id: 'bought_person', label: 'Comprado — Seminovo de outra pessoa', shortLabel: 'Seminovo (pessoa)', icon: 'user' },
-    { id: 'gift', label: 'Ganhado de presente', shortLabel: 'Presente', icon: 'gift' },
-    { id: 'traded', label: 'Trocado', shortLabel: 'Trocado', icon: 'shuffle' },
-    { id: 'book_club_box', label: 'Recebido em box / Clube do livro', shortLabel: 'Box / Clube', icon: 'box' },
-    { id: 'borrowed_not_mine', label: 'Emprestado (não é meu)', shortLabel: 'Emprestado p/ mim', icon: 'users' },
-    { id: 'other', label: 'Outro', shortLabel: 'Outro', icon: 'bookmark' }
+    { id: 'bought_store', label: 'Comprado — Loja / Livraria (novo)', shortLabel: 'Loja / Livraria', icon: 'shoppingBag', groups: ['physical'] },
+    { id: 'bought_used_store', label: 'Comprado — Sebo / Livraria usada', shortLabel: 'Sebo / Usado', icon: 'book', groups: ['physical'] },
+    { id: 'bought_person', label: 'Comprado — Seminovo de outra pessoa', shortLabel: 'Seminovo', icon: 'user', groups: ['physical'] },
+    { id: 'bought_digital', label: 'Comprado — Loja digital / Plataforma', shortLabel: 'Loja digital', icon: 'shoppingBag', groups: ['digital'] },
+    { id: 'subscription_digital', label: 'Assinatura / Serviço', shortLabel: 'Assinatura digital', icon: 'tablet', groups: ['digital'] },
+    { id: 'free_digital', label: 'Gratuito / Domínio público / Promoção', shortLabel: 'Gratuito (Digital)', icon: 'sparkles', groups: ['digital'] },
+    { id: 'bought_audio', label: 'Comprado — Plataforma de áudio', shortLabel: 'Plataforma de áudio', icon: 'headphones', groups: ['audio'] },
+    { id: 'subscription_audio', label: 'Assinatura / Streaming', shortLabel: 'Streaming de áudio', icon: 'headphones', groups: ['audio'] },
+    { id: 'free_audio', label: 'Gratuito / Domínio público', shortLabel: 'Gratuito (Áudio)', icon: 'sparkles', groups: ['audio'] },
+    { id: 'gift', label: 'Ganhado de presente', shortLabel: 'Presente', icon: 'gift', groups: ['physical', 'digital', 'audio'] },
+    { id: 'traded', label: 'Trocado', shortLabel: 'Trocado', icon: 'shuffle', groups: ['physical'] },
+    { id: 'book_club_box', label: 'Recebido em box / Clube do livro', shortLabel: 'Clube / Box', icon: 'box', groups: ['physical'] },
+    { id: 'borrowed_not_mine', label: 'Emprestado de alguém', shortLabel: 'Emprestado', icon: 'users', groups: ['physical'], legacy: true },
+    { id: 'other', label: 'Outro', shortLabel: 'Outro', icon: 'bookmark', groups: ['physical', 'digital', 'audio'] }
   ];
 
   const ARRIVAL_CONDITIONS = [
@@ -114,17 +120,17 @@ window.LibApp.Models = (function () {
   ];
 
   const GOAL_DURATION_TYPES = [
-    { id: 'recurring_annual', label: 'Meta Anual Recorrente (reinicia 1º jan)', shortLabel: 'Recorrente anual', recurring: true },
-    { id: 'recurring_monthly', label: 'Meta Mensal Recorrente (reinicia todo mês)', shortLabel: 'Recorrente mensal', recurring: true },
-    { id: 'recurring_semestral', label: 'Meta Semestral Recorrente (reinicia jan/jul)', shortLabel: 'Recorrente semestral', recurring: true },
-    { id: 'specific_dates', label: 'Data Única / Prazo Específico (início e fim)', shortLabel: 'Prazo específico', recurring: false },
-    { id: 'duration_count', label: 'Contagem por Dias ou Meses', shortLabel: 'Duração personalizada', recurring: false },
-    { id: 'continuous', label: 'Sem prazo (Contínua)', shortLabel: 'Sem prazo (Contínua)', recurring: false }
+    { id: 'recurring_annual', label: 'Anual recorrente', shortLabel: 'Recorrente anual', recurring: true },
+    { id: 'recurring_monthly', label: 'Mensal recorrente', shortLabel: 'Recorrente mensal', recurring: true },
+    { id: 'recurring_semestral', label: 'Semestral recorrente', shortLabel: 'Recorrente semestral', recurring: true },
+    { id: 'specific_dates', label: 'Prazo específico', shortLabel: 'Prazo específico', recurring: false },
+    { id: 'duration_count', label: 'Duração em dias ou meses', shortLabel: 'Duração personalizada', recurring: false },
+    { id: 'continuous', label: 'Sem prazo', shortLabel: 'Sem prazo', recurring: false }
   ];
 
   const READING_MODES = [
     { id: 'individual', label: 'Individual' },
-    { id: 'shared', label: 'Leitura Conjunta (em grupo/dupla)' }
+    { id: 'shared', label: 'Leitura conjunta' }
   ];
 
   function normalizePartnerEntry(item) {
@@ -208,8 +214,29 @@ window.LibApp.Models = (function () {
   }
 
   function getAcquisitionSourceMeta(sourceId) {
+    if (!sourceId) return null;
     const normalized = sourceId === 'bought' ? 'bought_store' : sourceId;
-    return ACQUISITION_SOURCES.find(s => s.id === normalized) || ACQUISITION_SOURCES[0];
+    return ACQUISITION_SOURCES.find(s => s.id === normalized) || null;
+  }
+
+  function getValidAcquisitionSourcesForFormats(formats, currentValue) {
+    const list = Array.isArray(formats) ? formats : [];
+    const activeGroups = new Set();
+    list.forEach(fId => {
+      const meta = FORMAT_OPTIONS.find(f => f.id === fId);
+      if (meta && (meta.group === 'physical' || meta.group === 'digital' || meta.group === 'audio')) {
+        activeGroups.add(meta.group);
+      }
+    });
+
+    if (activeGroups.size === 0) {
+      return ACQUISITION_SOURCES.filter(s => !s.legacy || s.id === currentValue);
+    }
+
+    return ACQUISITION_SOURCES.filter(s => {
+      if (s.legacy && s.id !== currentValue) return false;
+      return (s.groups || []).some(g => activeGroups.has(g));
+    });
   }
 
   function getArrivalConditionMeta(condId) {
@@ -229,11 +256,25 @@ window.LibApp.Models = (function () {
   }
 
   function hasFormatGroup(book, group) {
-    const formats = Array.isArray(book.formats) ? book.formats : [];
+    const formats = Array.isArray(book && book.formats ? book.formats : book)
+      ? (book && book.formats ? book.formats : book)
+      : [];
     return formats.some(fId => {
       const meta = FORMAT_OPTIONS.find(f => f.id === fId);
       return meta && meta.group === group;
     });
+  }
+
+  function isPhysicalBook(book) {
+    return isOwned(book) && hasFormatGroup(book, 'physical');
+  }
+
+  function isDigitalAudioBook(book) {
+    return isOwned(book) && (hasFormatGroup(book, 'digital') || hasFormatGroup(book, 'audio'));
+  }
+
+  function isDigitalOnlyBook(book) {
+    return isOwned(book) && !hasFormatGroup(book, 'physical') && (hasFormatGroup(book, 'digital') || hasFormatGroup(book, 'audio'));
   }
 
   // ---- Color utilities (Hex -> RGB -> HSL -> Rainbow Sort & Dominant Color Extractor) ----
@@ -931,13 +972,18 @@ window.LibApp.Models = (function () {
         : (typeof raw.collections === 'string' ? raw.collections.split(',').map(c => c.trim()).filter(Boolean) : []),
       acquisitionDate: raw.acquisitionDate || '',
       acquisitionSource: (() => {
+        if (!raw.acquisitionSource) return '';
         const src = raw.acquisitionSource === 'bought' ? 'bought_store' : raw.acquisitionSource;
-        return ACQUISITION_SOURCES.some(a => a.id === src) ? src : 'bought_store';
+        return ACQUISITION_SOURCES.some(a => a.id === src) ? src : '';
       })(),
       acquisitionSourceOther: (raw.acquisitionSourceOther || '').trim(),
       giftFrom: (raw.giftFrom || '').trim(),
       tradeDetails: (raw.tradeDetails || '').trim(),
-      arrivalCondition: ARRIVAL_CONDITIONS.some(c => c.id === raw.arrivalCondition) ? raw.arrivalCondition : '',
+      arrivalCondition: (() => {
+        const fmts = Array.isArray(raw.formats) && raw.formats.length > 0 ? raw.formats : ['physical_paperback'];
+        if (!hasFormatGroup(fmts, 'physical')) return '';
+        return ARRIVAL_CONDITIONS.some(c => c.id === raw.arrivalCondition) ? raw.arrivalCondition : '';
+      })(),
       price: parseOptionalNumber(raw.price),
       purchaseLocation: (raw.purchaseLocation || '').trim(),
       readDate: raw.readDate || '',
@@ -987,11 +1033,15 @@ window.LibApp.Models = (function () {
     getFormatMeta,
     getPriorityMeta,
     getAcquisitionSourceMeta,
+    getValidAcquisitionSourcesForFormats,
     getArrivalConditionMeta,
     getSeriesReleaseMeta,
     isFormer,
     isOwned,
     hasFormatGroup,
+    isPhysicalBook,
+    isDigitalAudioBook,
+    isDigitalOnlyBook,
     hexToRgb,
     rgbToHex,
     hexToHsl,

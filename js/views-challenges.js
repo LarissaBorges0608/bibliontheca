@@ -437,10 +437,10 @@ window.LibApp.ViewChallenges = (function () {
       <div class="da-stats-shell">
         <div class="page-header da-header">
           <div>
-            <span class="da-eyebrow">${icon('trophy', 13)} Salão Literário • Dark Academia</span>
+            <span class="da-eyebrow">${icon('trophy', 13)} Biblioteca</span>
             <h1 class="page-title" style="color:#f5ede0">Desafios & Metas</h1>
             <p class="page-subtitle" style="color:#c7bba8">
-              Planeje metas por ano ou data-limite, acompanhe desafios literários clássicos e crie suas próprias listas temáticas.
+              Metas por período, ciclos recorrentes e desafios literários.
             </p>
           </div>
           <div class="page-actions">
@@ -454,8 +454,7 @@ window.LibApp.ViewChallenges = (function () {
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
-              <h2 class="da-section-title">${icon('target', 18)} Metas por Período</h2>
-              <p class="da-detail" style="margin:2px 0 0;font-size:0.84rem">Ano atual, próximo ano e prazos específicos no calendário</p>
+              <h2 class="da-section-title">${icon('target', 18)} Metas</h2>
             </div>
             <button type="button" class="btn btn-xs da-btn" id="btn-quick-new-goal">
               ${icon('plus', 13)} Nova Meta
@@ -497,7 +496,7 @@ window.LibApp.ViewChallenges = (function () {
                   ${ev.targetPages > 0 ? `
                     <div>
                       <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:600;color:#c7bba8;margin-bottom:4px">
-                        <span>Páginas (opcional)</span>
+                        <span>Páginas</span>
                         <span class="tabular">${ev.pagesCount.toLocaleString('pt-BR')} / ${ev.targetPages.toLocaleString('pt-BR')} (${ev.pagesPct}%)</span>
                       </div>
                       <div class="progress-track da-track" style="height:6px">
@@ -524,10 +523,11 @@ window.LibApp.ViewChallenges = (function () {
         <section style="margin-bottom:28px">
           <div class="da-section-head">
             <div>
-              <h2 class="da-section-title">${icon('trophy', 18)} Desafios Literários Prontos</h2>
-              <p class="da-detail" style="margin:2px 0 0;font-size:0.84rem">
-                Atualizados automaticamente pelos livros marcados como Lido (${totalCompletedPresets}/${presets.length} concluídos) — clique em qualquer card para detalhar ou vincular livros
-              </p>
+              <h2 class="da-section-title">
+                ${icon('trophy', 18)} Desafios Literários
+                <span class="da-pill" style="font-family:var(--font-sans)">${totalCompletedPresets}/${presets.length}</span>
+                <span class="info-tip-icon" title="Atualizados automaticamente pelos livros marcados como Lido. Clique em qualquer card para ver detalhes ou vincular livros.">${icon('info', 14)}</span>
+              </h2>
             </div>
           </div>
 
@@ -612,13 +612,13 @@ window.LibApp.ViewChallenges = (function () {
         <section>
           <div class="da-section-head">
             <div>
-              <h2 class="da-section-title">${icon('checkSquare', 18)} Meus Desafios Personalizados</h2>
-              <p class="da-detail" style="margin:2px 0 0;font-size:0.84rem">
-                Desafios criados sob medida com quantidade livre, checklist customizada ou filtro automático (${totalCompletedCustom}/${customList.length} concluídos)
-              </p>
+              <h2 class="da-section-title">
+                ${icon('checkSquare', 18)} Desafios Personalizados
+                <span class="da-pill" style="font-family:var(--font-sans)">${totalCompletedCustom}/${customList.length}</span>
+              </h2>
             </div>
             <button type="button" class="btn btn-xs da-btn" id="btn-quick-new-custom">
-              ${icon('plus', 13)} Criar Desafio
+              ${icon('plus', 13)} Novo Desafio
             </button>
           </div>
 

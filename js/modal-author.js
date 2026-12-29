@@ -78,20 +78,24 @@ window.LibApp.ModalAuthor = (function () {
   }
 
   function renderProfile(dialogEl, authorName, state, actions, opts) {
+    const isNew = Boolean((opts && opts.isNew) || !authorName);
     if (opts && typeof opts.editMode === 'boolean') {
       isEditingProfile = opts.editMode;
     }
+    if (isNew) isEditingProfile = true;
 
     const key = (authorName || '').trim().toLowerCase();
-    const meta = (state.authorsMeta && state.authorsMeta[key]) || {};
-    const authorBooksAll = state.books.filter(b => !M.isFormer(b) && (b.author || '').trim().toLowerCase() === key);
+    const meta = key && state.authorsMeta ? (state.authorsMeta[key] || {}) : {};
+    const authorBooksAll = key
+      ? state.books.filter(b => !M.isFormer(b) && (b.author || '').trim().toLowerCase() === key)
+      : [];
 
     const inferredCountry = meta.country
       || (authorBooksAll[0] && (authorBooksAll[0].country || (authorBooksAll[0].origin === 'national' ? 'Brasil' : '')))
       || '';
 
     const profile = {
-      name: meta.name || (authorBooksAll[0] ? authorBooksAll[0].author : authorName),
+      name: meta.name || (authorBooksAll[0] ? authorBooksAll[0].author : (authorName || '')),
       photoUrl: meta.photoUrl || '',
       country: inferredCountry,
       bio: meta.bio || '',
@@ -118,24 +122,27 @@ window.LibApp.ModalAuthor = (function () {
     dialogEl.innerHTML = `
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('user', 12)} Perfil do Autor</span>
+          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('user', 12)} ${isNew ? 'Adicionar Autor' : 'Perfil do Autor'}</span>
           ${profile.country ? `<span class="badge" style="background:var(--bg-hover);color:var(--text-secondary)">${icon('globe', 12)} ${M.escapeHtml(profile.country)}</span>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:6px">
-          <button type="button" class="icon-btn" id="author-toggle-fav" title="${profile.favorite ? 'Remover dos autores favoritos' : 'Favoritar autor'}" style="${profile.favorite ? 'color:#c9a227;border-color:#c9a227' : ''}">
-            ${icon(profile.favorite ? 'starFilled' : 'star', 17)}
-          </button>
-          <button type="button" class="btn btn-secondary btn-xs" id="author-toggle-edit">
-            ${icon(isEditingProfile ? 'x' : 'edit', 13)} ${isEditingProfile ? 'Fechar Edição' : 'Editar Perfil'}
-          </button>
+          ${!isNew ? `
+            <button type="button" class="icon-btn" id="author-toggle-fav" title="${profile.favorite ? 'Remover dos autores favoritos' : 'Favoritar autor'}" style="${profile.favorite ? 'color:#c9a227;border-color:#c9a227' : ''}">
+              ${icon(profile.favorite ? 'starFilled' : 'star', 17)}
+            </button>
+            <button type="button" class="btn btn-secondary btn-xs" id="author-toggle-edit">
+              ${icon(isEditingProfile ? 'x' : 'edit', 13)} ${isEditingProfile ? 'Fechar Edição' : 'Editar Perfil'}
+            </button>
+          ` : ''}
           <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
         </div>
       </div>
 
       <div class="modal-body">
+        ${!isNew ? `
         <!-- Hero do Autor -->
         <div class="author-profile-hero">
-          <div class="author-portrait-lg">
+          <div class="author-portrait-lg" id="author-hero-portrait">
             ${profile.photoUrl
               ? `<img src="${M.escapeHtml(profile.photoUrl)}" alt="Foto de ${M.escapeHtml(profile.name)}" />`
               : `<span>${M.escapeHtml(getInitials(profile.name))}</span>`}
@@ -150,7 +157,7 @@ window.LibApp.ModalAuthor = (function () {
             </div>
             ${profile.bio
               ? `<p style="margin:0 0 8px;font-size:0.9rem;color:var(--text-secondary);white-space:pre-wrap">${M.escapeHtml(profile.bio)}</p>`
-              : `<p style="margin:0 0 8px;font-size:0.84rem;color:var(--text-muted);font-style:italic">Sem biografia cadastrada ainda. Clique em "Editar Perfil" para adicionar foto, bio e nacionalidade.</p>`}
+              : `<p style="margin:0 0 8px;font-size:0.84rem;color:var(--text-muted);font-style:italic">Sem biografia cadastrada.</p>`}
             ${profile.links ? `
               <div style="font-size:0.82rem">
                 ${safeHref
@@ -160,64 +167,91 @@ window.LibApp.ModalAuthor = (function () {
             ` : ''}
           </div>
         </div>
+        ` : ''}
 
-        <!-- Formulário de Edição Personalizável do Autor -->
+        <!-- Formulário de Adição / Edição Personalizável do Autor -->
         ${isEditingProfile ? `
-          <form class="form-section" id="author-profile-form" style="margin-top:16px">
-            <div class="form-section-title">${icon('camera', 16)} Personalizar Perfil do Autor</div>
+          <div class="amazon-import-box" style="margin-top:${isNew ? '0' : '16px'}">
+            <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;font-family:var(--font-serif);font-size:0.98rem;font-weight:700">
+              ${icon('wand', 15)} Preencher automaticamente
+              <span class="info-tip-icon" title="Cole um link da Wikipedia ou Open Library, ou digite o nome do autor para buscar foto, biografia e nacionalidade.">${icon('info', 13)}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="text"
+                     class="form-input"
+                     style="flex:1;min-width:220px"
+                     id="af-auto-input"
+                     placeholder="Cole link da Wikipedia / Open Library ou digite o nome do autor..."
+                     value="${M.escapeHtml(profile.name)}" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-author-auto-fetch">
+                ${icon('search', 14)} Buscar dados
+              </button>
+            </div>
+            <div id="af-auto-status" class="table-meta" style="margin-top:6px"></div>
+            <div id="af-auto-results" class="amazon-results-list hidden"></div>
+          </div>
+
+          <form class="form-section" id="author-profile-form" style="margin-top:12px">
+            <div class="form-section-title">${icon('camera', 16)} ${isNew ? 'Dados do Autor' : 'Personalizar Perfil do Autor'}</div>
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+              <div class="author-portrait-sm" id="af-photo-preview">
+                ${profile.photoUrl
+                  ? `<img src="${M.escapeHtml(profile.photoUrl)}" alt="" />`
+                  : `<span>${M.escapeHtml(getInitials(profile.name || '?'))}</span>`}
+              </div>
+              <div style="flex:1;min-width:0">
+                <label class="form-label" for="af-photoUrl">Foto</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+                  <input class="form-input" style="flex:1;min-width:150px" id="af-photoUrl" name="photoUrl" placeholder="URL da imagem..." value="${M.escapeHtml(profile.photoUrl)}" />
+                  <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer">
+                    ${icon('upload', 14)} Upload
+                    <input type="file" id="af-photoFile" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-ghost btn-sm ${profile.photoUrl ? '' : 'hidden'}" id="af-clear-photo">Remover</button>
+                </div>
+              </div>
+            </div>
             <div class="form-grid">
               <div class="form-group">
-                <label class="form-label" for="af-name">Nome do autor *</label>
-                <input class="form-input" id="af-name" name="name" required value="${M.escapeHtml(profile.name)}" />
+                <label class="form-label" for="af-name">Nome *</label>
+                <input class="form-input" id="af-name" name="name" required placeholder="Ex.: Clarice Lispector" value="${M.escapeHtml(profile.name)}" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="af-country">País / Nacionalidade (sincronizado com o Mapa-Múndi)</label>
+                <label class="form-label" for="af-country">País / Nacionalidade</label>
                 <input class="form-input" id="af-country" name="country" list="dl-world-countries" placeholder="Ex.: Brasil, Estados Unidos, Japão..." value="${M.escapeHtml(profile.country)}" />
                 <datalist id="dl-world-countries">${allCountries.map(c => `<option value="${M.escapeHtml(c)}"></option>`).join('')}</datalist>
               </div>
-              <div class="form-group span-2">
-                <label class="form-label" for="af-photoUrl">Foto do Autor (URL ou upload local)</label>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <input class="form-input" style="flex:1;min-width:160px" id="af-photoUrl" name="photoUrl" placeholder="https://..." value="${M.escapeHtml(profile.photoUrl)}" />
-                  <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer">
-                    ${icon('upload', 14)} Upload Foto
-                    <input type="file" id="af-photoFile" accept="image/*" class="hidden" />
-                  </label>
-                  ${profile.photoUrl ? `<button type="button" class="btn btn-ghost btn-sm" id="af-clear-photo">Remover</button>` : ''}
-                </div>
-              </div>
               <div class="form-group">
-                <label class="form-label" for="af-links">Links / Redes sociais (opcional)</label>
-                <input class="form-input" id="af-links" name="links" placeholder="https://instagram.com/... ou site oficial" value="${M.escapeHtml(profile.links)}" />
+                <label class="form-label" for="af-links">Links / Redes</label>
+                <input class="form-input" id="af-links" name="links" placeholder="Site oficial, Wikipedia ou rede social..." value="${M.escapeHtml(profile.links)}" />
               </div>
               <div class="form-group" style="justify-content:center">
                 <label class="format-check-pill" style="margin-top:16px">
                   <input type="checkbox" name="favorite" ${profile.favorite ? 'checked' : ''} />
-                  ${icon('star', 15)} Autor Favorito
+                  ${icon('star', 15)} Autor favorito
                 </label>
               </div>
               <div class="form-group span-2">
-                <label class="form-label" for="af-bio">Biografia / Notas pessoais</label>
-                <textarea class="form-textarea" id="af-bio" name="bio" rows="3" placeholder="Estilo literário, prêmios, memórias ou por que você gosta deste autor...">${M.escapeHtml(profile.bio)}</textarea>
+                <label class="form-label" for="af-bio">Biografia e notas</label>
+                <textarea class="form-textarea" id="af-bio" name="bio" rows="3" placeholder="Estilo literário, prêmios, memórias ou notas pessoais...">${M.escapeHtml(profile.bio)}</textarea>
               </div>
             </div>
             <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
               <button type="button" class="btn btn-secondary btn-sm" id="af-cancel">Cancelar</button>
-              <button type="submit" class="btn btn-primary btn-sm">${icon('check', 15)} Salvar Perfil</button>
+              <button type="submit" class="btn btn-primary btn-sm">${icon('check', 15)} ${isNew ? 'Cadastrar Autor' : 'Salvar Perfil'}</button>
             </div>
           </form>
         ` : ''}
 
+        ${!isNew ? `
         <!-- Seção 2: Ordem de Leitura do Universo (Sincronização Bidirecional) -->
         <section class="form-section" style="margin-top:18px">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
             <div>
-              <div class="form-section-title" style="margin-bottom:2px">
+              <div class="form-section-title" style="margin-bottom:0">
                 ${icon('layers', 16)} Ordem de Leitura do Universo
                 ${authorUniverses.length > 0 ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent);font-family:var(--font-sans)">${authorUniverses.map(M.escapeHtml).join(' • ')}</span>` : ''}
-              </div>
-              <div style="font-size:0.78rem;color:var(--text-muted)">
-                Arraste, use as setas ↑/↓ ou edite o número decimal (ex.: 0.5, 1.5). Alterações sincronizam automaticamente com <strong>Sagas e Universos</strong>.
+                <span class="info-tip-icon" title="Reordene por arraste, setas ou numeração decimal (0.5, 1.5). Sincronizado com Sagas e Universos.">${icon('info', 13)}</span>
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -296,64 +330,221 @@ window.LibApp.ModalAuthor = (function () {
             ${renderAuthorBookList(wishlistBooks, 'Nenhum livro deste autor na sua Lista de Desejos.')}
           </div>
         </section>
+        ` : ''}
       </div>
 
+      ${!isNew ? `
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" id="author-go-series">
           ${icon('layers', 14)} Ver em Sagas & Universos
         </button>
         <button type="button" class="btn btn-primary" id="author-close-footer">Concluir</button>
       </div>
+      ` : ''}
     `;
 
     // Close handlers
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
-    dialogEl.querySelector('#author-close-footer').addEventListener('click', actions.closeModal);
-    dialogEl.querySelector('#author-go-series').addEventListener('click', () => {
-      actions.closeModal();
-      actions.navigate('series');
-    });
+    const closeFooterBtn = dialogEl.querySelector('#author-close-footer');
+    if (closeFooterBtn) closeFooterBtn.addEventListener('click', actions.closeModal);
+    const goSeriesBtn = dialogEl.querySelector('#author-go-series');
+    if (goSeriesBtn) {
+      goSeriesBtn.addEventListener('click', () => {
+        actions.closeModal();
+        actions.navigate('series');
+      });
+    }
 
     // Toggle favorite
-    dialogEl.querySelector('#author-toggle-fav').addEventListener('click', () => {
-      actions.saveAuthorProfile(key, { ...profile, favorite: !profile.favorite }, profile.name, true);
-    });
+    const favBtn = dialogEl.querySelector('#author-toggle-fav');
+    if (favBtn) {
+      favBtn.addEventListener('click', () => {
+        actions.saveAuthorProfile(key, { ...profile, favorite: !profile.favorite }, profile.name, true);
+      });
+    }
 
     // Toggle edit mode
-    dialogEl.querySelector('#author-toggle-edit').addEventListener('click', () => {
-      isEditingProfile = !isEditingProfile;
-      renderProfile(dialogEl, profile.name, state, actions);
-    });
-
-    // Edit form bindings
-    const form = dialogEl.querySelector('#author-profile-form');
-    if (form) {
-      form.querySelector('#af-cancel').addEventListener('click', () => {
-        isEditingProfile = false;
+    const editBtn = dialogEl.querySelector('#author-toggle-edit');
+    if (editBtn) {
+      editBtn.addEventListener('click', () => {
+        isEditingProfile = !isEditingProfile;
         renderProfile(dialogEl, profile.name, state, actions);
       });
+    }
 
-      const photoFileInp = form.querySelector('#af-photoFile');
+    // Edit / Add form bindings + Auto-Import (Wikipedia / Open Library / Blocked Link fallback)
+    const form = dialogEl.querySelector('#author-profile-form');
+    if (form) {
+      const nameInp = form.querySelector('#af-name');
+      const countryInp = form.querySelector('#af-country');
       const photoUrlInp = form.querySelector('#af-photoUrl');
+      const photoFileInp = form.querySelector('#af-photoFile');
+      const clearPhotoBtn = form.querySelector('#af-clear-photo');
+      const linksInp = form.querySelector('#af-links');
+      const bioInp = form.querySelector('#af-bio');
+      const previewEl = form.querySelector('#af-photo-preview');
+
+      function refreshPhotoPreview() {
+        const url = (photoUrlInp.value || '').trim();
+        if (previewEl) {
+          previewEl.innerHTML = url
+            ? `<img src="${M.escapeHtml(url)}" alt="" />`
+            : `<span>${M.escapeHtml(getInitials(nameInp.value || profile.name || '?'))}</span>`;
+        }
+        if (clearPhotoBtn) clearPhotoBtn.classList.toggle('hidden', !url);
+      }
+
+      photoUrlInp.addEventListener('input', refreshPhotoPreview);
+      nameInp.addEventListener('input', () => {
+        if (!photoUrlInp.value.trim()) refreshPhotoPreview();
+      });
+
+      form.querySelector('#af-cancel').addEventListener('click', () => {
+        if (isNew) {
+          actions.closeModal();
+        } else {
+          isEditingProfile = false;
+          renderProfile(dialogEl, profile.name, state, actions);
+        }
+      });
+
       photoFileInp.addEventListener('change', () => {
         const file = photoFileInp.files && photoFileInp.files[0];
         if (!file) return;
         compressPortraitFile(file, dataUrl => {
           photoUrlInp.value = dataUrl;
-          actions.showToast('Foto do autor carregada! Salve o perfil para confirmar.');
+          refreshPhotoPreview();
+          actions.showToast('Foto do autor carregada! Revise e salve para confirmar.');
         });
       });
 
-      const clearPhotoBtn = form.querySelector('#af-clear-photo');
       if (clearPhotoBtn) {
-        clearPhotoBtn.addEventListener('click', () => { photoUrlInp.value = ''; });
+        clearPhotoBtn.addEventListener('click', () => {
+          photoUrlInp.value = '';
+          refreshPhotoPreview();
+        });
+      }
+
+      // ---- Preenchimento Automático (Wikipedia / Open Library / Fallback para Links Bloqueados) ----
+      const autoInput = dialogEl.querySelector('#af-auto-input');
+      const autoBtn = dialogEl.querySelector('#btn-author-auto-fetch');
+      const autoStatus = dialogEl.querySelector('#af-auto-status');
+      const autoResults = dialogEl.querySelector('#af-auto-results');
+
+      function applyImportedAuthor(item) {
+        if (item.name) nameInp.value = item.name;
+        if (item.country) countryInp.value = item.country;
+        if (item.photoUrl) photoUrlInp.value = item.photoUrl;
+        if (item.bio) bioInp.value = item.bio;
+        if (item.links && !linksInp.value.trim()) linksInp.value = item.links;
+        refreshPhotoPreview();
+        autoResults.classList.add('hidden');
+        autoResults.innerHTML = '';
+        autoStatus.innerHTML = `<span style="color:var(--success);font-weight:600">Dados preenchidos via ${M.escapeHtml(item.source)}. Revise antes de salvar.</span>`;
+        actions.showToast('Dados do autor preenchidos! Revise e clique em Salvar.');
+      }
+
+      function renderAutoResults(list) {
+        autoStatus.innerHTML = `<strong>${list.length} perfis encontrados</strong> — selecione o autor correspondente:`;
+        autoResults.classList.remove('hidden');
+        autoResults.innerHTML = list.map((r, idx) => `
+          <div class="amazon-result-item" data-pick-author-res="${idx}">
+            <div class="mini-book-thumb" style="border-radius:50%;background:var(--bg-hover)">
+              ${r.photoUrl ? `<img src="${M.escapeHtml(r.photoUrl)}" alt="" />` : M.escapeHtml(getInitials(r.name))}
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:0.86rem;line-height:1.2">${M.escapeHtml(r.name)}</div>
+              <div class="table-meta">
+                ${r.country ? `${M.escapeHtml(r.country)} • ` : ''}${M.escapeHtml(r.source)}${r.description ? ` — ${M.escapeHtml(r.description)}` : ''}
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-xs">Usar</button>
+          </div>
+        `).join('');
+
+        autoResults.querySelectorAll('[data-pick-author-res]').forEach(el => {
+          el.addEventListener('click', () => applyImportedAuthor(list[Number(el.dataset.pickAuthorRes)]));
+        });
+      }
+
+      async function runAuthorAutoFetch(overrideName) {
+        const raw = overrideName !== undefined ? overrideName : (autoInput.value.trim() || nameInp.value.trim());
+        if (!raw) {
+          autoStatus.innerHTML = '<span style="color:var(--warning)">Cole um link da Wikipedia / Open Library ou digite o nome do autor.</span>';
+          autoInput.focus();
+          return;
+        }
+        autoBtn.disabled = true;
+        autoBtn.textContent = 'Buscando...';
+        autoStatus.textContent = 'Consultando Wikipedia e Open Library...';
+        autoResults.classList.add('hidden');
+        autoResults.innerHTML = '';
+
+        try {
+          const res = overrideName !== undefined
+            ? await window.LibApp.AuthorImport.lookupAuthorByName(raw)
+            : await window.LibApp.AuthorImport.lookupAuthor(raw);
+
+          if (res.blocked) {
+            const suggested = res.extractedName || nameInp.value.trim();
+            if (res.originalUrl && !linksInp.value.trim()) linksInp.value = res.originalUrl;
+            autoStatus.innerHTML = `
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px;color:var(--text-secondary)">
+                <span>${icon('alertTriangle', 14)} ${M.escapeHtml(res.error)}</span>
+                ${suggested
+                  ? `<button type="button" class="btn btn-secondary btn-xs" id="btn-fallback-wiki-search">${icon('search', 12)} Buscar "${M.escapeHtml(suggested)}" na Wikipedia / Open Library</button>`
+                  : `<span>Digite o nome do autor acima para buscar na Wikipedia / Open Library, ou preencha manualmente abaixo.</span>`}
+              </div>
+            `;
+            const fbBtn = autoStatus.querySelector('#btn-fallback-wiki-search');
+            if (fbBtn) {
+              fbBtn.addEventListener('click', () => {
+                autoInput.value = suggested;
+                runAuthorAutoFetch(suggested);
+              });
+            }
+            return;
+          }
+
+          if (!res.ok) {
+            autoStatus.innerHTML = `<span style="color:var(--danger)">${M.escapeHtml(res.error)}</span>`;
+            return;
+          }
+
+          if (res.results.length === 1) {
+            applyImportedAuthor(res.results[0]);
+          } else {
+            renderAutoResults(res.results);
+          }
+        } catch (err) {
+          autoStatus.innerHTML = `<span style="color:var(--danger)">Erro ao buscar dados: ${M.escapeHtml(err.message || 'tente preencher manualmente')}</span>`;
+        } finally {
+          autoBtn.disabled = false;
+          autoBtn.innerHTML = `${icon('search', 14)} Buscar dados`;
+        }
+      }
+
+      if (autoBtn && autoInput) {
+        autoBtn.addEventListener('click', () => runAuthorAutoFetch());
+        autoInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runAuthorAutoFetch();
+          }
+        });
       }
 
       form.addEventListener('submit', e => {
         e.preventDefault();
         const fd = new FormData(form);
+        const finalName = String(fd.get('name') || profile.name).trim();
+        if (!finalName) {
+          actions.showToast('Informe o nome do(a) autor(a).');
+          nameInp.focus();
+          return;
+        }
         const updated = {
-          name: String(fd.get('name') || profile.name).trim(),
+          name: finalName,
           country: String(fd.get('country') || '').trim(),
           photoUrl: String(fd.get('photoUrl') || '').trim(),
           links: String(fd.get('links') || '').trim(),
@@ -361,9 +552,11 @@ window.LibApp.ModalAuthor = (function () {
           favorite: fd.get('favorite') === 'on'
         };
         isEditingProfile = false;
-        actions.saveAuthorProfile(key, updated, profile.name, true);
+        actions.saveAuthorProfile(key, updated, profile.name || finalName, true);
       });
     }
+
+    if (isNew) return;
 
     // Add book / extra in universe
     const nextOrder = universeBooks.length > 0

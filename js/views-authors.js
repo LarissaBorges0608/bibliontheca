@@ -122,12 +122,12 @@ window.LibApp.ViewAuthors = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Galeria de Autores & Mapa-Múndi</h1>
-          <p class="page-subtitle">Clique em qualquer autor para abrir seu perfil com foto, bio e ordem de leitura do universo — ou explore o mapa literário por país.</p>
+          <h1 class="page-title">Autores & Mapa-Múndi</h1>
+          <p class="page-subtitle">Perfis literários, universos e mapa de nacionalidades.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-primary btn-sm" id="btn-new-author-profile">
-            ${icon('plus', 15)} Novo Perfil de Autor
+            ${icon('plus', 15)} Novo Autor
           </button>
         </div>
       </div>
@@ -260,8 +260,8 @@ window.LibApp.ViewAuthors = (function () {
                 ` : ''}
 
                 <div class="author-card-footer">
-                  <span class="table-meta">${icon('layers', 12)} Ver perfil & ordem do universo</span>
-                  <span style="color:var(--accent);font-size:0.78rem;font-weight:700">Abrir perfil →</span>
+                  <span class="table-meta">${icon('layers', 12)} Perfil e universo</span>
+                  <span style="color:var(--accent);font-size:0.78rem;font-weight:700">Abrir →</span>
                 </div>
               </article>
             `;
@@ -284,9 +284,7 @@ window.LibApp.ViewAuthors = (function () {
 
     // Bindings
     container.querySelector('#btn-new-author-profile').addEventListener('click', () => {
-      const name = window.prompt('Nome do(a) autor(a) para criar o perfil:');
-      if (!name || !name.trim()) return;
-      actions.openAuthorProfile(name.trim(), true);
+      actions.openAuthorProfile('', true);
     });
 
     const searchInp = container.querySelector('#authors-search');

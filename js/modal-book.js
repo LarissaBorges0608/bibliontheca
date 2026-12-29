@@ -94,7 +94,7 @@ window.LibApp.ModalBook = (function () {
             ` : ''}
 
             <div>
-              <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:5px">Alterar status rapidamente</div>
+              <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:5px">Status</div>
               <div class="quick-status-row">
                 ${quickStatuses.map(s => `
                   <button type="button" class="btn btn-xs ${book.status === s.id ? 'btn-primary' : 'btn-secondary'}" data-quick-status="${s.id}">
@@ -156,6 +156,7 @@ window.LibApp.ModalBook = (function () {
                 : `${icon('user', 13)} Individual`}
             </div>
           </div>
+          ${acqMeta ? `
           <div class="detail-field">
             <div class="detail-field-label">Origem da Aquisição</div>
             <div class="detail-field-val">
@@ -164,6 +165,7 @@ window.LibApp.ModalBook = (function () {
               ${book.acquisitionSource === 'traded' && book.tradeDetails ? ` (${M.escapeHtml(book.tradeDetails)})` : ''}
             </div>
           </div>
+          ` : ''}
           ${book.purchaseLocation ? `
             <div class="detail-field">
               <div class="detail-field-label">Onde / De quem adquiriu</div>
@@ -222,7 +224,7 @@ window.LibApp.ModalBook = (function () {
 
         ${book.notes ? `
           <div style="margin-top:14px;padding:13px 15px;border-radius:10px;background:var(--bg-surface-alt);border:1px solid var(--border)">
-            <div class="detail-field-label" style="margin-bottom:4px">Notas e Observações Pessoais</div>
+            <div class="detail-field-label" style="margin-bottom:4px">Observações</div>
             <p style="margin:0;font-size:0.9rem;white-space:pre-wrap;color:var(--text-secondary)">${M.escapeHtml(book.notes)}</p>
           </div>
         ` : ''}
@@ -342,19 +344,28 @@ window.LibApp.ModalBook = (function () {
 
   function renderForm(dialogEl, initialData, allBooks, allCollections, authorsMeta, readingPartnersList, actions) {
     const isEdit = Boolean(initialData && initialData.id);
+    const initFormats = (initialData && Array.isArray(initialData.formats) && initialData.formats.length > 0)
+      ? initialData.formats
+      : ['physical_paperback'];
+    const defaultAcq = M.hasFormatGroup(initFormats, 'physical')
+      ? 'bought_store'
+      : (M.hasFormatGroup(initFormats, 'digital') ? 'bought_digital' : (M.hasFormatGroup(initFormats, 'audio') ? 'bought_audio' : ''));
     const defaults = {
       status: 'unread',
-      formats: ['physical_paperback'],
+      formats: initFormats,
       spineColor: '#92400e',
       origin: 'national',
       country: 'Brasil',
       language: 'Português',
-      acquisitionSource: 'bought_store',
+      acquisitionSource: defaultAcq,
       readingMode: 'individual',
       readingPartners: [],
       acquisitionDate: new Date().toISOString().slice(0, 10)
     };
     const data = M.normalizeBook(isEdit ? initialData : { ...defaults, ...(initialData || {}) });
+    const initialHasPhysical = M.hasFormatGroup(data.formats, 'physical');
+    const initialValidAcqSources = M.getValidAcquisitionSourcesForFormats(data.formats, data.acquisitionSource);
+    const initialAcqValue = initialValidAcqSources.some(s => s.id === data.acquisitionSource) ? data.acquisitionSource : '';
 
     const existingSeries = [...new Set(allBooks.map(b => b.seriesName).filter(Boolean))].sort();
     const existingUniverses = [...new Set(allBooks.map(b => b.universe).filter(Boolean))].sort();
@@ -378,23 +389,23 @@ window.LibApp.ModalBook = (function () {
       <form id="book-form" style="display:flex;flex-direction:column;flex:1;min-height:0">
         <div class="modal-body">
 
-          <!-- 0. Importação Rápida via Link da Amazon (ou ISBN) -->
+          <!-- 0. Importação via Link da Amazon ou ISBN -->
           <div class="amazon-import-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
               <div style="font-family:var(--font-serif);font-size:0.98rem;font-weight:700;display:flex;align-items:center;gap:7px">
-                ${icon('externalLink', 15)} Preencher automaticamente via link da Amazon (ou ISBN)
+                ${icon('externalLink', 15)} Importar via Amazon ou ISBN
+                <span class="info-tip-icon" title="Extrai título, autor, capa, idioma, editora, páginas, sinopse e saga quando disponíveis">${icon('info', 13)}</span>
               </div>
-              <span class="table-meta">Puxa título, autor, capa, idioma, editora, páginas, sinopse e saga</span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <input type="text"
                      class="form-input"
                      style="flex:1;min-width:220px"
                      id="f-amazon-import-input"
-                     placeholder="Cole o link da Amazon (ex.: amazon.com.br/.../dp/6580309313) ou ISBN..."
+                     placeholder="Cole o link da Amazon ou digite um ISBN..."
                      value="${M.escapeHtml(data.amazonUrl)}" />
               <button type="button" class="btn btn-primary btn-sm" id="btn-amazon-lookup">
-                ${icon('search', 14)} Buscar Dados
+                ${icon('search', 14)} Buscar
               </button>
             </div>
             <div id="amazon-import-status" class="table-meta" style="margin-top:6px"></div>
@@ -403,7 +414,7 @@ window.LibApp.ModalBook = (function () {
 
           <!-- 1. Posse / Status -->
           <div class="form-section">
-            <div class="form-section-title">${icon('bookmark', 16)} Posse e Status na Estante</div>
+            <div class="form-section-title">${icon('bookmark', 16)} Status</div>
             <div class="form-grid">
               <div class="form-group span-2">
                 <label class="form-label" for="f-status">Status *</label>
@@ -413,12 +424,12 @@ window.LibApp.ModalBook = (function () {
               </div>
 
               <div class="form-group ${data.status === 'read' ? '' : 'hidden'}" id="group-read-date">
-                <label class="form-label" for="f-readDate">Data de conclusão / leitura (para Metas por Ano)</label>
+                <label class="form-label" for="f-readDate">Data de conclusão</label>
                 <input class="form-input" type="date" id="f-readDate" name="readDate" value="${M.escapeHtml(data.readDate)}" />
               </div>
 
               <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-to">
-                <label class="form-label" for="f-loanedTo">Emprestado para quem?</label>
+                <label class="form-label" for="f-loanedTo">Emprestado para</label>
                 <input class="form-input" id="f-loanedTo" name="loanedTo" placeholder="Ex.: Mariana Silva" value="${M.escapeHtml(data.loanedTo)}" />
               </div>
               <div class="form-group ${data.status === 'loaned' ? '' : 'hidden'}" id="group-loaned-date">
@@ -427,48 +438,47 @@ window.LibApp.ModalBook = (function () {
               </div>
 
               <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-priority">
-                <label class="form-label" for="f-wishlistPriority">Prioridade / Prazo de compra</label>
+                <label class="form-label" for="f-wishlistPriority">Prioridade</label>
                 <select class="form-select" id="f-wishlistPriority" name="wishlistPriority">
                   ${M.WISHLIST_PRIORITIES.map(p => `<option value="${p.id}" ${data.wishlistPriority === p.id ? 'selected' : ''}>${p.label}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group ${data.status === 'wishlist' ? '' : 'hidden'}" id="group-wish-format">
-                <label class="form-label" for="f-wishlistDesiredFormat">Formato que deseja adquirir</label>
+                <label class="form-label" for="f-wishlistDesiredFormat">Formato desejado</label>
                 <select class="form-select" id="f-wishlistDesiredFormat" name="wishlistDesiredFormat">
                   ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${data.wishlistDesiredFormat === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
                 </select>
               </div>
 
               <div class="form-group ${isFormerStatus ? '' : 'hidden'}" id="group-former-date">
-                <label class="form-label" for="f-formerDate">Data em que saiu da estante</label>
+                <label class="form-label" for="f-formerDate">Data de saída</label>
                 <input class="form-input" type="date" id="f-formerDate" name="formerDate" value="${M.escapeHtml(data.formerDate)}" />
               </div>
               <div class="form-group ${isFormerStatus ? '' : 'hidden'}" id="group-former-note">
-                <label class="form-label" for="f-formerNote">Destino / Memória (opcional)</label>
-                <input class="form-input" id="f-formerNote" name="formerNote" placeholder="Ex.: Doado para biblioteca do bairro, vendido no sebo..." value="${M.escapeHtml(data.formerNote)}" />
+                <label class="form-label" for="f-formerNote">Destino / Nota</label>
+                <input class="form-input" id="f-formerNote" name="formerNote" placeholder="Ex.: Doado para biblioteca, vendido no sebo..." value="${M.escapeHtml(data.formerNote)}" />
               </div>
             </div>
           </div>
 
-          <!-- 2. Identificação + Alerta de Duplicidade -->
+          <!-- 2. Identificação -->
           <div class="form-section">
             <div class="form-section-title">${icon('book', 16)} Identificação</div>
             <div class="form-grid">
               <div class="form-group span-2">
-                <label class="form-label" for="f-title">Título do livro *</label>
+                <label class="form-label" for="f-title">Título *</label>
                 <input class="form-input" id="f-title" name="title" required placeholder="Ex.: A Quinta Estação" value="${M.escapeHtml(data.title)}" autocomplete="off" />
-                <!-- Alerta inteligente de duplicidade -->
                 <div id="duplicate-alert-box" class="hidden"></div>
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-author-search">Autor(a) * <span class="text-muted">(lista dinâmica da aba Autores)</span></label>
+                <label class="form-label" for="f-author-search">Autor(a) *</label>
                 <div class="author-combobox" id="author-combobox">
                   <input type="hidden" id="f-author" name="author" value="${M.escapeHtml(data.author)}" />
                   <div class="combobox-input-wrap">
                     <input type="text"
                            class="form-input"
                            id="f-author-search"
-                           placeholder="Buscar ou selecionar autor cadastrado..."
+                           placeholder="Selecionar ou buscar autor..."
                            value="${M.escapeHtml(data.author)}"
                            autocomplete="off"
                            required />
@@ -478,19 +488,18 @@ window.LibApp.ModalBook = (function () {
                   </div>
                   <div class="combobox-dropdown hidden" id="f-author-dropdown"></div>
                 </div>
-                <!-- Cadastro rápido de novo autor sem sair da tela do livro -->
                 <div class="quick-author-box hidden" id="quick-new-author-box">
                   <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
-                    <span>${icon('user', 13)} Cadastrar novo autor na biblioteca</span>
+                    <span>${icon('user', 13)} Novo autor</span>
                     <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-quick-author">${icon('x', 13)}</button>
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-                    <input type="text" class="form-input" id="qa-name" placeholder="Nome completo *" />
-                    <input type="text" class="form-input" id="qa-country" list="dl-qa-countries" placeholder="País (ex.: Brasil)" />
+                    <input type="text" class="form-input" id="qa-name" placeholder="Nome *" />
+                    <input type="text" class="form-input" id="qa-country" list="dl-qa-countries" placeholder="País" />
                     <datalist id="dl-qa-countries">${worldCountries.map(c => `<option value="${M.escapeHtml(c)}"></option>`).join('')}</datalist>
                   </div>
                   <div style="margin-top:7px;display:flex;justify-content:flex-end">
-                    <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-author">${icon('check', 13)} Salvar e selecionar</button>
+                    <button type="button" class="btn btn-primary btn-xs" id="btn-save-quick-author">${icon('check', 13)} Salvar</button>
                   </div>
                 </div>
               </div>
@@ -500,27 +509,27 @@ window.LibApp.ModalBook = (function () {
                 <datalist id="dl-publishers">${existingPublishers.map(p => `<option value="${M.escapeHtml(p)}"></option>`).join('')}</datalist>
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-year">Ano de publicação / Edição</label>
+                <label class="form-label" for="f-year">Ano</label>
                 <input class="form-input" type="number" id="f-year" name="year" min="1400" max="2100" placeholder="Ex.: 2021" value="${data.year || ''}" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-isbn">ISBN (opcional)</label>
+                <label class="form-label" for="f-isbn">ISBN</label>
                 <input class="form-input" id="f-isbn" name="isbn" placeholder="Ex.: 978-6580309313" value="${M.escapeHtml(data.isbn)}" />
               </div>
               <div class="form-group span-2">
-                <label class="form-label" for="f-amazonUrl">Link da Amazon (opcional)</label>
+                <label class="form-label" for="f-amazonUrl">Link da Amazon</label>
                 <input class="form-input" id="f-amazonUrl" name="amazonUrl" placeholder="https://www.amazon.com.br/..." value="${M.escapeHtml(data.amazonUrl)}" />
               </div>
               <div class="form-group span-2">
-                <label class="form-label" for="f-synopsis">Sinopse (opcional — preenchida automaticamente pela Amazon)</label>
-                <textarea class="form-textarea" id="f-synopsis" name="synopsis" rows="3" placeholder="Sinopse ou descrição oficial da obra...">${M.escapeHtml(data.synopsis)}</textarea>
+                <label class="form-label" for="f-synopsis">Sinopse</label>
+                <textarea class="form-textarea" id="f-synopsis" name="synopsis" rows="3" placeholder="Sinopse da obra...">${M.escapeHtml(data.synopsis)}</textarea>
               </div>
             </div>
           </div>
 
-          <!-- 3. Formatos e Tipos de Arquivo -->
+          <!-- 3. Formatos -->
           <div class="form-section">
-            <div class="form-section-title">${icon('layers', 16)} Formatos e Tipos de Arquivo <span style="font-family:var(--font-sans);font-size:0.76rem;color:var(--text-muted);font-weight:500">(marque todos que você possui)</span></div>
+            <div class="form-section-title">${icon('layers', 16)} Formatos</div>
             <div class="format-checkbox-grid">
               ${M.FORMAT_OPTIONS.map(f => `
                 <label class="format-check-pill">
@@ -533,33 +542,33 @@ window.LibApp.ModalBook = (function () {
 
             <div class="form-grid" style="margin-top:12px">
               <div class="form-group ${data.formats.includes('other') ? '' : 'hidden'}" id="group-custom-format">
-                <label class="form-label" for="f-customFormat">Qual outro formato?</label>
-                <input class="form-input" id="f-customFormat" name="customFormat" placeholder="Ex.: Edição de Bolso, Zine, CBZ..." value="${M.escapeHtml(data.customFormat)}" />
+                <label class="form-label" for="f-customFormat">Outro formato</label>
+                <input class="form-input" id="f-customFormat" name="customFormat" placeholder="Ex.: Edição de bolso, Zine, CBZ..." value="${M.escapeHtml(data.customFormat)}" />
               </div>
               <div class="form-group ${data.formats.includes('audiobook') ? '' : 'hidden'}" id="group-audio-duration">
-                <label class="form-label" for="f-audioDuration">Duração do Audiolivro</label>
+                <label class="form-label" for="f-audioDuration">Duração</label>
                 <input class="form-input" id="f-audioDuration" name="audioDuration" placeholder="Ex.: 12h 30min" value="${M.escapeHtml(data.audioDuration)}" />
               </div>
               <div class="form-group span-2">
-                <label class="form-label" for="f-location">Localização / Onde está guardado</label>
-                <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala — Prateleira 2, Google Drive, Kindle, PC — Pasta Livros..." value="${M.escapeHtml(data.location)}" />
+                <label class="form-label" for="f-location">Localização</label>
+                <input class="form-input" id="f-location" name="location" placeholder="Ex.: Estante da sala — Prateleira 2, Google Drive, Kindle..." value="${M.escapeHtml(data.location)}" />
               </div>
             </div>
           </div>
 
-          <!-- 4. Visual na Estante (Capa + Extração Automática de Cor + Ajuste Manual) -->
+          <!-- 4. Visual na Estante -->
           <div class="form-section">
-            <div class="form-section-title">${icon('palette', 16)} Capa, Cor da Lombada e Tamanho</div>
+            <div class="form-section-title">${icon('palette', 16)} Capa e Lombada</div>
             <div class="form-grid">
               <div class="form-group">
-                <label class="form-label" for="f-pages">Quantidade de páginas <span class="text-muted">(define a largura real da lombada)</span></label>
+                <label class="form-label" for="f-pages">Páginas</label>
                 <input class="form-input" type="number" id="f-pages" name="pages" min="0" max="9999" placeholder="Ex.: 352" value="${data.pages || ''}" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-coverUrl">Capa (URL ou upload — extrai a cor automaticamente)</label>
+                <label class="form-label" for="f-coverUrl">Capa</label>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <input class="form-input" style="flex:1;min-width:140px" id="f-coverUrl" name="coverUrl" placeholder="https://..." value="${M.escapeHtml(data.coverUrl)}" />
-                  <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer" title="Enviar imagem do computador">
+                  <input class="form-input" style="flex:1;min-width:140px" id="f-coverUrl" name="coverUrl" placeholder="URL da imagem..." value="${M.escapeHtml(data.coverUrl)}" />
+                  <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer">
                     ${icon('upload', 14)} Upload
                     <input type="file" id="f-coverFile" accept="image/*" class="hidden" />
                   </label>
@@ -571,7 +580,7 @@ window.LibApp.ModalBook = (function () {
 
               <div class="form-group span-2">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">
-                  <label class="form-label" style="margin:0">Cor da lombada (automática da capa + ajuste manual)</label>
+                  <label class="form-label" style="margin:0">Cor da lombada</label>
                   <span id="color-auto-status" style="font-size:0.76rem;color:var(--accent);font-weight:600"></span>
                 </div>
                 <div class="cover-color-preview-row">
@@ -586,7 +595,7 @@ window.LibApp.ModalBook = (function () {
                               title="${c.name}"></button>
                     `).join('')}
                     <label style="display:inline-flex;align-items:center;gap:6px;margin-left:4px;font-size:0.8rem;color:var(--text-secondary);font-weight:600">
-                      <span>Manual:</span>
+                      <span>Cor:</span>
                       <input type="color" id="f-spineColor" name="spineColor" value="${currentColor}" style="width:34px;height:28px;border:none;background:none;cursor:pointer" />
                     </label>
                   </div>
@@ -600,13 +609,13 @@ window.LibApp.ModalBook = (function () {
             <div class="form-section-title">${icon('globe', 16)} Classificação</div>
             <div class="form-grid">
               <div class="form-group">
-                <label class="form-label" for="f-genre">Gênero principal</label>
+                <label class="form-label" for="f-genre">Gênero</label>
                 <input class="form-input" id="f-genre" name="genre" list="dl-genres" placeholder="Ex.: Fantasia" value="${M.escapeHtml(data.genre)}" />
                 <datalist id="dl-genres">${existingGenres.map(g => `<option value="${M.escapeHtml(g)}"></option>`).join('')}</datalist>
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-tags">Tags secundárias (separadas por vírgula)</label>
-                <input class="form-input" id="f-tags" name="tags" placeholder="Ex.: Mitologia, Prêmio Jabuti, Releitura" value="${M.escapeHtml((data.tags || []).join(', '))}" />
+                <label class="form-label" for="f-tags">Tags</label>
+                <input class="form-input" id="f-tags" name="tags" placeholder="Separadas por vírgula..." value="${M.escapeHtml((data.tags || []).join(', '))}" />
               </div>
               <div class="form-group">
                 <label class="form-label" for="f-language">Idioma</label>
@@ -614,14 +623,14 @@ window.LibApp.ModalBook = (function () {
                 <datalist id="dl-languages">${M.LANGUAGE_SUGGESTIONS.map(l => `<option value="${l}"></option>`).join('')}</datalist>
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-origin">Origem do(a) autor(a)</label>
+                <label class="form-label" for="f-origin">Origem</label>
                 <select class="form-select" id="f-origin" name="origin">
-                  <option value="national" ${data.origin === 'national' ? 'selected' : ''}>Nacional (Brasil)</option>
+                  <option value="national" ${data.origin === 'national' ? 'selected' : ''}>Nacional</option>
                   <option value="international" ${data.origin === 'international' ? 'selected' : ''}>Internacional</option>
                 </select>
               </div>
               <div class="form-group span-2">
-                <label class="form-label" for="f-country">País de origem</label>
+                <label class="form-label" for="f-country">País</label>
                 <input class="form-input" id="f-country" name="country" placeholder="Ex.: Brasil, Estados Unidos, Japão..." value="${M.escapeHtml(data.country)}" />
               </div>
             </div>
@@ -629,21 +638,21 @@ window.LibApp.ModalBook = (function () {
 
           <!-- 6. Sagas, Universos e Coleções -->
           <div class="form-section">
-            <div class="form-section-title">${icon('layers', 16)} Sagas, Universos e Coleções Personalizadas</div>
+            <div class="form-section-title">${icon('layers', 16)} Sagas, Universos e Coleções</div>
             <div class="form-grid form-grid-3">
               <div class="form-group">
-                <label class="form-label" for="f-seriesType">Tipo de série</label>
+                <label class="form-label" for="f-seriesType">Tipo</label>
                 <select class="form-select" id="f-seriesType" name="seriesType">
                   ${M.SERIES_TYPES.map(t => `<option value="${t.id}" ${data.seriesType === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-name">
-                <label class="form-label" for="f-seriesName">Nome da Saga / Série</label>
+                <label class="form-label" for="f-seriesName">Saga / Série</label>
                 <input class="form-input" id="f-seriesName" name="seriesName" list="dl-series" placeholder="Ex.: A Terra Partida" value="${M.escapeHtml(data.seriesName)}" />
                 <datalist id="dl-series">${existingSeries.map(s => `<option value="${M.escapeHtml(s)}"></option>`).join('')}</datalist>
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-vol">
-                <label class="form-label" for="f-volumeNumber">Volume (aceita decimal ex: 0.5, 1.5)</label>
+                <label class="form-label" for="f-volumeNumber">Volume / Total</label>
                 <div style="display:flex;gap:6px">
                   <input class="form-input" style="width:52%" type="number" step="0.1" min="0" id="f-volumeNumber" name="volumeNumber" placeholder="Vol." value="${data.volumeNumber !== null ? data.volumeNumber : ''}" />
                   <input class="form-input" style="width:48%" type="number" min="1" id="f-seriesTotalVolumes" name="seriesTotalVolumes" placeholder="Total" value="${data.seriesTotalVolumes || ''}" />
@@ -651,7 +660,7 @@ window.LibApp.ModalBook = (function () {
               </div>
 
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-read">
-                <label class="form-label" for="f-readingOrder">Ordem de leitura / cronológica</label>
+                <label class="form-label" for="f-readingOrder">Ordem de leitura</label>
                 <input class="form-input" type="number" step="0.1" min="0" id="f-readingOrder" name="readingOrder" placeholder="Ex.: 0.5, 1, 2" value="${data.readingOrder !== null ? data.readingOrder : ''}" />
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-pub">
@@ -659,7 +668,7 @@ window.LibApp.ModalBook = (function () {
                 <input class="form-input" type="number" step="0.1" min="0" id="f-publicationOrder" name="publicationOrder" placeholder="Ex.: 1, 2, 3" value="${data.publicationOrder !== null ? data.publicationOrder : ''}" />
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-order-rec">
-                <label class="form-label" for="f-recommendedOrder">Ordem recomendada (opc.)</label>
+                <label class="form-label" for="f-recommendedOrder">Ordem recomendada</label>
                 <input class="form-input" type="number" step="0.1" min="0" id="f-recommendedOrder" name="recommendedOrder" placeholder="Ex.: 2.5" value="${data.recommendedOrder !== null ? data.recommendedOrder : ''}" />
               </div>
 
@@ -670,17 +679,17 @@ window.LibApp.ModalBook = (function () {
                 </label>
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-extra-label">
-                <label class="form-label" for="f-extraLabel">Rótulo do extra (ex.: Novela)</label>
+                <label class="form-label" for="f-extraLabel">Tipo de extra</label>
                 <input class="form-input" id="f-extraLabel" name="extraLabel" placeholder="Novela, Conto, Spin-off..." value="${M.escapeHtml(data.extraLabel)}" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-universe">Universo compartilhado</label>
+                <label class="form-label" for="f-universe">Universo</label>
                 <input class="form-input" id="f-universe" name="universe" list="dl-universes" placeholder="Ex.: Grishaverse, Cosmere..." value="${M.escapeHtml(data.universe)}" />
                 <datalist id="dl-universes">${existingUniverses.map(u => `<option value="${M.escapeHtml(u)}"></option>`).join('')}</datalist>
               </div>
 
               <div class="form-group" style="grid-column:1 / -1">
-                <label class="form-label">Coleções personalizadas</label>
+                <label class="form-label">Coleções</label>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
                   ${knownCollections.map(col => `
                     <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
@@ -689,64 +698,65 @@ window.LibApp.ModalBook = (function () {
                     </label>
                   `).join('')}
                 </div>
-                <input class="form-input" id="f-newCollections" name="newCollections" placeholder="Ou crie novas coleções separadas por vírgula (ex.: Favoritos de Inverno)" />
+                <input class="form-input" id="f-newCollections" name="newCollections" placeholder="Novas coleções separadas por vírgula..." />
               </div>
             </div>
           </div>
 
-          <!-- 7. Origem da Aquisição, Desapego e Dados de Coleção -->
+          <!-- 7. Aquisição e Coleção -->
           <div class="form-section">
-            <div class="form-section-title">${icon('gift', 16)} Origem da Aquisição, Condição, Desapego e Coleção</div>
+            <div class="form-section-title">${icon('gift', 16)} Aquisição e Coleção</div>
             <div class="form-grid form-grid-3">
               <div class="form-group span-2">
                 <label class="form-label" for="f-acquisitionSource">Origem da aquisição</label>
                 <select class="form-select" id="f-acquisitionSource" name="acquisitionSource">
-                  ${M.ACQUISITION_SOURCES.map(src => `<option value="${src.id}" ${data.acquisitionSource === src.id ? 'selected' : ''}>${src.label}</option>`).join('')}
+                  <option value="" ${!initialAcqValue ? 'selected' : ''}>Selecione...</option>
+                  ${initialValidAcqSources.map(src => `<option value="${src.id}" ${initialAcqValue === src.id ? 'selected' : ''}>${src.label}</option>`).join('')}
                 </select>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="f-arrivalCondition">Condição na chegada (opcional)</label>
+              <div class="form-group ${initialHasPhysical ? '' : 'hidden'}" id="group-arrival-condition">
+                <label class="form-label" for="f-arrivalCondition">Condição na chegada</label>
                 <select class="form-select" id="f-arrivalCondition" name="arrivalCondition">
                   <option value="">Não informada</option>
                   ${M.ARRIVAL_CONDITIONS.map(c => `<option value="${c.id}" ${data.arrivalCondition === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
                 </select>
               </div>
 
-              <div class="form-group span-2 ${data.acquisitionSource === 'gift' ? '' : 'hidden'}" id="group-gift-from">
-                <label class="form-label" for="f-giftFrom">Quem presenteou? (memória afetiva)</label>
-                <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara (aniversário)..." value="${M.escapeHtml(data.giftFrom)}" />
+              <div class="form-group span-2 ${initialAcqValue === 'gift' ? '' : 'hidden'}" id="group-gift-from">
+                <label class="form-label" for="f-giftFrom">Presenteado por</label>
+                <input class="form-input" id="f-giftFrom" name="giftFrom" placeholder="Ex.: Mãe, Ana Clara..." value="${M.escapeHtml(data.giftFrom)}" />
               </div>
-              <div class="form-group span-2 ${data.acquisitionSource === 'traded' ? '' : 'hidden'}" id="group-trade-details">
-                <label class="form-label" for="f-tradeDetails">Com quem ou por qual livro trocou? (opcional)</label>
-                <input class="form-input" id="f-tradeDetails" name="tradeDetails" placeholder="Ex.: Troca no Skoob com Lucas pelo livro X..." value="${M.escapeHtml(data.tradeDetails)}" />
+              <div class="form-group span-2 ${initialAcqValue === 'traded' ? '' : 'hidden'}" id="group-trade-details">
+                <label class="form-label" for="f-tradeDetails">Detalhes da troca</label>
+                <input class="form-input" id="f-tradeDetails" name="tradeDetails" placeholder="Com quem ou por qual livro..." value="${M.escapeHtml(data.tradeDetails)}" />
               </div>
-              <div class="form-group span-2 ${data.acquisitionSource === 'other' ? '' : 'hidden'}" id="group-acq-other">
+              <div class="form-group span-2 ${initialAcqValue === 'other' ? '' : 'hidden'}" id="group-acq-other">
                 <label class="form-label" for="f-acquisitionSourceOther">Especifique a origem</label>
-                <input class="form-input" id="f-acquisitionSourceOther" name="acquisitionSourceOther" placeholder="Ex.: Sorteio, cortesia da editora, herança de família..." value="${M.escapeHtml(data.acquisitionSourceOther)}" />
+                <input class="form-input" id="f-acquisitionSourceOther" name="acquisitionSourceOther" placeholder="Ex.: Sorteio, cortesia, herança..." value="${M.escapeHtml(data.acquisitionSourceOther)}" />
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="f-purchaseLocation">Onde / De quem adquiriu (opcional)</label>
-                <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Sebo do Messias, Amazon, Enjoei, amigo..." value="${M.escapeHtml(data.purchaseLocation)}" />
+                <label class="form-label" for="f-purchaseLocation">Onde / De quem adquiriu</label>
+                <input class="form-input" id="f-purchaseLocation" name="purchaseLocation" placeholder="Ex.: Sebo, Amazon, Enjoei..." value="${M.escapeHtml(data.purchaseLocation)}" />
               </div>
               <div class="form-group">
                 <label class="form-label" for="f-acquisitionDate">Data de aquisição</label>
                 <input class="form-input" type="date" id="f-acquisitionDate" name="acquisitionDate" value="${M.escapeHtml(data.acquisitionDate)}" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="f-price">Preço pago (R$)</label>
+                <label class="form-label" for="f-price">Valor pago (R$)</label>
                 <input class="form-input" type="number" step="0.01" min="0" id="f-price" name="price" placeholder="Ex.: 59.90" value="${data.price !== null && data.price !== undefined ? data.price : ''}" />
               </div>
 
               <div class="form-group">
-                <label class="form-label">Nota / Avaliação técnica (0 a 5, independente de favorito)</label>
+                <label class="form-label">Avaliação</label>
                 <div class="star-rating-input" id="form-star-rating" style="flex-wrap:wrap">
                   ${[1, 2, 3, 4, 5].map(n => `
                     <button type="button" class="star-btn ${currentRating >= n - 0.5 ? 'active' : ''}" data-star="${n}" aria-label="${n} estrelas">
                       ${icon(currentRating >= n ? 'starFilled' : (currentRating >= n - 0.5 ? 'starHalf' : 'star'), 20)}
                     </button>
                   `).join('')}
-                  <select class="form-select" id="f-rating-exact" style="padding:4px 7px;font-size:0.8rem;margin-left:4px" aria-label="Nota exata com meia estrela">
+                  <select class="form-select" id="f-rating-exact" style="padding:4px 7px;font-size:0.8rem;margin-left:4px" aria-label="Nota">
                     ${[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map(v => `<option value="${v}" ${currentRating === v ? 'selected' : ''}>${v === 0 ? 'Sem nota' : `${M.formatRating(v)} ★`}</option>`).join('')}
                   </select>
                 </div>
@@ -755,13 +765,13 @@ window.LibApp.ModalBook = (function () {
               <div class="form-group" style="justify-content:center">
                 <label class="format-check-pill">
                   <input type="checkbox" name="specialEdition" ${data.specialEdition ? 'checked' : ''} />
-                  ${icon('sparkles', 15)} Edição especial / autografada
+                  ${icon('sparkles', 15)} Edição especial
                 </label>
               </div>
               <div class="form-group" style="justify-content:center">
                 <label class="format-check-pill fav-pill-check">
                   <input type="checkbox" name="favorite" ${data.favorite ? 'checked' : ''} />
-                  ${icon('heartFilled', 15)} Favoritado da estante <span style="font-size:0.72rem;opacity:0.75">(selo próprio)</span>
+                  ${icon('heartFilled', 15)} Favoritado
                 </label>
               </div>
               <div class="form-group" style="justify-content:center">
@@ -771,9 +781,8 @@ window.LibApp.ModalBook = (function () {
                 </label>
               </div>
 
-              <!-- Campos condicionais de Desapego -->
               <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-type">
-                <label class="form-label" for="f-declutterType">Objetivo do desapego</label>
+                <label class="form-label" for="f-declutterType">Objetivo</label>
                 <select class="form-select" id="f-declutterType" name="declutterType">
                   <option value="sale" ${data.declutterType === 'sale' ? 'selected' : ''}>À venda</option>
                   <option value="trade" ${data.declutterType === 'trade' ? 'selected' : ''}>Para troca</option>
@@ -781,7 +790,7 @@ window.LibApp.ModalBook = (function () {
                 </select>
               </div>
               <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-price">
-                <label class="form-label" for="f-declutterPrice">Valor desejado p/ venda (R$)</label>
+                <label class="form-label" for="f-declutterPrice">Valor desejado (R$)</label>
                 <input class="form-input" type="number" step="0.01" min="0" id="f-declutterPrice" name="declutterPrice" placeholder="Ex.: 45.00" value="${data.declutterPrice !== null && data.declutterPrice !== undefined ? data.declutterPrice : ''}" />
               </div>
               <div class="form-group ${data.forDeclutter ? '' : 'hidden'}" id="group-declutter-res" style="justify-content:center">
@@ -792,7 +801,7 @@ window.LibApp.ModalBook = (function () {
               </div>
 
               <div class="form-group" style="grid-column:1 / -1">
-                <label class="form-label" for="f-readingMode">Tipo de leitura (Individual ou Conjunta)</label>
+                <label class="form-label" for="f-readingMode">Tipo de leitura</label>
                 <div class="form-grid" style="margin-top:2px">
                   <div class="form-group">
                     <select class="form-select" id="f-readingMode" name="readingMode">
@@ -800,11 +809,10 @@ window.LibApp.ModalBook = (function () {
                     </select>
                   </div>
                   <div class="form-group ${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-input">
-                    <input class="form-input" id="f-newPartners" name="newPartners" placeholder="Adicionar novas pessoas (separadas por vírgula)..." />
+                    <input class="form-input" id="f-newPartners" name="newPartners" placeholder="Adicionar parceiros ou clubes..." />
                   </div>
                 </div>
                 <div class="${data.readingMode === 'shared' ? '' : 'hidden'}" id="group-reading-partners-chips" style="margin-top:8px">
-                  <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:5px">Parceiros de leitura salvos (clique para selecionar):</div>
                   <div style="display:flex;flex-wrap:wrap;gap:6px">
                     ${knownPartners.map(p => `
                       <label class="format-check-pill" style="padding:5px 10px;font-size:0.8rem">
@@ -817,8 +825,8 @@ window.LibApp.ModalBook = (function () {
               </div>
 
               <div class="form-group" style="grid-column:1 / -1">
-                <label class="form-label" for="f-notes">Notas e observações</label>
-                <textarea class="form-textarea" id="f-notes" name="notes" rows="3" placeholder="Detalhes da edição, dedicatória, impressões da coleção...">${M.escapeHtml(data.notes)}</textarea>
+                <label class="form-label" for="f-notes">Observações</label>
+                <textarea class="form-textarea" id="f-notes" name="notes" rows="3" placeholder="Anotações pessoais, dedicatória, detalhes da edição...">${M.escapeHtml(data.notes)}</textarea>
               </div>
             </div>
           </div>
@@ -849,7 +857,10 @@ window.LibApp.ModalBook = (function () {
       }
       const match = matches[0];
       const existingFormatsText = (match.formats || []).map(f => M.getFormatMeta(f).label).join(', ');
-      const locText = match.location ? ` em <strong>${M.escapeHtml(match.location)}</strong>` : '';
+      const spaceLabel = M.isPhysicalBook(match) && M.isDigitalAudioBook(match)
+        ? 'na Estante Física e no Acervo Digital'
+        : (M.isPhysicalBook(match) ? 'na Estante Física' : (M.isDigitalAudioBook(match) ? 'no Acervo Digital' : 'na biblioteca'));
+      const locText = match.location ? ` (${M.escapeHtml(match.location)})` : '';
       const checkedNow = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
       const newOnes = checkedNow.filter(f => !(match.formats || []).includes(f));
       const newLabel = newOnes.length > 0
@@ -862,15 +873,15 @@ window.LibApp.ModalBook = (function () {
           <div style="display:flex;align-items:flex-start;gap:9px">
             <span style="color:var(--warning);flex-shrink:0;margin-top:2px">${icon('alertTriangle', 17)}</span>
             <div style="flex:1">
-              <div style="font-weight:700;font-size:0.86rem">Possível duplicidade detectada no acervo!</div>
+              <div style="font-weight:700;font-size:0.86rem">Livro já cadastrado</div>
               <p style="margin:3px 0 8px;font-size:0.82rem;color:var(--text-secondary)">
-                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong> (${M.escapeHtml(match.author)}) em
+                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong> (${M.escapeHtml(match.author)}) ${spaceLabel} em
                 <strong>${M.escapeHtml(existingFormatsText)}</strong>${locText}.
-                Deseja adicionar <strong>${M.escapeHtml(newLabel)}</strong> ao registro existente?
+                Deseja vincular <strong>${M.escapeHtml(newLabel)}</strong> ao mesmo registro?
               </p>
               <div style="display:flex;flex-wrap:wrap;gap:6px">
                 <button type="button" class="btn btn-primary btn-xs" id="btn-merge-duplicate" data-match-id="${match.id}">
-                  ${icon('plus', 13)} Adicionar formato ao existente
+                  ${icon('plus', 13)} Vincular ao registro existente
                 </button>
                 <button type="button" class="btn btn-secondary btn-xs" id="btn-open-duplicate" data-match-id="${match.id}">
                   Abrir ficha existente
@@ -893,14 +904,46 @@ window.LibApp.ModalBook = (function () {
       });
     }
 
+    const acqSel = dialogEl.querySelector('#f-acquisitionSource');
+    const arrivalCondGroup = dialogEl.querySelector('#group-arrival-condition');
+    const arrivalCondSel = dialogEl.querySelector('#f-arrivalCondition');
+
+    function syncAcqConditionalFields() {
+      const v = acqSel.value;
+      dialogEl.querySelector('#group-gift-from').classList.toggle('hidden', v !== 'gift');
+      dialogEl.querySelector('#group-trade-details').classList.toggle('hidden', v !== 'traded');
+      dialogEl.querySelector('#group-acq-other').classList.toggle('hidden', v !== 'other');
+    }
+
+    function syncFormatDependentFields() {
+      const checked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
+      dialogEl.querySelector('#group-custom-format').classList.toggle('hidden', !checked.includes('other'));
+      dialogEl.querySelector('#group-audio-duration').classList.toggle('hidden', !checked.includes('audiobook'));
+
+      // Condição na chegada: somente quando houver formato Físico
+      const hasPhysical = M.hasFormatGroup(checked, 'physical');
+      if (arrivalCondGroup) arrivalCondGroup.classList.toggle('hidden', !hasPhysical);
+      if (!hasPhysical && arrivalCondSel) arrivalCondSel.value = '';
+
+      // Origem da aquisição dinâmica conforme formatos marcados
+      const currentVal = acqSel.value;
+      const validSources = M.getValidAcquisitionSourcesForFormats(checked, currentVal);
+      const stillValid = validSources.some(s => s.id === currentVal);
+      const nextVal = stillValid ? currentVal : '';
+
+      acqSel.innerHTML = [
+        `<option value="" ${!nextVal ? 'selected' : ''}>Selecione...</option>`,
+        ...validSources.map(src => `<option value="${src.id}" ${nextVal === src.id ? 'selected' : ''}>${src.label}</option>`)
+      ].join('');
+      acqSel.value = nextVal;
+      syncAcqConditionalFields();
+
+      if (!dupBox.classList.contains('hidden')) updateDuplicateAlert();
+    }
+
     titleInp.addEventListener('input', updateDuplicateAlert);
     dialogEl.querySelectorAll('input[name="formats"]').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const checked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
-        dialogEl.querySelector('#group-custom-format').classList.toggle('hidden', !checked.includes('other'));
-        dialogEl.querySelector('#group-audio-duration').classList.toggle('hidden', !checked.includes('audiobook'));
-        if (!dupBox.classList.contains('hidden')) updateDuplicateAlert();
-      });
+      cb.addEventListener('change', syncFormatDependentFields);
     });
 
     // ---- Dynamic Author Combobox (busca + lista de autores cadastrados + cadastrar novo na hora) ----
@@ -1034,13 +1077,7 @@ window.LibApp.ModalBook = (function () {
     });
 
     // ---- Acquisition Source -> Gift / Trade / Other ----
-    const acqSel = dialogEl.querySelector('#f-acquisitionSource');
-    acqSel.addEventListener('change', () => {
-      const v = acqSel.value;
-      dialogEl.querySelector('#group-gift-from').classList.toggle('hidden', v !== 'gift');
-      dialogEl.querySelector('#group-trade-details').classList.toggle('hidden', v !== 'traded');
-      dialogEl.querySelector('#group-acq-other').classList.toggle('hidden', v !== 'other');
-    });
+    acqSel.addEventListener('change', syncAcqConditionalFields);
 
     // ---- Reading Mode (Individual vs Conjunta) ----
     const rmSel = dialogEl.querySelector('#f-readingMode');
@@ -1214,17 +1251,7 @@ window.LibApp.ModalBook = (function () {
 
       amzResults.classList.add('hidden');
       amzResults.innerHTML = '';
-      const filledFields = [
-        item.title && 'título',
-        item.author && 'autor',
-        item.coverUrl && 'capa',
-        item.language && 'idioma',
-        item.publisher && 'editora',
-        item.pages && 'páginas',
-        item.synopsis && 'sinopse',
-        item.seriesName && 'saga'
-      ].filter(Boolean).join(', ');
-      amzStatus.innerHTML = `<span style="color:var(--success);font-weight:600">Dados importados (${M.escapeHtml(item.source)}): ${M.escapeHtml(filledFields)}. Revise os campos antes de salvar.</span>`;
+      amzStatus.innerHTML = `<span style="color:var(--success);font-weight:600">Dados preenchidos (${M.escapeHtml(item.source)}). Revise antes de salvar.</span>`;
       actions.showToast('Dados do livro preenchidos a partir do link!');
     }
 
@@ -1275,7 +1302,7 @@ window.LibApp.ModalBook = (function () {
         amzStatus.innerHTML = `<span style="color:var(--danger)">Erro ao buscar dados: ${M.escapeHtml(err.message || 'verifique sua conexão')}</span>`;
       } finally {
         amzBtn.disabled = false;
-        amzBtn.innerHTML = `${icon('search', 14)} Buscar Dados`;
+        amzBtn.innerHTML = `${icon('search', 14)} Buscar`;
       }
     }
 
@@ -1395,11 +1422,11 @@ window.LibApp.ModalBook = (function () {
         extraLabel: isStandalone ? '' : fd.get('extraLabel'),
         universe: fd.get('universe'),
         collections: mergedCollections,
-        acquisitionSource: fd.get('acquisitionSource'),
+        acquisitionSource: fd.get('acquisitionSource') || '',
         acquisitionSourceOther: fd.get('acquisitionSource') === 'other' ? fd.get('acquisitionSourceOther') : '',
         giftFrom: fd.get('acquisitionSource') === 'gift' ? fd.get('giftFrom') : '',
         tradeDetails: fd.get('acquisitionSource') === 'traded' ? fd.get('tradeDetails') : '',
-        arrivalCondition: fd.get('arrivalCondition'),
+        arrivalCondition: M.hasFormatGroup(selectedFormats, 'physical') ? fd.get('arrivalCondition') : '',
         acquisitionDate: fd.get('acquisitionDate'),
         readDate: status === 'read' ? (fd.get('readDate') || data.readDate || new Date().toISOString().slice(0, 10)) : fd.get('readDate'),
         readingMode,

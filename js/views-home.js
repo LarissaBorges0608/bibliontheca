@@ -36,10 +36,17 @@ window.LibApp.ViewHome = (function () {
     }
   }
 
-  function filterByShelfFormat(books, formatFilter) {
-    if (formatFilter === 'physical') return books.filter(b => M.hasFormatGroup(b, 'physical'));
-    if (formatFilter === 'digital') return books.filter(b => M.hasFormatGroup(b, 'digital'));
-    if (formatFilter === 'audio') return books.filter(b => M.hasFormatGroup(b, 'audio'));
+  function filterByShelfSubFormat(books, space, subFilter) {
+    if (space === 'digital') {
+      if (subFilter === 'digital_kindle') return books.filter(b => (b.formats || []).includes('digital_kindle'));
+      if (subFilter === 'digital_epub') return books.filter(b => (b.formats || []).includes('digital_epub'));
+      if (subFilter === 'digital_pdf') return books.filter(b => (b.formats || []).includes('digital_pdf'));
+      if (subFilter === 'audiobook') return books.filter(b => (b.formats || []).includes('audiobook'));
+      return books;
+    }
+    if (subFilter === 'physical_paperback') return books.filter(b => (b.formats || []).includes('physical_paperback'));
+    if (subFilter === 'physical_hardcover') return books.filter(b => (b.formats || []).includes('physical_hardcover'));
+    if (subFilter === 'physical_box') return books.filter(b => (b.formats || []).includes('physical_box'));
     return books;
   }
 
@@ -156,18 +163,38 @@ window.LibApp.ViewHome = (function () {
 
   function render(container, state, actions) {
     const owned = state.books.filter(M.isOwned);
-    const totalOwned = owned.length;
-    const unreadCount = owned.filter(b => b.status === 'unread').length;
-    const unreadPct = totalOwned > 0 ? Math.round((unreadCount / totalOwned) * 100) : 0;
-    const readCount = owned.filter(b => b.status === 'read').length;
-    const favCount = owned.filter(b => b.favorite).length;
-    const physCount = owned.filter(b => M.hasFormatGroup(b, 'physical')).length;
-    const digCount = owned.filter(b => M.hasFormatGroup(b, 'digital')).length;
-    const audioCount = owned.filter(b => M.hasFormatGroup(b, 'audio')).length;
+    const physicalBooks = owned.filter(M.isPhysicalBook);
+    const digitalBooks = owned.filter(M.isDigitalAudioBook);
+    const digitalOnlyCount = owned.filter(M.isDigitalOnlyBook).length;
+    const dualFormatCount = physicalBooks.filter(M.isDigitalAudioBook).length;
 
+    // Métricas da Estante Física (exclusivos digitais NÃO entram nesta contagem)
+    const physTotal = physicalBooks.length;
+    const physUnread = physicalBooks.filter(b => b.status === 'unread').length;
+    const physUnreadPct = physTotal > 0 ? Math.round((physUnread / physTotal) * 100) : 0;
+    const physRead = physicalBooks.filter(b => b.status === 'read').length;
+    const physFav = physicalBooks.filter(b => b.favorite).length;
+
+    // Métricas do Acervo Digital (Kindle / eBooks / PDF / Áudio)
+    const digTotal = digitalBooks.length;
+    const digRead = digitalBooks.filter(b => b.status === 'read').length;
+    const digUnread = digitalBooks.filter(b => b.status === 'unread').length;
+    const digKindleCount = digitalBooks.filter(b => (b.formats || []).includes('digital_kindle')).length;
+    const digEpubCount = digitalBooks.filter(b => (b.formats || []).includes('digital_epub')).length;
+    const digPdfCount = digitalBooks.filter(b => (b.formats || []).includes('digital_pdf')).length;
+    const digAudioCount = digitalBooks.filter(b => (b.formats || []).includes('audiobook')).length;
+
+    const physPaperbackCount = physicalBooks.filter(b => (b.formats || []).includes('physical_paperback')).length;
+    const physHardcoverCount = physicalBooks.filter(b => (b.formats || []).includes('physical_hardcover')).length;
+    const physBoxCount = physicalBooks.filter(b => (b.formats || []).includes('physical_box')).length;
+
+    const shelfSpace = state.prefs.shelfSpace === 'digital' ? 'digital' : 'physical';
     const { shelfViewMode, shelfSort, shelfFormatFilter, shelfOnlyFavorites } = state.prefs;
     const realProportion = state.prefs.realSpineProportion !== false;
-    let filtered = filterByShelfFormat(owned, shelfFormatFilter);
+
+    const activePool = shelfSpace === 'digital' ? digitalBooks : physicalBooks;
+    const activeFavCount = activePool.filter(b => b.favorite).length;
+    let filtered = filterByShelfSubFormat(activePool, shelfSpace, shelfFormatFilter);
     if (shelfOnlyFavorites) filtered = filtered.filter(b => b.favorite);
     const ordered = sortOwnedBooks(filtered, shelfSort);
 
@@ -180,8 +207,8 @@ window.LibApp.ViewHome = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Minha Biblioteca</h1>
-          <p class="page-subtitle">Seu acervo pessoal organizado em estante visual — livros físicos, digitais e audiolivros.</p>
+          <h1 class="page-title">${shelfSpace === 'digital' ? 'Acervo Digital' : 'Minha Estante'}</h1>
+          <p class="page-subtitle">${shelfSpace === 'digital' ? 'Kindle, eBooks, PDFs e audiolivros.' : 'Sua estante física em exibição visual.'}</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-secondary" id="home-go-raffle">
@@ -193,24 +220,39 @@ window.LibApp.ViewHome = (function () {
         </div>
       </div>
 
-      <!-- Cards de Resumo do Acervo -->
+      <!-- Seletor Principal: Estante Física vs Acervo Digital -->
+      <div class="space-switcher" role="tablist" aria-label="Espaço da biblioteca">
+        <button type="button" role="tab" aria-selected="${shelfSpace === 'physical'}" class="space-tab ${shelfSpace === 'physical' ? 'active' : ''}" data-shelf-space="physical">
+          ${icon('book', 16)}
+          <span>Estante Física</span>
+          <span class="space-tab-count">${physTotal}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="${shelfSpace === 'digital'}" class="space-tab ${shelfSpace === 'digital' ? 'active' : ''}" data-shelf-space="digital">
+          ${icon('tablet', 16)}
+          <span>Acervo Digital</span>
+          <span class="space-tab-sub">Kindle • eBooks • Áudio</span>
+          <span class="space-tab-count">${digTotal}</span>
+        </button>
+      </div>
+
+      <!-- Cards de Resumo (Estante Física separada do Acervo Digital) -->
       <section class="kpi-grid" aria-label="Resumo do acervo">
         <div class="kpi-card">
           <div class="kpi-top">
-            <span class="kpi-label">Total na Biblioteca</span>
+            <span class="kpi-label">Estante Física</span>
             <span class="kpi-icon">${icon('library', 17)}</span>
           </div>
-          <div class="kpi-value">${totalOwned}</div>
-          <div class="kpi-detail">${totalOwned === 1 ? 'livro no acervo' : 'livros no seu acervo'}</div>
+          <div class="kpi-value">${physTotal}</div>
+          <div class="kpi-detail">${physTotal === 1 ? 'livro físico' : 'livros físicos'}${dualFormatCount > 0 ? ` • ${dualFormatCount} também digital` : ''}</div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-top">
-            <span class="kpi-label">Não Lidos no Acervo</span>
+            <span class="kpi-label">Não Lidos (Físicos)</span>
             <span class="kpi-icon amber">${icon('bookmark', 17)}</span>
           </div>
-          <div class="kpi-value">${unreadCount}</div>
-          <div class="kpi-detail"><strong>${unreadCount} não lidos</strong> — ${unreadPct}% da biblioteca</div>
+          <div class="kpi-value">${physUnread}</div>
+          <div class="kpi-detail"><strong>${physUnread} não lidos</strong> — ${physUnreadPct}% da estante física</div>
         </div>
 
         <div class="kpi-card">
@@ -218,39 +260,53 @@ window.LibApp.ViewHome = (function () {
             <span class="kpi-label">Lidos & Favoritados</span>
             <span class="kpi-icon green">${icon('heartFilled', 17)}</span>
           </div>
-          <div class="kpi-value">${readCount} <span style="font-size:1.1rem;color:#c9a227;font-family:var(--font-sans);font-weight:700">/ ${favCount} ♥</span></div>
-          <div class="kpi-detail">${readCount} lidos • ${favCount} favoritado${favCount === 1 ? '' : 's'} (independente da nota)</div>
+          <div class="kpi-value">${physRead} <span style="font-size:1.1rem;color:#c9a227;font-family:var(--font-sans);font-weight:700">/ ${physFav} ♥</span></div>
+          <div class="kpi-detail">${physRead} lidos • ${physFav} favoritado${physFav === 1 ? '' : 's'} físicos</div>
         </div>
 
-        <div class="kpi-card">
+        <div class="kpi-card kpi-card-clickable ${shelfSpace === 'digital' ? 'kpi-card-highlight' : ''}" id="kpi-go-digital" title="Abrir Acervo Digital">
           <div class="kpi-top">
-            <span class="kpi-label">Formatos no Acervo</span>
-            <span class="kpi-icon blue">${icon('layers', 17)}</span>
+            <span class="kpi-label">Acervo Digital</span>
+            <span class="kpi-icon blue">${icon('tablet', 17)}</span>
           </div>
-          <div class="format-split-pills">
-            <span class="split-pill">${icon('book', 13)} ${physCount} Físicos</span>
-            <span class="split-pill">${icon('tablet', 13)} ${digCount} eBooks/PDF</span>
-            <span class="split-pill">${icon('headphones', 13)} ${audioCount} Áudio</span>
-          </div>
-          <div class="kpi-detail" style="margin-top:4px;font-size:0.76rem">Livros com múltiplos formatos contam em cada categoria</div>
+          <div class="kpi-value">${digTotal}</div>
+          <div class="kpi-detail">${digRead} lidos • ${digUnread} não lidos${digitalOnlyCount !== digTotal ? ` • ${digitalOnlyCount} só digitais` : ''}</div>
         </div>
       </section>
 
       <!-- Barra de Controles da Estante -->
       <section class="shelf-toolbar" aria-label="Controles da estante">
         <div class="segmented-group" role="group" aria-label="Filtrar por formato">
-          <button type="button" class="seg-btn ${shelfFormatFilter === 'all' ? 'active' : ''}" data-shelf-fmt="all">
-            Todos (${totalOwned})
-          </button>
-          <button type="button" class="seg-btn ${shelfFormatFilter === 'physical' ? 'active' : ''}" data-shelf-fmt="physical">
-            ${icon('book', 14)} Físicos (${physCount})
-          </button>
-          <button type="button" class="seg-btn ${shelfFormatFilter === 'digital' ? 'active' : ''}" data-shelf-fmt="digital">
-            ${icon('tablet', 14)} Digitais (${digCount})
-          </button>
-          <button type="button" class="seg-btn ${shelfFormatFilter === 'audio' ? 'active' : ''}" data-shelf-fmt="audio">
-            ${icon('headphones', 14)} Audiolivros (${audioCount})
-          </button>
+          ${shelfSpace === 'physical' ? `
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'all' ? 'active' : ''}" data-shelf-fmt="all">
+              Todos (${physTotal})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'physical_paperback' ? 'active' : ''}" data-shelf-fmt="physical_paperback">
+              Capa comum (${physPaperbackCount})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'physical_hardcover' ? 'active' : ''}" data-shelf-fmt="physical_hardcover">
+              Capa dura (${physHardcoverCount})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'physical_box' ? 'active' : ''}" data-shelf-fmt="physical_box">
+              Box (${physBoxCount})
+            </button>
+          ` : `
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'all' ? 'active' : ''}" data-shelf-fmt="all">
+              Todos (${digTotal})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'digital_kindle' ? 'active' : ''}" data-shelf-fmt="digital_kindle">
+              ${icon('tablet', 14)} Kindle (${digKindleCount})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'digital_epub' ? 'active' : ''}" data-shelf-fmt="digital_epub">
+              EPUB (${digEpubCount})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'digital_pdf' ? 'active' : ''}" data-shelf-fmt="digital_pdf">
+              PDF (${digPdfCount})
+            </button>
+            <button type="button" class="seg-btn ${shelfFormatFilter === 'audiobook' ? 'active' : ''}" data-shelf-fmt="audiobook">
+              ${icon('headphones', 14)} Áudio (${digAudioCount})
+            </button>
+          `}
         </div>
 
         <div class="shelf-controls-right">
@@ -276,32 +332,32 @@ window.LibApp.ViewHome = (function () {
             </button>
           </div>
 
-          <button type="button" class="toggle-chip fav-filter-chip ${shelfOnlyFavorites ? 'active' : ''}" id="btn-shelf-only-fav" title="Mostrar apenas livros marcados como Favoritado (independente das estrelas)">
-            ${icon(shelfOnlyFavorites ? 'heartFilled' : 'heart', 13)} Favoritados (${favCount})
+          <button type="button" class="toggle-chip fav-filter-chip ${shelfOnlyFavorites ? 'active' : ''}" id="btn-shelf-only-fav">
+            ${icon(shelfOnlyFavorites ? 'heartFilled' : 'heart', 13)} Favoritados (${activeFavCount})
           </button>
 
           ${shelfViewMode === 'spine' ? `
-            <button type="button" class="toggle-chip ${realProportion ? 'active' : ''}" id="btn-real-proportion" title="Ativar largura proporcional à quantidade de páginas (livros longos mais largos, curtos mais finos)">
-              ${icon('sliders', 14)} Proporção real: ${realProportion ? 'ON' : 'OFF'}
+            <button type="button" class="toggle-chip ${realProportion ? 'active' : ''}" id="btn-real-proportion" title="Ajusta a largura da lombada conforme o número de páginas">
+              ${icon('sliders', 14)} Proporção real
             </button>
           ` : ''}
         </div>
       </section>
 
       <div class="shelf-hint-bar">
-        <span>Exibindo <strong>${ordered.length}</strong> ${ordered.length === 1 ? 'livro' : 'livros'} na estante. Clique em qualquer exemplar para abrir a ficha completa.</span>
+        <span><strong>${ordered.length}</strong> ${ordered.length === 1 ? (shelfSpace === 'digital' ? 'título digital' : 'livro físico') : (shelfSpace === 'digital' ? 'títulos digitais' : 'livros físicos')}</span>
         <span class="shelf-hint-chip">
-          ${icon('grip', 13)} Arraste e solte qualquer livro para organizar manualmente
+          ${icon('grip', 13)} Arraste para reordenar
         </span>
       </div>
 
       <!-- Estante Visual Interativa -->
       ${ordered.length === 0 ? `
         <div class="empty-state">
-          ${icon('library', 36)}
-          <h3>Nenhum livro nesta visualização da estante</h3>
-          <p>Ajuste o filtro de formato acima ou adicione um novo livro ao seu acervo.</p>
-          <button type="button" class="btn btn-primary" id="empty-add-book">${icon('plus', 15)} Adicionar Livro</button>
+          ${icon(shelfSpace === 'digital' ? 'tablet' : 'library', 36)}
+          <h3>${shelfSpace === 'digital' ? 'Nenhum título no Acervo Digital' : 'Nenhum livro na Estante Física'}</h3>
+          <p>${shelfSpace === 'digital' ? 'Adicione um livro em Kindle, EPUB, PDF ou audiolivro.' : 'Adicione seu primeiro livro físico ou alterne para o Acervo Digital.'}</p>
+          <button type="button" class="btn btn-primary" id="empty-add-book">${icon('plus', 15)} ${shelfSpace === 'digital' ? 'Adicionar Digital' : 'Adicionar Livro'}</button>
         </div>
       ` : `
         <section class="bookshelf-cabinet" aria-label="Estante visual de livros">
@@ -318,13 +374,33 @@ window.LibApp.ViewHome = (function () {
       `}
     `;
 
+    const addDefaults = shelfSpace === 'digital' ? { formats: ['digital_kindle'] } : null;
+
     // Bind Header Buttons
     const btnAdd = container.querySelector('#home-add-book');
-    if (btnAdd) btnAdd.addEventListener('click', () => actions.openAddBook());
+    if (btnAdd) btnAdd.addEventListener('click', () => actions.openAddBook(addDefaults));
     const btnEmptyAdd = container.querySelector('#empty-add-book');
-    if (btnEmptyAdd) btnEmptyAdd.addEventListener('click', () => actions.openAddBook());
+    if (btnEmptyAdd) btnEmptyAdd.addEventListener('click', () => actions.openAddBook(addDefaults));
     const btnRaffle = container.querySelector('#home-go-raffle');
     if (btnRaffle) btnRaffle.addEventListener('click', () => actions.navigate('raffle'));
+
+    // Bind Space Switcher (Estante Física <-> Acervo Digital)
+    container.querySelectorAll('[data-shelf-space]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.shelfSpace !== shelfSpace) {
+          actions.updatePrefs({ shelfSpace: btn.dataset.shelfSpace, shelfFormatFilter: 'all' });
+        }
+      });
+    });
+
+    const kpiDig = container.querySelector('#kpi-go-digital');
+    if (kpiDig) {
+      kpiDig.addEventListener('click', () => {
+        if (shelfSpace !== 'digital') {
+          actions.updatePrefs({ shelfSpace: 'digital', shelfFormatFilter: 'all' });
+        }
+      });
+    }
 
     // Bind Format Filter Buttons
     container.querySelectorAll('[data-shelf-fmt]').forEach(btn => {

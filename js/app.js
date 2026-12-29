@@ -197,11 +197,10 @@ window.LibApp.App = (function () {
     },
 
     openAuthorProfile(authorName, startInEditMode) {
-      if (!authorName) return;
       state.modalBookId = null;
-      state.modalAuthorName = authorName;
+      state.modalAuthorName = authorName || '';
       const dialog = document.getElementById('modal-dialog');
-      window.LibApp.ModalAuthor.renderProfile(dialog, authorName, state, actions, { editMode: Boolean(startInEditMode) });
+      window.LibApp.ModalAuthor.renderProfile(dialog, authorName || '', state, actions, { editMode: Boolean(startInEditMode), isNew: !authorName });
       openModal();
     },
 
@@ -317,7 +316,21 @@ window.LibApp.App = (function () {
         showToast(`"${bookPayload.title}" atualizado!`);
       } else {
         state.books = [...state.books, bookPayload];
-        showToast(`"${bookPayload.title}" adicionado à biblioteca!`);
+        if (M.isDigitalOnlyBook(bookPayload)) {
+          state.prefs = { ...state.prefs, shelfSpace: 'digital', shelfFormatFilter: 'all' };
+          Storage.savePrefs(state.prefs);
+          showToast(`"${bookPayload.title}" adicionado ao Acervo Digital!`);
+        } else if (M.isPhysicalBook(bookPayload)) {
+          if (state.activeTab === 'home') {
+            state.prefs = { ...state.prefs, shelfSpace: 'physical', shelfFormatFilter: 'all' };
+            Storage.savePrefs(state.prefs);
+          }
+          showToast(M.isDigitalAudioBook(bookPayload)
+            ? `"${bookPayload.title}" adicionado à Estante Física e ao Acervo Digital!`
+            : `"${bookPayload.title}" adicionado à Estante Física!`);
+        } else {
+          showToast(`"${bookPayload.title}" adicionado à biblioteca!`);
+        }
       }
       Storage.saveBooks(state.books);
       renderActiveView();
@@ -657,7 +670,9 @@ window.LibApp.App = (function () {
         seriesName: rel.seriesName || '',
         volumeNumber: rel.volumeNumber || null,
         acquisitionDate: new Date().toISOString().slice(0, 10),
-        acquisitionSource: 'bought',
+        acquisitionSource: M.hasFormatGroup([rel.desiredFormat || 'physical_hardcover'], 'physical')
+          ? 'bought_store'
+          : (M.hasFormatGroup([rel.desiredFormat || ''], 'audio') ? 'bought_audio' : 'bought_digital'),
         purchaseLocation: rel.store || (rel.preOrdered ? 'Pré-venda' : ''),
         notes: rel.notes || '',
         manualOrder: state.books.length

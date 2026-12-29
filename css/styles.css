@@ -3061,3 +3061,205 @@ h1, h2, h3 {
   border-color: var(--accent);
   background: var(--bg-hover);
 }
+
+/* Discreet Info Tooltip Icon (replaces verbose explanatory copy) */
+.info-tip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.72;
+  cursor: help;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.info-tip-icon:hover {
+  opacity: 1;
+  color: var(--accent);
+}
+.da-stats-shell .info-tip-icon {
+  color: #b8aa96;
+}
+.da-stats-shell .info-tip-icon:hover {
+  color: #c9a227;
+}
+
+/* ============================================================
+   V9 ADDITIONS — Espaços (Estante Física vs Acervo Digital),
+   Preview de Autor & Pan/Zoom do Mapa-Múndi
+   ============================================================ */
+
+.space-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.space-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.16s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.space-tab:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.space-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.space-tab-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.space-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.space-tab.active .space-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.kpi-card-clickable {
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.kpi-card-clickable:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.kpi-card-highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* Dark Academia Space Summary Cards in Statistics */
+.da-space-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.da-space-card {
+  background: rgba(34, 27, 22, 0.92);
+  border: 1px solid rgba(201, 162, 39, 0.24);
+  border-radius: 12px;
+  padding: 14px 18px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.da-space-card:hover {
+  border-color: rgba(201, 162, 39, 0.55);
+  transform: translateY(-1px);
+}
+
+.da-space-card.active {
+  border-color: #c9a227;
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.22);
+}
+
+.da-space-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.da-space-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f5ede0;
+}
+
+.da-space-num {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  color: #e2bd4a;
+}
+
+@media (max-width: 720px) {
+  .da-space-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Author Portrait Preview inside Add/Edit Form */
+.author-portrait-sm {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 2px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+
+.author-portrait-sm img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* World Map Pan & Touch Handling */
+.world-map-svg-wrap {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  overflow: hidden;
+}
+
+.world-map-svg-wrap.is-panning,
+.world-map-svg-wrap.is-panning .world-map-svg,
+.world-map-svg-wrap.is-panning .map-country-path {
+  cursor: grabbing !important;
+}
+
+.world-map-svg {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: block;
+}

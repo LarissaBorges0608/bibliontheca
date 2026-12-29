@@ -47,9 +47,11 @@ window.LibApp.ViewCatalog = (function () {
     filters.onlyDeclutter = false;
   }
 
-  function applyFilters(books) {
+  function applyFilters(books, catalogSpace) {
     const q = filters.query.trim().toLowerCase();
     return books.filter(b => {
+      if (catalogSpace === 'physical' && !M.isPhysicalBook(b)) return false;
+      if (catalogSpace === 'digital' && !M.isDigitalAudioBook(b)) return false;
       if (q) {
         const hay = [
           b.title, b.author, b.publisher, b.location, b.isbn,
@@ -114,7 +116,10 @@ window.LibApp.ViewCatalog = (function () {
     const collectionNames = [...new Set([...(state.collections || []), ...books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const partnerNames = M.getPartnerNames(state.readingPartners, books, state.seriesMeta);
     const viewMode = state.prefs.catalogViewMode || 'table';
-    const filtered = applyFilters(books);
+    const catalogSpace = ['physical', 'digital', 'all'].includes(state.prefs.catalogSpace) ? state.prefs.catalogSpace : 'all';
+    const physCount = books.filter(M.isPhysicalBook).length;
+    const digCount = books.filter(M.isDigitalAudioBook).length;
+    const filtered = applyFilters(books, catalogSpace);
 
     const activeFilterCount = [
       filters.query, filters.status !== 'all', filters.author !== 'all', filters.format !== 'all', filters.genre !== 'all',
@@ -127,8 +132,8 @@ window.LibApp.ViewCatalog = (function () {
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Catálogo Completo</h1>
-          <p class="page-subtitle">Busca instantânea e filtros combináveis em toda a coleção (${books.length} registros).</p>
+          <h1 class="page-title">Catálogo</h1>
+          <p class="page-subtitle">${books.length} ${books.length === 1 ? 'livro registrado' : 'livros registrados'}.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-manage-partners-cat">${icon('users', 15)} Clubes & Parceiros</button>
@@ -144,12 +149,32 @@ window.LibApp.ViewCatalog = (function () {
         </div>
       </div>
 
+      <!-- Seletor de Espaço no Catálogo -->
+      <div class="space-switcher" role="tablist" aria-label="Filtrar catálogo por espaço">
+        <button type="button" role="tab" aria-selected="${catalogSpace === 'physical'}" class="space-tab ${catalogSpace === 'physical' ? 'active' : ''}" data-cat-space="physical">
+          ${icon('book', 15)}
+          <span>Estante Física</span>
+          <span class="space-tab-count">${physCount}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="${catalogSpace === 'digital'}" class="space-tab ${catalogSpace === 'digital' ? 'active' : ''}" data-cat-space="digital">
+          ${icon('tablet', 15)}
+          <span>Acervo Digital</span>
+          <span class="space-tab-sub">Kindle • eBooks • Áudio</span>
+          <span class="space-tab-count">${digCount}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="${catalogSpace === 'all'}" class="space-tab ${catalogSpace === 'all' ? 'active' : ''}" data-cat-space="all">
+          ${icon('layers', 15)}
+          <span>Todos</span>
+          <span class="space-tab-count">${books.length}</span>
+        </button>
+      </div>
+
       <!-- Barra de Busca e Filtros -->
       <section class="filter-bar">
         <div class="search-row">
           <div class="search-input-wrap">
             <span class="search-icon">${icon('search', 16)}</span>
-            <input type="search" class="form-input" id="cat-search" placeholder="Buscar por título, autor(a), editora, ISBN, tag ou localização do arquivo..." value="${M.escapeHtml(filters.query)}" />
+            <input type="search" class="form-input" id="cat-search" placeholder="Buscar título, autor, editora, ISBN ou localização..." value="${M.escapeHtml(filters.query)}" />
           </div>
           <div class="segmented-group" role="group" aria-label="Visualização do catálogo">
             <button type="button" class="seg-btn ${viewMode === 'table' ? 'active' : ''}" data-cat-view="table">
@@ -208,8 +233,8 @@ window.LibApp.ViewCatalog = (function () {
           </select>
 
           <select class="form-select" id="flt-acq" aria-label="Filtrar por origem da aquisição">
-            <option value="all">Origem aquisição: Todas</option>
-            ${M.ACQUISITION_SOURCES.map(a => `<option value="${a.id}" ${filters.acqSource === a.id ? 'selected' : ''}>${a.label}</option>`).join('')}
+            <option value="all">Aquisição: Todas</option>
+            ${M.ACQUISITION_SOURCES.map(a => `<option value="${a.id}" ${filters.acqSource === a.id ? 'selected' : ''}>${a.shortLabel}</option>`).join('')}
           </select>
 
           <select class="form-select" id="flt-condition" aria-label="Filtrar por condição na chegada">
@@ -259,11 +284,18 @@ window.LibApp.ViewCatalog = (function () {
       </div>
     `;
 
+    // Bind Space Switcher
+    container.querySelectorAll('[data-cat-space]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        actions.updatePrefs({ catalogSpace: btn.dataset.catSpace });
+      });
+    });
+
     // Bind Search (without losing focus!)
     const searchInp = container.querySelector('#cat-search');
     searchInp.addEventListener('input', () => {
       filters.query = searchInp.value;
-      const res = applyFilters(state.books);
+      const res = applyFilters(state.books, state.prefs.catalogSpace || 'all');
       container.querySelector('#catalog-results').innerHTML = renderResults(res, state.prefs.catalogViewMode || 'table');
       const countEl = container.querySelector('#cat-result-count');
       if (countEl) {
@@ -442,7 +474,7 @@ window.LibApp.ViewCatalog = (function () {
               <th>Gênero & Saga</th>
               <th>Localização</th>
               <th>Cor / Págs.</th>
-              <th>Nota (★)</th>
+              <th>Nota</th>
               <th style="text-align:center">Fav.</th>
             </tr>
           </thead>

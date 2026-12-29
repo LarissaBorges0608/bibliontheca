@@ -218,6 +218,8 @@ window.LibApp.WorldMap = (function () {
 
   // Cache da geometria real convertida via topojson-client + projetada com d3-geo NaturalEarth1
   let cachedAtlas = null;
+  // Estado persistente de transformação (scale, tx, ty) para não perder zoom/posição ao clicar em países
+  const viewTransformByKey = {};
 
   function buildRealAtlas() {
     if (cachedAtlas) return cachedAtlas;
@@ -367,7 +369,8 @@ window.LibApp.WorldMap = (function () {
       neutral: savedColors.neutral || defaultNeutral
     };
 
-    const countryMap = computeCountryData(state.books, state.authorsMeta);
+    const sourceBooks = Array.isArray(opts.books) ? opts.books : state.books;
+    const countryMap = computeCountryData(sourceBooks, Array.isArray(opts.books) ? {} : state.authorsMeta);
     let readCountriesCount = 0;
     let unreadOnlyCountriesCount = 0;
     countryMap.forEach(entry => {
@@ -384,10 +387,10 @@ window.LibApp.WorldMap = (function () {
           <div>
             <h2 class="chart-title ${isDarkPanel ? 'da-title' : ''}" style="display:flex;align-items:center;gap:8px">
               ${icon('globe', 19)} Mapa-Múndi Literário
-              <span style="font-family:var(--font-sans);font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent)">Natural Earth</span>
+              <span class="info-tip-icon" title="Clique em qualquer país para ver autores e livros daquela origem. Use zoom ou arraste para explorar.">${icon('info', 13)}</span>
             </h2>
             <div class="chart-subtitle ${isDarkPanel ? 'da-detail' : ''}">
-              <strong>${readCountriesCount}</strong> país(es) lido(s) • <strong>${unreadOnlyCountriesCount}</strong> na estante aguardando leitura • Clique em um país ou use o zoom/arraste
+              <strong>${readCountriesCount}</strong> ${readCountriesCount === 1 ? 'país lido' : 'países lidos'} • <strong>${unreadOnlyCountriesCount}</strong> na estante
             </div>
           </div>
 
@@ -413,6 +416,8 @@ window.LibApp.WorldMap = (function () {
         <div class="world-map-body ${selectedCode ? 'has-sidebar' : ''}">
           <div class="world-map-svg-wrap" style="position:relative">
             <svg viewBox="0 0 ${atlas.width} ${atlas.height}" class="world-map-svg" id="real-world-svg" role="img" aria-label="Mapa-múndi cartográfico real com nacionalidades dos autores">
+              <!-- Camada transparente full-viewBox para capturar pan/arraste em qualquer ponto (terra ou mar) -->
+              <rect x="0" y="0" width="${atlas.width}" height="${atlas.height}" fill="transparent" class="map-pan-surface"></rect>
               <g class="map-viewport-group" transform="translate(0, 0) scale(1)">
                 <!-- Oceano / Esfera NaturalEarth1 -->
                 <path d="${atlas.spherePath}" class="map-sphere" fill="${isDarkPanel || state.prefs.theme === 'dark' ? 'rgba(12,9,7,0.52)' : 'rgba(180,158,128,0.12)'}" stroke="${isDarkPanel || state.prefs.theme === 'dark' ? 'rgba(201,162,39,0.22)' : 'rgba(138,125,112,0.28)'}" stroke-width="1"></path>
@@ -544,90 +549,145 @@ window.LibApp.WorldMap = (function () {
 
     window.LibApp.Charts.bindTooltips(container);
 
-    // ---- Zoom & Pan Suave no SVG ----
+    // ---- Zoom & Pan Livre no SVG inteiro (scale 1..8, pan 360° em todos os continentes) ----
+    const svgWrapEl = container.querySelector('.world-map-svg-wrap');
     const svgEl = container.querySelector('.world-map-svg');
     const viewportG = container.querySelector('.map-viewport-group');
-    let scale = 1;
-    let tx = 0;
-    let ty = 0;
+    const stateKey = isDarkPanel ? 'stats' : 'authors';
+    const savedT = viewTransformByKey[stateKey] || { scale: 1, tx: 0, ty: 0 };
+
+    const MIN_SCALE = 1;
+    const MAX_SCALE = 8;
+    let scale = savedT.scale;
+    let tx = savedT.tx;
+    let ty = savedT.ty;
+
+    let activePointerId = null;
     let isPanning = false;
     let hasDragged = false;
-    let startX = 0;
-    let startY = 0;
+    let downClientX = 0;
+    let downClientY = 0;
+    let lastClientX = 0;
+    let lastClientY = 0;
+    let suppressNextClick = false;
 
     function clampTransform() {
-      scale = Math.max(1, Math.min(6, scale));
-      if (scale === 1) {
-        tx = 0;
-        ty = 0;
-      } else {
-        const maxTx = atlas.width * (scale - 1) * 0.55;
-        const maxTy = atlas.height * (scale - 1) * 0.55;
-        tx = Math.max(-maxTx, Math.min(maxTx, tx));
-        ty = Math.max(-maxTy, Math.min(maxTy, ty));
-      }
-      viewportG.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${scale.toFixed(2)})`);
+      scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+      // Permite navegar de ponta a ponta (Alasca -> Nova Zelândia, Groenlândia -> Patagônia) em qualquer zoom
+      const padX = atlas.width * 0.22;
+      const padY = atlas.height * 0.22;
+      const minTx = atlas.width * (1 - scale) - padX;
+      const maxTx = padX;
+      const minTy = atlas.height * (1 - scale) - padY;
+      const maxTy = padY;
+      tx = Math.max(minTx, Math.min(maxTx, tx));
+      ty = Math.max(minTy, Math.min(maxTy, ty));
+
+      viewTransformByKey[stateKey] = { scale, tx, ty };
+      viewportG.setAttribute('transform', `translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${scale.toFixed(3)})`);
     }
 
-    function zoomAtCenter(factor) {
+    function zoomAroundPoint(factor, pivotX, pivotY) {
       const prevScale = scale;
-      scale = Math.max(1, Math.min(6, scale * factor));
-      const ratio = scale / prevScale;
-      const cx = atlas.width / 2;
-      const cy = atlas.height / 2;
-      tx = cx - (cx - tx) * ratio;
-      ty = cy - (cy - ty) * ratio;
+      const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale * factor));
+      if (nextScale === prevScale) return;
+      const ratio = nextScale / prevScale;
+      scale = nextScale;
+      tx = pivotX - (pivotX - tx) * ratio;
+      ty = pivotY - (pivotY - ty) * ratio;
       clampTransform();
     }
 
+    function zoomAtCenter(factor) {
+      zoomAroundPoint(factor, atlas.width / 2, atlas.height / 2);
+    }
+
+    // Aplica o estado salvo (ou inicial 1, 0, 0)
+    clampTransform();
+
     container.querySelectorAll('[data-map-zoom]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
         const act = btn.dataset.mapZoom;
         if (act === 'in') zoomAtCenter(1.45);
         else if (act === 'out') zoomAtCenter(1 / 1.45);
-        else { scale = 1; tx = 0; ty = 0; clampTransform(); }
+        else {
+          scale = 1;
+          tx = 0;
+          ty = 0;
+          clampTransform();
+        }
       });
     });
 
     svgEl.addEventListener('wheel', e => {
-      if (!e.ctrlKey && scale === 1 && e.deltaY > 0) return;
+      if (!e.ctrlKey && scale <= MIN_SCALE && e.deltaY > 0) return;
       e.preventDefault();
-      zoomAtCenter(e.deltaY < 0 ? 1.22 : 1 / 1.22);
+      const rect = svgEl.getBoundingClientRect();
+      const px = rect.width ? ((e.clientX - rect.left) / rect.width) * atlas.width : atlas.width / 2;
+      const py = rect.height ? ((e.clientY - rect.top) / rect.height) * atlas.height : atlas.height / 2;
+      zoomAroundPoint(e.deltaY < 0 ? 1.25 : 1 / 1.25, px, py);
     }, { passive: false });
 
     svgEl.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
       isPanning = true;
       hasDragged = false;
-      startX = e.clientX;
-      startY = e.clientY;
+      activePointerId = e.pointerId;
+      downClientX = e.clientX;
+      downClientY = e.clientY;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
     });
 
     svgEl.addEventListener('pointermove', e => {
-      if (!isPanning) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasDragged = true;
+      if (!isPanning || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      const totalDist = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
+      if (!hasDragged && totalDist > 4) {
+        hasDragged = true;
+        if (svgWrapEl) svgWrapEl.classList.add('is-panning');
+        try { svgEl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      }
       if (!hasDragged) return;
+
+      const dx = e.clientX - lastClientX;
+      const dy = e.clientY - lastClientY;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+
       const rect = svgEl.getBoundingClientRect();
       const unitX = atlas.width / (rect.width || atlas.width);
       const unitY = atlas.height / (rect.height || atlas.height);
       tx += dx * unitX;
       ty += dy * unitY;
-      startX = e.clientX;
-      startY = e.clientY;
       clampTransform();
     });
 
-    const endPan = () => { isPanning = false; };
+    const endPan = e => {
+      if (!isPanning) return;
+      if (hasDragged) {
+        suppressNextClick = true;
+        setTimeout(() => { suppressNextClick = false; }, 60);
+        try {
+          if (e && e.pointerId !== undefined && svgEl.hasPointerCapture(e.pointerId)) {
+            svgEl.releasePointerCapture(e.pointerId);
+          }
+        } catch { /* ignore */ }
+      }
+      isPanning = false;
+      hasDragged = false;
+      activePointerId = null;
+      if (svgWrapEl) svgWrapEl.classList.remove('is-panning');
+    };
+
     svgEl.addEventListener('pointerup', endPan);
     svgEl.addEventListener('pointercancel', endPan);
-    svgEl.addEventListener('pointerleave', endPan);
+    svgEl.addEventListener('lostpointercapture', endPan);
 
-    // Click country (ignora se foi arraste de pan)
+    // Click country (ignora se foi movimento de arraste/pan)
     container.querySelectorAll('[data-country-code]').forEach(path => {
       path.addEventListener('click', () => {
-        if (hasDragged) return;
+        if (hasDragged || suppressNextClick) return;
         const code = path.dataset.countryCode;
         onSelectCountry(code === selectedCode ? null : code);
       });

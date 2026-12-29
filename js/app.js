@@ -559,6 +559,108 @@ window.LibApp.App = (function () {
       if (target) showToast(`"${target.title}" removido da biblioteca.`);
     },
 
+    bulkUpdateBooks(bookIds, patch) {
+      const idSet = new Set(Array.isArray(bookIds) ? bookIds : []);
+      if (idSet.size === 0 || !patch) return 0;
+      let changed = 0;
+      state.books = state.books.map(b => {
+        if (!idSet.has(b.id)) return b;
+        changed += 1;
+        const next = { ...b };
+        if (patch.status) {
+          next.status = patch.status;
+          if (patch.status === 'wishlist' || patch.status === 'someday') {
+            next.formats = [];
+          } else if (!next.formats || next.formats.length === 0) {
+            next.formats = Array.isArray(patch.formats) && patch.formats.length > 0 ? [...patch.formats] : ['physical'];
+          }
+        }
+        if (Array.isArray(patch.formats) && patch.formats.length > 0 && next.status !== 'wishlist' && next.status !== 'someday') {
+          next.formats = [...patch.formats];
+        } else if (Array.isArray(patch.formats) && patch.formats.length > 0 && !patch.status && (next.status === 'wishlist' || next.status === 'someday')) {
+          next.status = 'unread';
+          next.formats = [...patch.formats];
+        }
+        return next;
+      });
+      if (changed > 0) {
+        Storage.saveBooks(state.books);
+        renderActiveView();
+        showToast(`${changed} livro${changed === 1 ? '' : 's'} atualizado${changed === 1 ? '' : 's'}!`);
+      }
+      return changed;
+    },
+
+    bulkDeleteBooks(bookIds) {
+      const idSet = new Set(Array.isArray(bookIds) ? bookIds : []);
+      if (idSet.size === 0) return 0;
+      const before = state.books.length;
+      state.books = state.books.filter(b => !idSet.has(b.id));
+      const removed = before - state.books.length;
+      if (removed > 0) {
+        Storage.saveBooks(state.books);
+        pruneOrphanAuthors();
+        renderActiveView();
+        showToast(`${removed} livro${removed === 1 ? '' : 's'} excluído${removed === 1 ? '' : 's'}.`);
+      }
+      return removed;
+    },
+
+    getLastSagaImport() {
+      try {
+        const raw = localStorage.getItem('biblio_last_saga_import');
+        if (!raw) return null;
+        const rec = JSON.parse(raw);
+        if (!rec || !Array.isArray(rec.createdBookIds) || rec.createdBookIds.length === 0) return null;
+        const existingSet = new Set(state.books.map(b => b.id));
+        const activeIds = rec.createdBookIds.filter(id => existingSet.has(id));
+        if (activeIds.length === 0) {
+          localStorage.removeItem('biblio_last_saga_import');
+          return null;
+        }
+        return { ...rec, activeCount: activeIds.length, activeIds };
+      } catch {
+        return null;
+      }
+    },
+
+    undoLastSagaImport() {
+      const rec = actions.getLastSagaImport();
+      if (!rec) return 0;
+      const idSet = new Set(rec.activeIds);
+      const before = state.books.length;
+      state.books = state.books.filter(b => !idSet.has(b.id));
+      const removed = before - state.books.length;
+
+      const createdKeys = new Set(Array.isArray(rec.createdSagaKeys) ? rec.createdSagaKeys : []);
+      if (createdKeys.size > 0) {
+        const usedKeys = new Set(
+          state.books
+            .filter(b => b.seriesName)
+            .map(b => M.normalizeSeriesKey(b.seriesName))
+        );
+        const nextMeta = { ...state.seriesMeta };
+        let metaChanged = false;
+        createdKeys.forEach(k => {
+          if (!usedKeys.has(k) && nextMeta[k]) {
+            delete nextMeta[k];
+            metaChanged = true;
+          }
+        });
+        if (metaChanged) {
+          state.seriesMeta = nextMeta;
+          Storage.saveSeriesMeta(state.seriesMeta);
+        }
+      }
+
+      try { localStorage.removeItem('biblio_last_saga_import'); } catch { /* ignore */ }
+      Storage.saveBooks(state.books);
+      pruneOrphanAuthors();
+      renderActiveView();
+      showToast(`Importação desfeita: ${removed} livro${removed === 1 ? '' : 's'} removido${removed === 1 ? '' : 's'}.`);
+      return removed;
+    },
+
     moveSomedayToWishlist(bookId) {
       const target = state.books.find(b => b.id === bookId);
       if (!target) return;
@@ -687,6 +789,8 @@ window.LibApp.App = (function () {
       let authorsChanged = false;
       let createdCount = 0;
       let linkedCount = 0;
+      const createdBookIds = [];
+      const createdSagaKeys = [];
 
       const ensureGenre = g => {
         const clean = String(g || '').trim();
@@ -704,6 +808,8 @@ window.LibApp.App = (function () {
         if (!canonKey) return;
 
         const prevMeta = M.getSeriesMetaForKey(nextSeriesMeta, canonKey);
+        const sagaAlreadyExisted = Boolean(nextSeriesMeta[canonKey]) || nextBooks.some(b => b.seriesName && M.normalizeSeriesKey(b.seriesName) === canonKey);
+        if (!sagaAlreadyExisted) createdSagaKeys.push(canonKey);
         Object.keys(nextSeriesMeta).forEach(k => {
           if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextSeriesMeta[k];
         });
@@ -810,6 +916,7 @@ window.LibApp.App = (function () {
               manualOrder: nextBooks.length
             });
             nextBooks.push(newBook);
+            createdBookIds.push(newBook.id);
             createdCount += 1;
           }
         });
@@ -826,6 +933,16 @@ window.LibApp.App = (function () {
       if (prefsChanged) {
         state.prefs = { ...state.prefs, customGenres: nextCustomGenres };
         Storage.savePrefs(state.prefs);
+      }
+      if (createdBookIds.length > 0) {
+        try {
+          localStorage.setItem('biblio_last_saga_import', JSON.stringify({
+            createdBookIds,
+            createdSagaKeys,
+            sagasCount: list.length,
+            createdAt: new Date().toISOString()
+          }));
+        } catch { /* ignore */ }
       }
       pruneOrphanAuthors();
       renderActiveView();

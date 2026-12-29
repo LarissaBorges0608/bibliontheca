@@ -691,6 +691,8 @@ window.LibApp.ViewTools = (function () {
       .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
     const collections = [...new Set([...(state.collections || []), ...state.books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
+    const lastSagaImport = actions.getLastSagaImport ? actions.getLastSagaImport() : null;
+
     container.innerHTML = `
       <div class="page-header">
         <div>
@@ -706,6 +708,26 @@ window.LibApp.ViewTools = (function () {
           </button>
         </div>
       </div>
+
+      ${lastSagaImport ? `
+        <div class="bulk-actions-bar" style="margin-bottom:16px">
+          <div class="bulk-actions-count">
+            ${icon('rotateCcw', 15)}
+            <span>Última importação de sagas: <strong>${lastSagaImport.activeCount} livro${lastSagaImport.activeCount === 1 ? '' : 's'}</strong> adicionado${lastSagaImport.activeCount === 1 ? '' : 's'}.</span>
+          </div>
+          <div class="bulk-actions-btns">
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-last-import-someday">
+              ${icon('bookmark', 13)} Mover importados p/ Quero Ler
+            </button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-last-import-wishlist">
+              ${icon('heart', 13)} Mover importados p/ Wishlist
+            </button>
+            <button type="button" class="btn btn-danger btn-xs" id="btn-undo-last-saga-import">
+              ${icon('rotateCcw', 13)} Desfazer importação
+            </button>
+          </div>
+        </div>
+      ` : ''}
 
       ${showNewSagaForm ? `
         <form class="form-section" id="new-saga-form" style="margin-bottom:20px;border:1px solid rgba(197,160,89,0.4)">
@@ -947,6 +969,57 @@ window.LibApp.ViewTools = (function () {
         actions.openSagaImportModal();
       });
     }
+
+    const undoImportBtn = container.querySelector('#btn-undo-last-saga-import');
+    if (undoImportBtn) {
+      undoImportBtn.addEventListener('click', () => {
+        if (window.confirm('Desfazer a última importação de sagas e remover os livros criados por ela?')) {
+          actions.undoLastSagaImport();
+        }
+      });
+    }
+    const lastImpSomeday = container.querySelector('#btn-last-import-someday');
+    if (lastImpSomeday && lastSagaImport) {
+      lastImpSomeday.addEventListener('click', () => {
+        actions.bulkUpdateBooks(lastSagaImport.activeIds, { status: 'someday' });
+      });
+    }
+    const lastImpWish = container.querySelector('#btn-last-import-wishlist');
+    if (lastImpWish && lastSagaImport) {
+      lastImpWish.addEventListener('click', () => {
+        actions.bulkUpdateBooks(lastSagaImport.activeIds, { status: 'wishlist' });
+      });
+    }
+
+    container.querySelectorAll('[data-saga-bulk-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [sKey, nextStatus] = btn.dataset.sagaBulkStatus.split('||');
+        const g = rawGroups.find(x => x.key === sKey);
+        if (!g || g.books.length === 0) return;
+        actions.bulkUpdateBooks(g.books.map(b => b.id), { status: nextStatus });
+      });
+    });
+
+    container.querySelectorAll('[data-saga-bulk-format]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [sKey, nextFmt] = btn.dataset.sagaBulkFormat.split('||');
+        const g = rawGroups.find(x => x.key === sKey);
+        if (!g || g.books.length === 0) return;
+        actions.bulkUpdateBooks(g.books.map(b => b.id), { formats: [nextFmt] });
+      });
+    });
+
+    container.querySelectorAll('[data-saga-bulk-delete-books]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [sKey, sName] = btn.dataset.sagaBulkDeleteBooks.split('||');
+        const g = rawGroups.find(x => x.key === sKey);
+        if (!g || g.books.length === 0) return;
+        if (window.confirm(`Excluir todos os ${g.books.length} livro(s) da saga "${sName}"?`)) {
+          editingSeriesMetaKey = null;
+          actions.bulkDeleteBooks(g.books.map(b => b.id));
+        }
+      });
+    });
 
     container.querySelector('#btn-add-saga').addEventListener('click', () => {
       seriesSubTab = 'series';
@@ -1400,6 +1473,18 @@ window.LibApp.ViewTools = (function () {
                       </div>
                     </div>
                   ` : ''}
+                  ${g.books.length > 0 ? `
+                    <div class="form-group span-2">
+                      <label class="form-label">Ações em massa nos ${g.books.length} livros desta saga</label>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px">
+                        <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-status="${M.escapeHtml(g.key)}||someday">${icon('bookmark', 12)} Todos p/ Quero Ler</button>
+                        <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-status="${M.escapeHtml(g.key)}||wishlist">${icon('heart', 12)} Todos p/ Wishlist</button>
+                        <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-format="${M.escapeHtml(g.key)}||ebook">${icon('tablet', 12)} Todos p/ eBook</button>
+                        <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-format="${M.escapeHtml(g.key)}||physical">${icon('book', 12)} Todos p/ Físico</button>
+                        <button type="button" class="btn btn-danger btn-xs" data-saga-bulk-delete-books="${M.escapeHtml(g.key)}||${M.escapeHtml(g.name)}">${icon('trash', 12)} Excluir livros da saga</button>
+                      </div>
+                    </div>
+                  ` : ''}
                   <div class="form-group span-2" style="display:flex;flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
                     <button type="button" class="btn btn-danger btn-xs" data-delete-series="${M.escapeHtml(g.key)}||${M.escapeHtml(g.name)}">
                       ${icon('trash', 13)} Excluir saga
@@ -1463,9 +1548,11 @@ window.LibApp.ViewTools = (function () {
                   const b = slot.book;
                   const st = M.getStatusMeta(b.status);
                   const isWish = slot.state === 'wishlist';
+                  const isSomeday = slot.state === 'someday';
+                  const isNotOwned = isWish || isSomeday;
                   const exIdx = existingSlotIds.indexOf(b.id);
                   return `
-                    <div class="volume-slot ${isWish ? 'wishlist-slot' : ''}" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
+                    <div class="volume-slot ${isNotOwned ? 'wishlist-slot' : ''}" data-open-book="${b.id}" style="border-top:4px solid ${b.spineColor}">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap">
                         <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted)">
                           #${idx + 1} • Vol. ${slot.volume !== null ? slot.volume : '?'}
@@ -1486,10 +1573,12 @@ window.LibApp.ViewTools = (function () {
                       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:auto">
                         ${isWish
                           ? `<span class="format-pill">Desejado: ${M.getFormatMeta(b.wishlistDesiredFormat).shortLabel}</span>`
-                          : (b.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 11)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
+                          : isSomeday
+                            ? `<span class="format-pill">Quero ler (ainda não tenho)</span>`
+                            : (b.formats || []).map(f => `<span class="format-pill">${icon(M.getFormatMeta(f).icon, 11)} ${M.getFormatMeta(f).shortLabel}</span>`).join('')}
                       </div>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px">
-                        ${isWish ? `
+                        ${isNotOwned ? `
                           <button type="button" class="btn btn-success btn-xs" data-series-acquire="${b.id}">
                             ${icon('check', 12)} Já adquiri!
                           </button>

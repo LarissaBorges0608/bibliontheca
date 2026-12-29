@@ -616,10 +616,10 @@ window.LibApp.SagaImport = (function () {
             <div class="form-group">
               <label class="form-label" for="si-status">Status padrão dos livros</label>
               <select class="form-select" id="si-status" name="status">
-                <option value="unread" selected>No acervo — Não lido</option>
-                <option value="read">No acervo — Lido</option>
+                <option value="someday" selected>Quero ler (ainda não tenho na estante)</option>
                 <option value="wishlist">Lista de desejos (Wishlist)</option>
-                <option value="someday">Quero ler em algum momento</option>
+                <option value="unread">Já tenho — Não lido</option>
+                <option value="read">Já tenho — Lido</option>
               </select>
             </div>
             <div class="form-group span-2" id="si-formats-group">

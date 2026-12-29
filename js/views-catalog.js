@@ -25,8 +25,11 @@ window.LibApp.ViewCatalog = (function () {
     onlySpecial: false,
     onlyFavorites: false,
     onlyDeclutter: false,
+    onlyNoCover: false,
     sortBy: 'default'
   };
+
+  const selectedIds = new Set();
 
   function resetFilters() {
     filters.query = '';
@@ -46,6 +49,7 @@ window.LibApp.ViewCatalog = (function () {
     filters.onlySpecial = false;
     filters.onlyFavorites = false;
     filters.onlyDeclutter = false;
+    filters.onlyNoCover = false;
     filters.sortBy = 'default';
   }
 
@@ -119,6 +123,7 @@ window.LibApp.ViewCatalog = (function () {
       if (filters.onlySpecial && !b.specialEdition) return false;
       if (filters.onlyFavorites && !b.favorite) return false;
       if (filters.onlyDeclutter && !(b.forDeclutter && M.isOwned(b))) return false;
+      if (filters.onlyNoCover && b.coverUrl && b.coverUrl.trim()) return false;
       return true;
     });
   }
@@ -157,12 +162,15 @@ window.LibApp.ViewCatalog = (function () {
     const digCount = books.filter(M.isDigitalAudioBook).length;
     const filtered = sortCatalogBooks(applyFilters(books, catalogSpace), filters.sortBy);
 
+    const validIdSet = new Set(books.map(b => b.id));
+    [...selectedIds].forEach(id => { if (!validIdSet.has(id)) selectedIds.delete(id); });
+
     const activeFilterCount = [
       filters.query, filters.status !== 'all', filters.author !== 'all', filters.format !== 'all', filters.genre !== 'all',
       filters.color !== 'all', filters.language !== 'all', filters.origin !== 'all',
       filters.series !== 'all', filters.acqSource !== 'all', filters.condition !== 'all', filters.collection !== 'all',
       filters.readingMode !== 'all', filters.partner !== 'all',
-      filters.onlySpecial, filters.onlyFavorites, filters.onlyDeclutter
+      filters.onlySpecial, filters.onlyFavorites, filters.onlyDeclutter, filters.onlyNoCover
     ].filter(Boolean).length;
 
     container.innerHTML = `
@@ -316,13 +324,25 @@ window.LibApp.ViewCatalog = (function () {
             <button type="button" class="toggle-chip ${filters.onlyDeclutter ? 'active' : ''}" id="flt-declutter">
               ${icon('tag', 13)} Desapego / Venda / Troca
             </button>
+            <button type="button" class="toggle-chip ${filters.onlyNoCover ? 'active' : ''}" id="flt-no-cover">
+              ${icon('camera', 13)} Sem capa
+            </button>
             ${activeFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="flt-clear">${icon('x', 13)} Limpar filtros (${activeFilterCount})</button>` : ''}
           </div>
-          <span class="text-muted" id="cat-result-count" style="font-size:0.83rem">
-            Mostrando <strong>${filtered.length}</strong> de ${books.length} ${books.length === 1 ? 'livro' : 'livros'}
-          </span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            ${filtered.length > 0 ? `
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-cat-select-all-filtered">
+                ${icon('checkSquare', 13)} ${filtered.every(b => selectedIds.has(b.id)) ? 'Desmarcar visíveis' : `Selecionar todos (${filtered.length})`}
+              </button>
+            ` : ''}
+            <span class="text-muted" id="cat-result-count" style="font-size:0.83rem">
+              Mostrando <strong>${filtered.length}</strong> de ${books.length} ${books.length === 1 ? 'livro' : 'livros'}
+            </span>
+          </div>
         </div>
       </section>
+
+      <div id="catalog-bulk-bar-slot">${renderBulkBar()}</div>
 
       <!-- Resultados -->
       <div id="catalog-results">
@@ -384,6 +404,22 @@ window.LibApp.ViewCatalog = (function () {
       filters.onlyDeclutter = !filters.onlyDeclutter;
       render(container, state, actions);
     });
+    container.querySelector('#flt-no-cover').addEventListener('click', () => {
+      filters.onlyNoCover = !filters.onlyNoCover;
+      render(container, state, actions);
+    });
+    const selAllBtn = container.querySelector('#btn-cat-select-all-filtered');
+    if (selAllBtn) {
+      selAllBtn.addEventListener('click', () => {
+        const allVisSelected = filtered.every(b => selectedIds.has(b.id));
+        if (allVisSelected) {
+          filtered.forEach(b => selectedIds.delete(b.id));
+        } else {
+          filtered.forEach(b => selectedIds.add(b.id));
+        }
+        render(container, state, actions);
+      });
+    }
     const clearBtn = container.querySelector('#flt-clear');
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
@@ -456,6 +492,78 @@ window.LibApp.ViewCatalog = (function () {
     });
 
     bindRowClicks(container, state, actions);
+    bindBulkBar(container, state, actions);
+  }
+
+  function renderBulkBar() {
+    if (selectedIds.size === 0) return '';
+    const n = selectedIds.size;
+    return `
+      <div class="bulk-actions-bar" role="region" aria-label="Ações em massa para livros selecionados">
+        <div class="bulk-actions-count">
+          ${icon('checkSquare', 16)}
+          <strong>${n} ${n === 1 ? 'livro selecionado' : 'livros selecionados'}</strong>
+          <button type="button" class="btn btn-ghost btn-xs" id="btn-bulk-clear">Limpar</button>
+        </div>
+        <div class="bulk-actions-btns">
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-status="someday" title="Remove da Estante Física e move para Quero Ler (mantendo na saga)">
+            ${icon('bookmark', 13)} Mover p/ Quero Ler
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-status="wishlist" title="Remove da Estante Física e move para Lista de Desejos">
+            ${icon('heart', 13)} Mover p/ Wishlist
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-format="ebook">
+            ${icon('tablet', 13)} Mudar p/ eBook
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-format="physical">
+            ${icon('book', 13)} Mudar p/ Físico
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-format="borrowed">
+            ${icon('bookOpen', 13)} Emprestado
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-status="read">
+            ${icon('check', 13)} Marcar Lido
+          </button>
+          <button type="button" class="btn btn-danger btn-xs" id="btn-bulk-delete">
+            ${icon('trash', 13)} Excluir (${n})
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindBulkBar(container, state, actions) {
+    const clearBtn = container.querySelector('#btn-bulk-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        selectedIds.clear();
+        render(container, state, actions);
+      });
+    }
+    container.querySelectorAll('[data-bulk-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ids = [...selectedIds];
+        selectedIds.clear();
+        actions.bulkUpdateBooks(ids, { status: btn.dataset.bulkStatus });
+      });
+    });
+    container.querySelectorAll('[data-bulk-format]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ids = [...selectedIds];
+        selectedIds.clear();
+        actions.bulkUpdateBooks(ids, { formats: [btn.dataset.bulkFormat] });
+      });
+    });
+    const delBtn = container.querySelector('#btn-bulk-delete');
+    if (delBtn) {
+      delBtn.addEventListener('click', () => {
+        const ids = [...selectedIds];
+        if (window.confirm(`Excluir permanentemente ${ids.length} livro${ids.length === 1 ? '' : 's'} selecionado${ids.length === 1 ? '' : 's'}?`)) {
+          selectedIds.clear();
+          actions.bulkDeleteBooks(ids);
+        }
+      });
+    }
   }
 
   function renderResults(filtered, viewMode) {
@@ -475,14 +583,18 @@ window.LibApp.ViewCatalog = (function () {
           ${filtered.map(b => {
             const st = M.getStatusMeta(b.status);
             const fg = M.getContrastText(b.spineColor);
+            const isSel = selectedIds.has(b.id);
             return `
-              <article class="book-card" data-open-book="${b.id}">
+              <article class="book-card ${isSel ? 'book-card-selected' : ''}" data-open-book="${b.id}">
                 <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg}">
                   ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 26))}
                 </div>
                 <div class="card-body">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                    <span class="badge badge-${b.status}">${st.shortLabel}</span>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <input type="checkbox" class="cat-bulk-cb" data-cat-select="${b.id}" ${isSel ? 'checked' : ''} aria-label="Selecionar ${M.escapeHtml(b.title)}" />
+                      <span class="badge badge-${b.status}">${st.shortLabel}</span>
+                    </div>
                     <div style="display:flex;align-items:center;gap:5px">
                       ${b.specialEdition ? `<span style="color:var(--accent)" title="Edição Especial">${icon('sparkles', 13)}</span>` : ''}
                       <button type="button" class="fav-heart-btn ${b.favorite ? 'active' : ''}" data-cat-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
@@ -509,11 +621,15 @@ window.LibApp.ViewCatalog = (function () {
     }
 
     // Table view
+    const allVisSel = filtered.length > 0 && filtered.every(b => selectedIds.has(b.id));
     return `
       <div class="table-wrap">
         <table class="catalog-table">
           <thead>
             <tr>
+              <th style="width:34px;text-align:center">
+                <input type="checkbox" class="cat-bulk-cb" id="cat-select-all-th" ${allVisSel ? 'checked' : ''} aria-label="Selecionar todos os livros visíveis" />
+              </th>
               <th>Livro</th>
               <th>Status</th>
               <th>Formatos / Arquivos</th>
@@ -528,8 +644,12 @@ window.LibApp.ViewCatalog = (function () {
             ${filtered.map(b => {
               const st = M.getStatusMeta(b.status);
               const fg = M.getContrastText(b.spineColor);
+              const isSel = selectedIds.has(b.id);
               return `
-                <tr data-open-book="${b.id}">
+                <tr data-open-book="${b.id}" class="${isSel ? 'cat-row-selected' : ''}">
+                  <td style="text-align:center">
+                    <input type="checkbox" class="cat-bulk-cb" data-cat-select="${b.id}" ${isSel ? 'checked' : ''} aria-label="Selecionar ${M.escapeHtml(b.title)}" />
+                  </td>
                   <td>
                     <div class="table-book-cell">
                       <div class="mini-book-thumb" style="background:${b.spineColor};color:${fg}">
@@ -585,6 +705,34 @@ window.LibApp.ViewCatalog = (function () {
   }
 
   function bindRowClicks(container, state, actions) {
+    const thCb = container.querySelector('#cat-select-all-th');
+    if (thCb) {
+      thCb.addEventListener('change', () => {
+        const vis = applyFilters(state.books, state.prefs.catalogSpace || 'all');
+        if (thCb.checked) vis.forEach(b => selectedIds.add(b.id));
+        else vis.forEach(b => selectedIds.delete(b.id));
+        render(container, state, actions);
+      });
+    }
+
+    container.querySelectorAll('[data-cat-select]').forEach(cb => {
+      cb.addEventListener('click', e => e.stopPropagation());
+      cb.addEventListener('change', () => {
+        const id = cb.dataset.catSelect;
+        if (cb.checked) selectedIds.add(id);
+        else selectedIds.delete(id);
+        const slot = container.querySelector('#catalog-bulk-bar-slot');
+        if (slot) {
+          slot.innerHTML = renderBulkBar();
+          bindBulkBar(container, state, actions);
+        }
+        const row = cb.closest('tr');
+        if (row) row.classList.toggle('cat-row-selected', cb.checked);
+        const card = cb.closest('.book-card');
+        if (card) card.classList.toggle('book-card-selected', cb.checked);
+      });
+    });
+
     container.querySelectorAll('[data-cat-toggle-fav]').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
@@ -596,7 +744,7 @@ window.LibApp.ViewCatalog = (function () {
 
     container.querySelectorAll('[data-open-book]').forEach(el => {
       el.addEventListener('click', e => {
-        if (e.target.closest('[data-cat-toggle-fav]')) return;
+        if (e.target.closest('[data-cat-toggle-fav]') || e.target.closest('[data-cat-select]') || e.target.closest('input[type="checkbox"]')) return;
         actions.openBookDetail(el.dataset.openBook);
       });
     });

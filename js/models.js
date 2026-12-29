@@ -781,7 +781,7 @@ window.LibApp.Models = (function () {
           isExtra,
           extraLabel: b.extraLabel || (isExtra ? 'Extra / Novela' : ''),
           book: b,
-          state: b.status === 'wishlist' ? 'wishlist' : 'owned'
+          state: b.status === 'wishlist' ? 'wishlist' : (b.status === 'someday' ? 'someday' : 'owned')
         });
       });
 

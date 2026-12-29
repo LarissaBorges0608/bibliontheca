@@ -6391,3 +6391,43 @@ h1, h2, h3 {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* Barra de Ações em Massa (Catálogo & Sagas) */
+.bulk-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(197, 160, 89, 0.45);
+  background: var(--accent-soft);
+}
+.bulk-actions-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+.bulk-actions-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cat-bulk-cb {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.cat-row-selected {
+  background: var(--accent-soft) !important;
+}
+.book-card-selected {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px rgba(197, 160, 89, 0.25);
+}

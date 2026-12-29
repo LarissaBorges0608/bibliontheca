@@ -10,9 +10,19 @@ window.LibApp.ViewTools = (function () {
 
   // Local view states
   let wishlistSubTab = 'wishlist'; // 'wishlist' | 'stale' | 'declutter'
+  let wishlistQuery = '';
   let wishlistPriorityFilter = 'all';
+  let wishlistAuthorFilter = 'all';
+  let wishlistGenreFilter = 'all';
+  let wishlistFormatFilter = 'all';
+  let wishlistSeriesFilter = 'all';
+  let wishlistSort = 'default';
+
   let somedayQuery = '';
+  let somedayAuthorFilter = 'all';
   let somedayGenreFilter = 'all';
+  let somedaySeriesFilter = 'all';
+  let somedaySort = 'recent';
 
   let upcomingFilter = 'all'; // 'all' | 'preordered' | 'watching'
   let showUpcomingForm = false;
@@ -22,6 +32,13 @@ window.LibApp.ViewTools = (function () {
   let editingSeriesMetaKey = null;
   let showNewSagaForm = false;
   let editingPartnerName = null;
+  let seriesQuery = '';
+  let seriesAuthorFilter = 'all';
+  let seriesGenreFilter = 'all';
+  let seriesTypeFilter = 'all';
+  let seriesReleaseFilter = 'all';
+  let seriesProgressFilter = 'all';
+  let seriesSort = 'name';
   let seriesReadingModeFilter = 'all'; // 'all' | 'individual' | 'shared'
   let seriesPartnerFilter = 'all';
   let seriesStatusFilter = 'all'; // 'all' | 'active' | 'abandoned'
@@ -51,9 +68,65 @@ window.LibApp.ViewTools = (function () {
       .sort((a, b) => (a.acquisitionDate || '').localeCompare(b.acquisitionDate || ''));
     const declutterBooks = state.books.filter(b => M.isOwned(b) && b.forDeclutter);
 
-    const filteredWish = wishlistPriorityFilter === 'all'
+    const activeTabPool = wishlistSubTab === 'wishlist'
       ? wishlistBooks
-      : wishlistBooks.filter(b => b.wishlistPriority === wishlistPriorityFilter);
+      : (wishlistSubTab === 'stale' ? staleBooks : declutterBooks);
+
+    const wlAuthors = [...new Set(activeTabPool.map(b => (b.author || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const wlGenres = [...new Set(activeTabPool.map(b => (b.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const wlSeriesList = [...new Set(activeTabPool.map(b => (b.seriesName || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    function filterAndSortWishlistPool(list, mode) {
+      const q = wishlistQuery.trim().toLowerCase();
+      let res = list.filter(b => {
+        if (mode === 'wishlist' && wishlistPriorityFilter !== 'all' && b.wishlistPriority !== wishlistPriorityFilter) return false;
+        if (wishlistAuthorFilter !== 'all' && (b.author || '').trim().toLowerCase() !== wishlistAuthorFilter) return false;
+        if (wishlistGenreFilter !== 'all' && (b.genre || '').trim() !== wishlistGenreFilter) return false;
+        if (wishlistFormatFilter !== 'all') {
+          if (mode === 'wishlist') {
+            if (M.normalizeFormatId(b.wishlistDesiredFormat) !== wishlistFormatFilter) return false;
+          } else {
+            if (!(b.formats || []).includes(wishlistFormatFilter)) return false;
+          }
+        }
+        if (wishlistSeriesFilter !== 'all') {
+          if (wishlistSeriesFilter === '__standalone__' && b.seriesName) return false;
+          if (wishlistSeriesFilter !== '__standalone__' && (b.seriesName || '').trim() !== wishlistSeriesFilter) return false;
+        }
+        if (q) {
+          const hay = [b.title, b.author, b.genre, b.seriesName, b.publisher, b.purchaseLocation, b.notes].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (wishlistSort === 'title') {
+        res = [...res].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      } else if (wishlistSort === 'author') {
+        res = [...res].sort((a, b) => (a.author || '').localeCompare(b.author || '', 'pt-BR') || (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      } else if (wishlistSort === 'price_asc') {
+        res = [...res].sort((a, b) => (Number(a.price || a.declutterPrice) || 999999) - (Number(b.price || b.declutterPrice) || 999999));
+      } else if (wishlistSort === 'price_desc') {
+        res = [...res].sort((a, b) => (Number(b.price || b.declutterPrice) || 0) - (Number(a.price || a.declutterPrice) || 0));
+      }
+      return res;
+    }
+
+    const filteredWish = filterAndSortWishlistPool(wishlistBooks, 'wishlist');
+    const filteredStale = filterAndSortWishlistPool(staleBooks, 'stale');
+    const filteredDeclutter = filterAndSortWishlistPool(declutterBooks, 'declutter');
+    const activeFilteredCount = wishlistSubTab === 'wishlist'
+      ? filteredWish.length
+      : (wishlistSubTab === 'stale' ? filteredStale.length : filteredDeclutter.length);
+
+    const wlActiveFilterCount = [
+      wishlistQuery.trim(),
+      wishlistSubTab === 'wishlist' && wishlistPriorityFilter !== 'all',
+      wishlistAuthorFilter !== 'all',
+      wishlistGenreFilter !== 'all',
+      wishlistFormatFilter !== 'all',
+      wishlistSeriesFilter !== 'all',
+      wishlistSort !== 'default'
+    ].filter(Boolean).length;
 
     const totalDeclutterValue = declutterBooks.reduce((s, b) => s + (Number(b.declutterPrice) || 0), 0);
     const totalReservedTrade = declutterBooks.filter(b => b.declutterReservedTrade).length;
@@ -83,24 +156,73 @@ window.LibApp.ViewTools = (function () {
         </button>
       </div>
 
-      ${wishlistSubTab === 'wishlist' ? `
-        <div class="shelf-toolbar" style="margin-bottom:18px">
-          <div class="segmented-group">
-            <button type="button" class="seg-btn ${wishlistPriorityFilter === 'all' ? 'active' : ''}" data-wl-prio="all">
-              Todos (${wishlistBooks.length})
-            </button>
-            ${M.WISHLIST_PRIORITIES.map(p => {
-              const count = wishlistBooks.filter(b => b.wishlistPriority === p.id).length;
-              return `<button type="button" class="seg-btn ${wishlistPriorityFilter === p.id ? 'active' : ''}" data-wl-prio="${p.id}">${p.label} (${count})</button>`;
-            }).join('')}
+      ${activeTabPool.length > 0 ? `
+        <section class="filter-bar" style="margin-bottom:18px">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <span class="search-icon">${icon('search', 16)}</span>
+              <input type="search" class="form-input" id="wl-search-input" placeholder="Buscar por título, autor, saga, gênero ou observação..." value="${M.escapeHtml(wishlistQuery)}" />
+            </div>
+            <label class="select-inline" style="flex-shrink:0">
+              <span>Ordenar:</span>
+              <select class="form-select" id="wl-sort-select" aria-label="Ordenar lista">
+                <option value="default" ${wishlistSort === 'default' ? 'selected' : ''}>Padrão</option>
+                <option value="title" ${wishlistSort === 'title' ? 'selected' : ''}>Título (A–Z)</option>
+                <option value="author" ${wishlistSort === 'author' ? 'selected' : ''}>Autor(a) (A–Z)</option>
+                <option value="price_asc" ${wishlistSort === 'price_asc' ? 'selected' : ''}>Menor preço</option>
+                <option value="price_desc" ${wishlistSort === 'price_desc' ? 'selected' : ''}>Maior preço</option>
+              </select>
+            </label>
           </div>
-        </div>
+          <div class="filters-grid">
+            <select class="form-select" id="wl-flt-author" aria-label="Filtrar por autor">
+              <option value="all">Autor(a): Todos</option>
+              ${wlAuthors.map(a => `<option value="${M.escapeHtml(a.toLowerCase())}" ${wishlistAuthorFilter === a.toLowerCase() ? 'selected' : ''}>${M.escapeHtml(a)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="wl-flt-genre" aria-label="Filtrar por gênero">
+              <option value="all">Gênero: Todos</option>
+              ${wlGenres.map(g => `<option value="${M.escapeHtml(g)}" ${wishlistGenreFilter === g ? 'selected' : ''}>${M.escapeHtml(g)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="wl-flt-format" aria-label="Filtrar por formato">
+              <option value="all">Formato: Todos</option>
+              ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${wishlistFormatFilter === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
+            </select>
+            <select class="form-select" id="wl-flt-series" aria-label="Filtrar por saga">
+              <option value="all">Saga: Todas</option>
+              <option value="__standalone__" ${wishlistSeriesFilter === '__standalone__' ? 'selected' : ''}>Volume único</option>
+              ${wlSeriesList.map(s => `<option value="${M.escapeHtml(s)}" ${wishlistSeriesFilter === s ? 'selected' : ''}>${M.escapeHtml(s)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="filter-toggles">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              ${wishlistSubTab === 'wishlist' ? `
+                <div class="segmented-group">
+                  <button type="button" class="seg-btn ${wishlistPriorityFilter === 'all' ? 'active' : ''}" data-wl-prio="all">
+                    Todos (${wishlistBooks.length})
+                  </button>
+                  ${M.WISHLIST_PRIORITIES.map(p => {
+                    const count = wishlistBooks.filter(b => b.wishlistPriority === p.id).length;
+                    return `<button type="button" class="seg-btn ${wishlistPriorityFilter === p.id ? 'active' : ''}" data-wl-prio="${p.id}">${p.label} (${count})</button>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+              ${wlActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="wl-flt-clear">${icon('x', 13)} Limpar filtros (${wlActiveFilterCount})</button>` : ''}
+            </div>
+            <span class="text-muted" style="font-size:0.83rem">
+              Mostrando <strong>${activeFilteredCount}</strong> de ${activeTabPool.length} ${activeTabPool.length === 1 ? 'livro' : 'livros'}
+            </span>
+          </div>
+        </section>
+      ` : ''}
 
+      ${wishlistSubTab === 'wishlist' ? `
         ${filteredWish.length === 0 ? `
           <div class="empty-state">
             ${icon('heart', 36)}
-            <h3>Nenhum livro nesta lista de desejos</h3>
-            <p>Adicione livros que você planeja comprar para acompanhar prioridade, formato desejado e orçamento.</p>
+            <h3>${wishlistBooks.length === 0 ? 'Nenhum livro nesta lista de desejos' : 'Nenhum livro encontrado nesse filtro'}</h3>
+            <p>${wishlistBooks.length === 0
+              ? 'Adicione livros que você planeja comprar para acompanhar prioridade, formato desejado e orçamento.'
+              : 'Tente limpar a busca ou ajustar os filtros acima.'}</p>
             <button type="button" class="btn btn-primary" id="wl-empty-add">${icon('plus', 15)} Novo Livro Desejado</button>
           </div>
         ` : `
@@ -155,15 +277,17 @@ window.LibApp.ViewTools = (function () {
           ` : ''}
         </div>
 
-        ${staleBooks.length === 0 ? `
+        ${filteredStale.length === 0 ? `
           <div class="empty-state">
             ${icon('checkCircle', 36)}
-            <h3>Nenhum livro encalhado neste prazo!</h3>
-            <p>Não há livros não lidos no seu acervo adquiridos há mais de ${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`}.</p>
+            <h3>${staleBooks.length === 0 ? 'Nenhum livro encalhado neste prazo!' : 'Nenhum encalhado encontrado nesse filtro'}</h3>
+            <p>${staleBooks.length === 0
+              ? `Não há livros não lidos no seu acervo adquiridos há mais de ${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`}.`
+              : 'Tente limpar a busca ou os filtros acima.'}</p>
           </div>
         ` : `
           <div class="stale-grid">
-            ${staleBooks.map(b => {
+            ${filteredStale.map(b => {
               const fg = M.getContrastText(b.spineColor);
               return `
                 <article class="stale-card">
@@ -211,15 +335,17 @@ window.LibApp.ViewTools = (function () {
           </div>
         </section>
 
-        ${declutterBooks.length === 0 ? `
+        ${filteredDeclutter.length === 0 ? `
           <div class="empty-state">
             ${icon('tag', 36)}
-            <h3>Nenhum livro na lista de desapego</h3>
-            <p>Abra a ficha de qualquer livro do seu acervo e clique em <strong>Desapegar</strong> (ou edite a ficha) para definir preço de venda ou reserva para troca.</p>
+            <h3>${declutterBooks.length === 0 ? 'Nenhum livro na lista de desapego' : 'Nenhum livro encontrado nesse filtro'}</h3>
+            <p>${declutterBooks.length === 0
+              ? 'Abra a ficha de qualquer livro do seu acervo e clique em <strong>Desapegar</strong> (ou edite a ficha) para definir preço de venda ou reserva para troca.'
+              : 'Tente limpar a busca ou os filtros acima.'}</p>
           </div>
         ` : `
           <div class="wishlist-grid">
-            ${declutterBooks.map(b => {
+            ${filteredDeclutter.map(b => {
               const fg = M.getContrastText(b.spineColor);
               const typeMap = { sale: 'À venda', trade: 'Para troca', both: 'Venda ou troca' };
               return `
@@ -280,6 +406,40 @@ window.LibApp.ViewTools = (function () {
         renderWishlistAndStale(container, state, actions);
       });
     });
+
+    const wlSearchInp = container.querySelector('#wl-search-input');
+    if (wlSearchInp) {
+      wlSearchInp.addEventListener('input', () => {
+        wishlistQuery = wlSearchInp.value;
+        const pos = wlSearchInp.selectionStart || wishlistQuery.length;
+        renderWishlistAndStale(container, state, actions);
+        const ref = container.querySelector('#wl-search-input');
+        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+      });
+    }
+    const wlBindSel = (id, setter) => {
+      const el = container.querySelector(id);
+      if (el) el.addEventListener('change', () => { setter(el.value); renderWishlistAndStale(container, state, actions); });
+    };
+    wlBindSel('#wl-sort-select', v => { wishlistSort = v; });
+    wlBindSel('#wl-flt-author', v => { wishlistAuthorFilter = v; });
+    wlBindSel('#wl-flt-genre', v => { wishlistGenreFilter = v; });
+    wlBindSel('#wl-flt-format', v => { wishlistFormatFilter = v; });
+    wlBindSel('#wl-flt-series', v => { wishlistSeriesFilter = v; });
+
+    const wlClearBtn = container.querySelector('#wl-flt-clear');
+    if (wlClearBtn) {
+      wlClearBtn.addEventListener('click', () => {
+        wishlistQuery = '';
+        wishlistPriorityFilter = 'all';
+        wishlistAuthorFilter = 'all';
+        wishlistGenreFilter = 'all';
+        wishlistFormatFilter = 'all';
+        wishlistSeriesFilter = 'all';
+        wishlistSort = 'default';
+        renderWishlistAndStale(container, state, actions);
+      });
+    }
 
     container.querySelectorAll('[data-stale-m]').forEach(btn => {
       btn.addEventListener('click', () => actions.updatePrefs({ staleMonths: Number(btn.dataset.staleM) }));
@@ -675,14 +835,52 @@ window.LibApp.ViewTools = (function () {
       return true;
     }
 
+    const seriesAuthorsList = [...new Set(rawGroups.map(g => (g.author || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const seriesGenresList = [...new Set(rawGroups.map(g => (g.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
     const groupsByReading = rawGroups.filter(matchesReadingFilterForSeries);
     const abandonedSeriesCount = groupsByReading.filter(g => g.abandoned).length;
     const activeSeriesCount = groupsByReading.length - abandonedSeriesCount;
+    const sq = seriesQuery.trim().toLowerCase();
     const groups = groupsByReading.filter(g => {
-      if (seriesStatusFilter === 'active') return !g.abandoned;
-      if (seriesStatusFilter === 'abandoned') return g.abandoned;
+      if (seriesStatusFilter === 'active' && g.abandoned) return false;
+      if (seriesStatusFilter === 'abandoned' && !g.abandoned) return false;
+      if (seriesAuthorFilter !== 'all' && (g.author || '').trim().toLowerCase() !== seriesAuthorFilter) return false;
+      if (seriesGenreFilter !== 'all' && (g.genre || '').trim() !== seriesGenreFilter) return false;
+      if (seriesTypeFilter !== 'all' && g.type !== seriesTypeFilter) return false;
+      if (seriesReleaseFilter !== 'all' && (g.releaseStatus || 'completed') !== seriesReleaseFilter) return false;
+      if (seriesProgressFilter === 'owned_complete' && g.missingCount !== 0) return false;
+      if (seriesProgressFilter === 'owned_missing' && g.missingCount === 0) return false;
+      if (seriesProgressFilter === 'read_complete' && g.readPct < 100) return false;
+      if (seriesProgressFilter === 'read_pending' && g.readPct >= 100) return false;
+      if (sq) {
+        const hay = [
+          g.name, g.author, g.genre,
+          ...(g.books || []).map(b => `${b.title} ${b.author || ''}`)
+        ].join(' ').toLowerCase();
+        if (!hay.includes(sq)) return false;
+      }
       return true;
+    }).sort((a, b) => {
+      if (seriesSort === 'author') return (a.author || 'zzz').localeCompare(b.author || 'zzz', 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR');
+      if (seriesSort === 'books_desc') return (b.books.length - a.books.length) || a.name.localeCompare(b.name, 'pt-BR');
+      if (seriesSort === 'read_desc') return (b.readPct - a.readPct) || a.name.localeCompare(b.name, 'pt-BR');
+      if (seriesSort === 'read_asc') return (a.readPct - b.readPct) || a.name.localeCompare(b.name, 'pt-BR');
+      return a.name.localeCompare(b.name, 'pt-BR');
     });
+
+    const seriesActiveFilterCount = [
+      seriesQuery.trim(),
+      seriesStatusFilter !== 'all',
+      seriesReadingModeFilter !== 'all',
+      seriesPartnerFilter !== 'all',
+      seriesAuthorFilter !== 'all',
+      seriesGenreFilter !== 'all',
+      seriesTypeFilter !== 'all',
+      seriesReleaseFilter !== 'all',
+      seriesProgressFilter !== 'all',
+      seriesSort !== 'name'
+    ].filter(Boolean).length;
     const authors = M.groupAuthors(state.books);
     const registeredAuthors = M.getRegisteredAuthors(state.books, state.authorsMeta);
     const knownGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...((actions && actions.getCustomGenres) ? actions.getCustomGenres() : []), ...state.books.map(b => b.genre).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -804,32 +1002,78 @@ window.LibApp.ViewTools = (function () {
       </div>
 
       ${seriesSubTab === 'series' ? `
-        <div class="shelf-toolbar" style="margin-bottom:18px">
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-            <div class="segmented-group">
-              <button type="button" class="seg-btn ${seriesStatusFilter === 'all' ? 'active' : ''}" data-sst-flt="all">Todas (${groupsByReading.length})</button>
-              <button type="button" class="seg-btn ${seriesStatusFilter === 'active' ? 'active' : ''}" data-sst-flt="active">Ativas (${activeSeriesCount})</button>
-              <button type="button" class="seg-btn ${seriesStatusFilter === 'abandoned' ? 'active' : ''}" data-sst-flt="abandoned">Abandonadas (${abandonedSeriesCount})</button>
+        <section class="filter-bar" style="margin-bottom:18px">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <span class="search-icon">${icon('search', 16)}</span>
+              <input type="search" class="form-input" id="series-search-input" placeholder="Buscar por nome da saga, título de livro, autor ou gênero..." value="${M.escapeHtml(seriesQuery)}" />
             </div>
-            <div class="segmented-group">
-              <button type="button" class="seg-btn ${seriesReadingModeFilter === 'all' ? 'active' : ''}" data-srm-flt="all">Todas as leituras</button>
-              <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
-              <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Leituras Conjuntas</button>
-            </div>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-            <label class="select-inline">
-              <span>Parceiro / Clube:</span>
-              <select class="form-select" id="flt-series-partner">
-                <option value="all">Todas as pessoas e clubes</option>
-                ${partnerObjects.map(p => `<option value="${M.escapeHtml(p.name)}" ${seriesPartnerFilter === p.name ? 'selected' : ''}>${M.escapeHtml(p.name)} (${p.type === 'club' ? 'Clube' : 'Pessoa'})</option>`).join('')}
+            <label class="select-inline" style="flex-shrink:0">
+              <span>Ordenar:</span>
+              <select class="form-select" id="series-sort-select" aria-label="Ordenar sagas">
+                <option value="name" ${seriesSort === 'name' ? 'selected' : ''}>Nome da saga (A–Z)</option>
+                <option value="author" ${seriesSort === 'author' ? 'selected' : ''}>Autor(a) (A–Z)</option>
+                <option value="books_desc" ${seriesSort === 'books_desc' ? 'selected' : ''}>Mais livros cadastrados</option>
+                <option value="read_desc" ${seriesSort === 'read_desc' ? 'selected' : ''}>Maior % lido</option>
+                <option value="read_asc" ${seriesSort === 'read_asc' ? 'selected' : ''}>Menor % lido</option>
               </select>
             </label>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-jump-partners-tab">
-              ${icon('users', 14)} Gerenciar Clubes & Parceiros
-            </button>
           </div>
-        </div>
+
+          <div class="filters-grid">
+            <select class="form-select" id="flt-series-author" aria-label="Filtrar sagas por autor">
+              <option value="all">Autor(a): Todos</option>
+              ${seriesAuthorsList.map(a => `<option value="${M.escapeHtml(a.toLowerCase())}" ${seriesAuthorFilter === a.toLowerCase() ? 'selected' : ''}>${M.escapeHtml(a)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="flt-series-genre" aria-label="Filtrar sagas por gênero">
+              <option value="all">Gênero: Todos</option>
+              ${seriesGenresList.map(g => `<option value="${M.escapeHtml(g)}" ${seriesGenreFilter === g ? 'selected' : ''}>${M.escapeHtml(g)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="flt-series-type" aria-label="Filtrar por tipo de série">
+              <option value="all">Tipo: Todos</option>
+              ${M.SERIES_TYPES.filter(t => t.id !== 'standalone').map(t => `<option value="${t.id}" ${seriesTypeFilter === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+            </select>
+            <select class="form-select" id="flt-series-release" aria-label="Filtrar por status de lançamento">
+              <option value="all">Lançamento: Todos</option>
+              ${M.SERIES_RELEASE_STATUSES.map(st => `<option value="${st.id}" ${seriesReleaseFilter === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
+            </select>
+            <select class="form-select" id="flt-series-progress" aria-label="Filtrar por progresso da saga">
+              <option value="all">Progresso: Todos</option>
+              <option value="owned_complete" ${seriesProgressFilter === 'owned_complete' ? 'selected' : ''}>Volumes completos na estante</option>
+              <option value="owned_missing" ${seriesProgressFilter === 'owned_missing' ? 'selected' : ''}>Faltam volumes na estante</option>
+              <option value="read_complete" ${seriesProgressFilter === 'read_complete' ? 'selected' : ''}>100% lidas</option>
+              <option value="read_pending" ${seriesProgressFilter === 'read_pending' ? 'selected' : ''}>Falta terminar de ler</option>
+            </select>
+            <select class="form-select" id="flt-series-partner" aria-label="Filtrar por parceiro ou clube">
+              <option value="all">Parceiro / Clube: Todos</option>
+              ${partnerObjects.map(p => `<option value="${M.escapeHtml(p.name)}" ${seriesPartnerFilter === p.name ? 'selected' : ''}>${M.escapeHtml(p.name)} (${p.type === 'club' ? 'Clube' : 'Pessoa'})</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="filter-toggles">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <div class="segmented-group">
+                <button type="button" class="seg-btn ${seriesStatusFilter === 'all' ? 'active' : ''}" data-sst-flt="all">Todas (${groupsByReading.length})</button>
+                <button type="button" class="seg-btn ${seriesStatusFilter === 'active' ? 'active' : ''}" data-sst-flt="active">Ativas (${activeSeriesCount})</button>
+                <button type="button" class="seg-btn ${seriesStatusFilter === 'abandoned' ? 'active' : ''}" data-sst-flt="abandoned">Abandonadas (${abandonedSeriesCount})</button>
+              </div>
+              <div class="segmented-group">
+                <button type="button" class="seg-btn ${seriesReadingModeFilter === 'all' ? 'active' : ''}" data-srm-flt="all">Todas as leituras</button>
+                <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
+                <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Conjuntas</button>
+              </div>
+              ${seriesActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="series-flt-clear">${icon('x', 13)} Limpar filtros (${seriesActiveFilterCount})</button>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="text-muted" style="font-size:0.83rem">
+                Mostrando <strong>${groups.length}</strong> de ${rawGroups.length} ${rawGroups.length === 1 ? 'saga' : 'sagas'}
+              </span>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-jump-partners-tab">
+                ${icon('users', 13)} Clubes & Parceiros
+              </button>
+            </div>
+          </div>
+        </section>
       ` : ''}
 
       ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners, rawGroups) : ''}
@@ -870,6 +1114,44 @@ window.LibApp.ViewTools = (function () {
     if (spSel) {
       spSel.addEventListener('change', () => {
         seriesPartnerFilter = spSel.value;
+        renderSeries(container, state, actions);
+      });
+    }
+
+    const serSearchInp = container.querySelector('#series-search-input');
+    if (serSearchInp) {
+      serSearchInp.addEventListener('input', () => {
+        seriesQuery = serSearchInp.value;
+        const pos = serSearchInp.selectionStart || seriesQuery.length;
+        renderSeries(container, state, actions);
+        const ref = container.querySelector('#series-search-input');
+        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+      });
+    }
+    const serBindSel = (id, setter) => {
+      const el = container.querySelector(id);
+      if (el) el.addEventListener('change', () => { setter(el.value); renderSeries(container, state, actions); });
+    };
+    serBindSel('#series-sort-select', v => { seriesSort = v; });
+    serBindSel('#flt-series-author', v => { seriesAuthorFilter = v; });
+    serBindSel('#flt-series-genre', v => { seriesGenreFilter = v; });
+    serBindSel('#flt-series-type', v => { seriesTypeFilter = v; });
+    serBindSel('#flt-series-release', v => { seriesReleaseFilter = v; });
+    serBindSel('#flt-series-progress', v => { seriesProgressFilter = v; });
+
+    const serClearBtn = container.querySelector('#series-flt-clear');
+    if (serClearBtn) {
+      serClearBtn.addEventListener('click', () => {
+        seriesQuery = '';
+        seriesStatusFilter = 'all';
+        seriesReadingModeFilter = 'all';
+        seriesPartnerFilter = 'all';
+        seriesAuthorFilter = 'all';
+        seriesGenreFilter = 'all';
+        seriesTypeFilter = 'all';
+        seriesReleaseFilter = 'all';
+        seriesProgressFilter = 'all';
+        seriesSort = 'name';
         renderSeries(container, state, actions);
       });
     }
@@ -1868,16 +2150,42 @@ window.LibApp.ViewTools = (function () {
       .filter(b => b.status === 'someday')
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-    const genres = [...new Set(somedayBooks.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const authors = [...new Set(somedayBooks.map(b => (b.author || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const genres = [...new Set(somedayBooks.map(b => (b.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const seriesList = [...new Set(somedayBooks.map(b => (b.seriesName || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
     const q = somedayQuery.trim().toLowerCase();
-    const filtered = somedayBooks.filter(b => {
-      if (somedayGenreFilter !== 'all' && b.genre !== somedayGenreFilter) return false;
+    let filtered = somedayBooks.filter(b => {
+      if (somedayAuthorFilter !== 'all' && (b.author || '').trim().toLowerCase() !== somedayAuthorFilter) return false;
+      if (somedayGenreFilter !== 'all' && (b.genre || '').trim() !== somedayGenreFilter) return false;
+      if (somedaySeriesFilter !== 'all') {
+        if (somedaySeriesFilter === '__standalone__' && b.seriesName) return false;
+        if (somedaySeriesFilter !== '__standalone__' && (b.seriesName || '').trim() !== somedaySeriesFilter) return false;
+      }
       if (q) {
-        const hay = [b.title, b.author, b.genre, b.seriesName, b.notes].join(' ').toLowerCase();
+        const hay = [b.title, b.author, b.genre, b.seriesName, b.publisher, b.notes].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
+
+    if (somedaySort === 'title') {
+      filtered = [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+    } else if (somedaySort === 'author') {
+      filtered = [...filtered].sort((a, b) => (a.author || '').localeCompare(b.author || '', 'pt-BR') || (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+    } else if (somedaySort === 'pages_asc') {
+      filtered = [...filtered].sort((a, b) => (Number(a.pages) || 999999) - (Number(b.pages) || 999999));
+    } else if (somedaySort === 'pages_desc') {
+      filtered = [...filtered].sort((a, b) => (Number(b.pages) || 0) - (Number(a.pages) || 0));
+    }
+
+    const somedayActiveFilterCount = [
+      somedayQuery.trim(),
+      somedayAuthorFilter !== 'all',
+      somedayGenreFilter !== 'all',
+      somedaySeriesFilter !== 'all',
+      somedaySort !== 'recent'
+    ].filter(Boolean).length;
 
     container.innerHTML = `
       <div class="page-header">
@@ -1893,20 +2201,47 @@ window.LibApp.ViewTools = (function () {
       </div>
 
       ${somedayBooks.length > 0 ? `
-        <div class="shelf-toolbar" style="margin-bottom:18px">
-          <div class="search-input-wrap" style="min-width:220px;flex:1;max-width:360px">
-            ${icon('search', 15)}
-            <input type="search" class="form-input" id="someday-search-input" placeholder="Buscar por título, autor ou nota..." value="${M.escapeHtml(somedayQuery)}" />
-          </div>
-          ${genres.length > 1 ? `
-            <div class="segmented-group" style="flex-wrap:wrap">
-              <button type="button" class="seg-btn ${somedayGenreFilter === 'all' ? 'active' : ''}" data-someday-genre="all">Todos (${somedayBooks.length})</button>
-              ${genres.slice(0, 6).map(g => `
-                <button type="button" class="seg-btn ${somedayGenreFilter === g ? 'active' : ''}" data-someday-genre="${M.escapeHtml(g)}">${M.escapeHtml(g)}</button>
-              `).join('')}
+        <section class="filter-bar" style="margin-bottom:18px">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <span class="search-icon">${icon('search', 16)}</span>
+              <input type="search" class="form-input" id="someday-search-input" placeholder="Buscar por título, autor, saga, gênero ou nota..." value="${M.escapeHtml(somedayQuery)}" />
             </div>
-          ` : ''}
-        </div>
+            <label class="select-inline" style="flex-shrink:0">
+              <span>Ordenar:</span>
+              <select class="form-select" id="someday-sort-select" aria-label="Ordenar Quero Ler">
+                <option value="recent" ${somedaySort === 'recent' ? 'selected' : ''}>Mais recentes</option>
+                <option value="title" ${somedaySort === 'title' ? 'selected' : ''}>Título (A–Z)</option>
+                <option value="author" ${somedaySort === 'author' ? 'selected' : ''}>Autor(a) (A–Z)</option>
+                <option value="pages_asc" ${somedaySort === 'pages_asc' ? 'selected' : ''}>Mais curtos</option>
+                <option value="pages_desc" ${somedaySort === 'pages_desc' ? 'selected' : ''}>Mais longos</option>
+              </select>
+            </label>
+          </div>
+          <div class="filters-grid">
+            <select class="form-select" id="someday-flt-author" aria-label="Filtrar por autor">
+              <option value="all">Autor(a): Todos</option>
+              ${authors.map(a => `<option value="${M.escapeHtml(a.toLowerCase())}" ${somedayAuthorFilter === a.toLowerCase() ? 'selected' : ''}>${M.escapeHtml(a)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="someday-flt-genre" aria-label="Filtrar por gênero">
+              <option value="all">Gênero: Todos</option>
+              ${genres.map(g => `<option value="${M.escapeHtml(g)}" ${somedayGenreFilter === g ? 'selected' : ''}>${M.escapeHtml(g)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="someday-flt-series" aria-label="Filtrar por saga">
+              <option value="all">Saga: Todas</option>
+              <option value="__standalone__" ${somedaySeriesFilter === '__standalone__' ? 'selected' : ''}>Volume único</option>
+              ${seriesList.map(s => `<option value="${M.escapeHtml(s)}" ${somedaySeriesFilter === s ? 'selected' : ''}>${M.escapeHtml(s)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="filter-toggles">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              ${somedayActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="someday-flt-clear">${icon('x', 13)} Limpar filtros (${somedayActiveFilterCount})</button>` : '<span></span>'}
+            </div>
+            <span class="text-muted" style="font-size:0.83rem">
+              Mostrando <strong>${filtered.length}</strong> de ${somedayBooks.length} ${somedayBooks.length === 1 ? 'livro' : 'livros'}
+            </span>
+          </div>
+        </section>
       ` : ''}
 
       ${filtered.length === 0 ? `
@@ -1915,7 +2250,7 @@ window.LibApp.ViewTools = (function () {
           <h3>${somedayBooks.length === 0 ? 'Sua lista "Quero Ler" está vazia' : 'Nenhum livro encontrado nesse filtro'}</h3>
           <p>${somedayBooks.length === 0
             ? 'Guarde aqui indicações, clássicos e livros que chamaram sua atenção para ler em algum momento.'
-            : 'Tente limpar a busca ou trocar o gênero selecionado.'}</p>
+            : 'Tente limpar a busca ou ajustar os filtros selecionados.'}</p>
           <button type="button" class="btn btn-primary" id="someday-empty-add">${icon('plus', 15)} Adicionar Livro</button>
         </div>
       ` : `
@@ -1967,21 +2302,36 @@ window.LibApp.ViewTools = (function () {
     if (searchInp) {
       searchInp.addEventListener('input', () => {
         somedayQuery = searchInp.value;
+        const pos = searchInp.selectionStart || somedayQuery.length;
         renderSomeday(container, state, actions);
         const refocus = container.querySelector('#someday-search-input');
         if (refocus) {
           refocus.focus();
-          refocus.setSelectionRange(somedayQuery.length, somedayQuery.length);
+          refocus.setSelectionRange(pos, pos);
         }
       });
     }
 
-    container.querySelectorAll('[data-someday-genre]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        somedayGenreFilter = btn.dataset.somedayGenre;
+    const sdBindSel = (id, setter) => {
+      const el = container.querySelector(id);
+      if (el) el.addEventListener('change', () => { setter(el.value); renderSomeday(container, state, actions); });
+    };
+    sdBindSel('#someday-sort-select', v => { somedaySort = v; });
+    sdBindSel('#someday-flt-author', v => { somedayAuthorFilter = v; });
+    sdBindSel('#someday-flt-genre', v => { somedayGenreFilter = v; });
+    sdBindSel('#someday-flt-series', v => { somedaySeriesFilter = v; });
+
+    const sdClearBtn = container.querySelector('#someday-flt-clear');
+    if (sdClearBtn) {
+      sdClearBtn.addEventListener('click', () => {
+        somedayQuery = '';
+        somedayAuthorFilter = 'all';
+        somedayGenreFilter = 'all';
+        somedaySeriesFilter = 'all';
+        somedaySort = 'recent';
         renderSomeday(container, state, actions);
       });
-    });
+    }
 
     container.querySelectorAll('[data-open-book]').forEach(el => {
       el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));

@@ -651,6 +651,51 @@ window.LibApp.App = (function () {
       showToast('Saga removida (os livros continuam no acervo).');
     },
 
+    linkExistingBookToSeries(bookId, seriesKey, explicitVolume) {
+      const canonKey = M.normalizeSeriesKey(seriesKey);
+      if (!bookId || !canonKey) return;
+      const allGroups = M.groupSeries(state.books, state.seriesMeta, 'reading');
+      const g = allGroups.find(x => x.key === canonKey);
+      if (!g) return;
+
+      let vol = explicitVolume !== undefined && explicitVolume !== null && explicitVolume !== ''
+        ? Number(explicitVolume)
+        : null;
+      if (vol === null || Number.isNaN(vol)) {
+        const firstMissing = g.slots.find(s => s.state === 'missing');
+        if (firstMissing) {
+          vol = firstMissing.volume;
+        } else {
+          const maxVol = g.books.reduce((acc, b) => Math.max(acc, Math.floor(Number(b.volumeNumber) || 0)), 0);
+          vol = maxVol + 1;
+        }
+      }
+
+      const smeta = M.getSeriesMetaForKey(state.seriesMeta, canonKey);
+      let linkedTitle = '';
+      state.books = state.books.map(b => {
+        if (b.id !== bookId) return b;
+        linkedTitle = b.title;
+        return {
+          ...b,
+          seriesType: g.type && g.type !== 'standalone' ? g.type : 'saga',
+          seriesName: g.name,
+          volumeNumber: vol,
+          seriesTotalVolumes: Math.max(g.expectedTotal || 0, Math.ceil(vol)) || b.seriesTotalVolumes,
+          universe: b.universe || g.universe || '',
+          readingMode: b.readingMode === 'shared' ? 'shared' : (smeta.readingMode || 'individual'),
+          readingPartners: (b.readingPartners && b.readingPartners.length > 0)
+            ? b.readingPartners
+            : (smeta.readingMode === 'shared' ? [...(smeta.readingPartners || [])] : [])
+        };
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (linkedTitle) {
+        showToast(`"${linkedTitle}" vinculado à saga "${g.name}" (Vol. ${vol})!`);
+      }
+    },
+
     toggleSeriesAbandoned(seriesKey) {
       const canonKey = M.normalizeSeriesKey(seriesKey);
       const current = M.getSeriesMetaForKey(state.seriesMeta, canonKey);

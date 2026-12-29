@@ -6328,3 +6328,23 @@ h1, h2, h3 {
   border-top: 1px solid var(--border);
   margin-top: 2px;
 }
+
+.series-card-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.series-card-link-select {
+  max-width: 300px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+.series-slot-link-select {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 0.72rem;
+}

@@ -1194,7 +1194,8 @@ window.LibApp.ViewTools = (function () {
     });
 
     container.querySelectorAll('[data-add-missing-series]').forEach(el => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('[data-link-book-to-slot]')) return;
         const serName = el.dataset.addMissingSeries;
         const smeta = M.getSeriesMetaForKey(state.seriesMeta, serName);
         actions.openAddBook({
@@ -1205,6 +1206,46 @@ window.LibApp.ViewTools = (function () {
           universe: el.dataset.addMissingUniverse || '',
           volumeNumber: Number(el.dataset.addMissingVol),
           seriesTotalVolumes: Number(el.dataset.addMissingTotal),
+          readingMode: smeta.readingMode || 'individual',
+          readingPartners: smeta.readingPartners || []
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-link-book-to-slot]').forEach(sel => {
+      sel.addEventListener('click', e => e.stopPropagation());
+      sel.addEventListener('change', () => {
+        if (!sel.value) return;
+        const [sKey, volRaw] = sel.dataset.linkBookToSlot.split('||');
+        actions.linkExistingBookToSeries(sel.value, sKey, Number(volRaw));
+      });
+    });
+
+    container.querySelectorAll('[data-link-book-to-saga]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        if (!sel.value) return;
+        actions.linkExistingBookToSeries(sel.value, sel.dataset.linkBookToSaga, null);
+      });
+    });
+
+    container.querySelectorAll('[data-add-new-vol-saga]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sKey = btn.dataset.addNewVolSaga;
+        const g = M.groupSeries(state.books, state.seriesMeta, 'reading').find(x => x.key === sKey);
+        if (!g) return;
+        const firstMissing = g.slots.find(s => s.state === 'missing');
+        const nextVol = firstMissing
+          ? firstMissing.volume
+          : (g.books.reduce((acc, b) => Math.max(acc, Math.floor(Number(b.volumeNumber) || 0)), 0) + 1);
+        const smeta = M.getSeriesMetaForKey(state.seriesMeta, sKey);
+        actions.openAddBook({
+          seriesName: g.name,
+          seriesType: g.type && g.type !== 'standalone' ? g.type : 'saga',
+          author: g.author || '',
+          genre: g.genre || '',
+          universe: g.universe || '',
+          volumeNumber: nextVol,
+          seriesTotalVolumes: Math.max(g.expectedTotal || 0, nextVol) || null,
           readingMode: smeta.readingMode || 'individual',
           readingPartners: smeta.readingPartners || []
         });
@@ -1238,6 +1279,18 @@ window.LibApp.ViewTools = (function () {
             : [...new Set(g.books.flatMap(b => b.readingPartners || []))];
           const seriesSharedBadge = M.formatReadingBadgeText(seriesReadingMode, seriesPartners, g.readCount > 0);
           const isEditingMeta = editingSeriesMetaKey === g.key;
+          const sagaAuthorNorm = (g.author || '').trim().toLowerCase();
+          const linkableBooks = state.books
+            .filter(b => !M.isFormer(b) && M.normalizeSeriesKey(b.seriesName) !== g.key)
+            .sort((a, b) => {
+              const aSame = sagaAuthorNorm && (a.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
+              const bSame = sagaAuthorNorm && (b.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
+              if (aSame !== bSame) return aSame - bSame;
+              const aFree = !a.seriesName ? 0 : 1;
+              const bFree = !b.seriesName ? 0 : 1;
+              if (aFree !== bFree) return aFree - bFree;
+              return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+            });
 
           return `
             <article class="series-card ${g.abandoned ? 'series-card-abandoned' : ''}">
@@ -1432,9 +1485,17 @@ window.LibApp.ViewTools = (function () {
                           <div style="font-weight:700;margin-top:6px;color:var(--text-secondary)">Faltando na coleção</div>
                           <div class="table-meta">Ainda não cadastrado no acervo</div>
                         </div>
-                        <button type="button" class="btn btn-secondary btn-xs" style="margin-top:8px">
-                          ${icon('plus', 12)} Cadastrar Vol. ${slot.volume}
-                        </button>
+                        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+                          <button type="button" class="btn btn-secondary btn-xs">
+                            ${icon('plus', 12)} Cadastrar Vol. ${slot.volume}
+                          </button>
+                          ${linkableBooks.length > 0 ? `
+                            <select class="form-select series-slot-link-select" data-link-book-to-slot="${M.escapeHtml(g.key)}||${slot.volume}" aria-label="Vincular livro já cadastrado como Vol. ${slot.volume}">
+                              <option value="">Vincular livro existente...</option>
+                              ${linkableBooks.map(lb => `<option value="${lb.id}">${M.escapeHtml(lb.title)}${lb.author ? ` — ${M.escapeHtml(lb.author)}` : ''}</option>`).join('')}
+                            </select>
+                          ` : ''}
+                        </div>
                       </div>
                     `;
                   }
@@ -1487,6 +1548,18 @@ window.LibApp.ViewTools = (function () {
                   `;
                 }).join('');
                 })()}
+              </div>
+
+              <div class="series-card-actions-bar">
+                <button type="button" class="btn btn-secondary btn-xs" data-add-new-vol-saga="${M.escapeHtml(g.key)}">
+                  ${icon('plus', 13)} Adicionar novo volume
+                </button>
+                ${linkableBooks.length > 0 ? `
+                  <select class="form-select series-card-link-select" data-link-book-to-saga="${M.escapeHtml(g.key)}" aria-label="Vincular livro já cadastrado à saga ${M.escapeHtml(g.name)}">
+                    <option value="">+ Vincular livro já cadastrado...</option>
+                    ${linkableBooks.map(lb => `<option value="${lb.id}">${M.escapeHtml(lb.title)}${lb.author ? ` — ${M.escapeHtml(lb.author)}` : ''}${lb.seriesName ? ` (em: ${M.escapeHtml(lb.seriesName)})` : ''}</option>`).join('')}
+                  </select>
+                ` : ''}
               </div>
             </article>
           `;

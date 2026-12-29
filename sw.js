@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229j';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229k';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ const CORE_ASSETS = [
   './js/supabase-config.js?v=20261228b',
   './js/supabase-sync.js?v=20261229i',
   './js/storage.js?v=20261229f',
-  './js/amazon-import.js?v=20261229g',
+  './js/amazon-import.js?v=20261229k',
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261229g',
   './js/charts.js?v=20261229',
@@ -35,7 +35,7 @@ const CORE_ASSETS = [
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229',
   './js/views-stats.js?v=20261229i',
-  './js/modal-book.js?v=20261229i',
+  './js/modal-book.js?v=20261229k',
   './js/modal-author.js?v=20261229',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',

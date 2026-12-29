@@ -1,8 +1,8 @@
 /* ============================================================
-   BIBLIOTHECA — Importador Inteligente via Link da Amazon (ou ISBN)
-   Extrai ASIN/ISBN-10, slug de título/saga e consulta APIs públicas
-   compatíveis com CORS (Google Books + Open Library) para preencher
-   capa, autor, idioma, sinopse, editora, páginas, gênero e saga.
+   BIBLIOTHECA — Importador Inteligente via Link da Amazon, Skoob ou ISBN
+   Extrai ASIN/ISBN-10, slug de título/saga (Amazon e Skoob) e consulta
+   APIs públicas compatíveis com CORS (Google Books + Open Library) para
+   preencher capa, autor, idioma, sinopse, editora, páginas, gênero e saga.
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -104,10 +104,90 @@ window.LibApp.AmazonImport = (function () {
     return res;
   }
 
-  // Analisa um link da Amazon (ou ISBN direto)
+  function titleCaseSlug(str) {
+    const minor = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'para', 'por', 'com', 'um', 'uma']);
+    return String(str || '')
+      .trim()
+      .split(/\s+/)
+      .map((w, idx) => {
+        const lower = w.toLowerCase();
+        if (idx > 0 && minor.has(lower)) return lower;
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      })
+      .join(' ');
+  }
+
+  // Analisa um link do Skoob (ex.: skoob.com.br/torto-arado-11021459ed11030656.html)
+  function parseSkoobUrl(input) {
+    let pathname = '';
+    try {
+      const u = new URL(/^https?:\/\//i.test(input) ? input : 'https://' + input);
+      pathname = decodeURIComponent(u.pathname || '');
+    } catch {
+      pathname = input.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
+    }
+
+    // Remove barras iniciais/finais e extensão .html
+    let cleanPath = pathname.replace(/^\/+|\/+$/g, '').replace(/\.html?$/i, '');
+    // Remove prefixos de rota comuns do Skoob (/pt/, /livro/, /livros/, /book/, /edicao/)
+    const segments = cleanPath
+      .split('/')
+      .filter(Boolean)
+      .filter(seg => !/^(pt|br|livro|livros|book|books|edicao|edicoes|resenhas|sinopse)$/i.test(seg));
+
+    // Pega o segmento mais descritivo (não puramente numérico / id)
+    let rawSlug = '';
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const s = segments[i];
+      if (!/^(\d+(?:ed\d+)?|ed\d+)$/i.test(s)) {
+        rawSlug = s;
+        break;
+      }
+    }
+
+    let formatHint = '';
+    if (rawSlug) {
+      if (/ebook|kindle/i.test(rawSlug)) formatHint = 'ebook';
+      else if (/audiolivro|audiobook/i.test(rawSlug)) formatHint = 'audiobook';
+
+      // Remove sufixo de IDs do Skoob: -11021459ed11030656, -12345, -ed12345, ou prefixo 11021459-
+      rawSlug = rawSlug
+        .replace(/-(?:\d+ed\d+|\d+|ed\d+)$/i, '')
+        .replace(/^(?:\d+ed\d+|\d+|ed\d+)-/i, '')
+        .replace(/-(ebook|kindle|capa-dura|capa-comum|edicao-especial|brochura)\b/gi, ' ')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    if (!rawSlug || rawSlug.length < 2) {
+      return {
+        error: 'Este link do Skoob não contém o título do livro no endereço (e o Skoob bloqueia leitura direta pelo navegador). Copie a URL completa da página do livro no Skoob ou digite o título/ISBN aqui.'
+      };
+    }
+
+    return {
+      amazonUrl: '',
+      skoobUrl: /^https?:\/\//i.test(input) ? input : 'https://' + input,
+      isSkoob: true,
+      isAmazonBr: true,
+      asin: '',
+      isbn10: '',
+      isbn13: '',
+      slugQuery: rawSlug,
+      formatHint
+    };
+  }
+
+  // Analisa um link da Amazon, do Skoob (ou ISBN / título direto)
   function parseAmazonInput(rawInput) {
     const input = (rawInput || '').trim();
-    if (!input) return { error: 'Cole um link da Amazon ou digite um ISBN.' };
+    if (!input) return { error: 'Cole um link da Amazon, do Skoob ou digite um ISBN/título.' };
+
+    // Links do Skoob
+    if (/(?:^https?:\/\/)?(?:www\.|m\.)?skoob\.com\.br\b/i.test(input)) {
+      return parseSkoobUrl(input);
+    }
 
     // Links encurtados da Amazon não trazem o ISBN/slug na URL e sofrem bloqueio CORS no navegador
     if (/^https?:\/\/(a\.co|amzn\.to|amzn\.eu)\//i.test(input)) {
@@ -215,12 +295,54 @@ window.LibApp.AmazonImport = (function () {
     };
   }
 
-  async function fetchGoogleBooks(query) {
-    const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=4`;
+  async function fetchGoogleBooks(query, langRestrict) {
+    const langParam = langRestrict ? `&langRestrict=${encodeURIComponent(langRestrict)}` : '';
+    const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5${langParam}`;
     const resp = await fetch(url);
     if (!resp.ok) return [];
     const data = await resp.json();
     return Array.isArray(data.items) ? data.items : [];
+  }
+
+  async function fetchOpenLibraryByQuery(query) {
+    if (!query) return [];
+    const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=4`;
+    const resp = await fetch(url);
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    return Array.isArray(data.docs) ? data.docs : [];
+  }
+
+  function normalizeOpenLibraryDoc(doc, parsed) {
+    if (!doc || !doc.title) return null;
+    const seriesHint = extractSeriesHint(doc.title || '', doc.subtitle || '');
+    const isbnList = Array.isArray(doc.isbn) ? doc.isbn : [];
+    const isbn13 = isbnList.find(c => /^97[89]\d{10}$/.test(c)) || '';
+    const isbn10 = isbnList.find(c => /^\d{9}[\dX]$/i.test(c)) || '';
+    const coverUrl = doc.cover_i
+      ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`
+      : '';
+    const langs = Array.isArray(doc.language) ? doc.language : [];
+    const lang = langs.includes('por') ? 'Português' : (mapLanguage(langs[0]) || (parsed.isAmazonBr ? 'Português' : ''));
+    return {
+      source: parsed.isSkoob ? 'Skoob → Open Library' : 'Open Library',
+      title: seriesHint.cleanTitle || doc.title || '',
+      subtitle: doc.subtitle || '',
+      author: Array.isArray(doc.author_name) && doc.author_name.length > 0 ? doc.author_name[0] : '',
+      publisher: Array.isArray(doc.publisher) && doc.publisher.length > 0 ? doc.publisher[0] : '',
+      year: doc.first_publish_year ? Number(doc.first_publish_year) : null,
+      isbn: isbn13 || isbn10 || '',
+      pages: doc.number_of_pages_median ? Number(doc.number_of_pages_median) : 0,
+      language: lang,
+      genre: mapGenre(Array.isArray(doc.subject) ? doc.subject.slice(0, 8) : []),
+      synopsis: '',
+      coverUrl,
+      seriesName: seriesHint.seriesName,
+      volumeNumber: seriesHint.volumeNumber,
+      seriesType: seriesHint.seriesType,
+      formatHint: parsed.formatHint || '',
+      amazonUrl: parsed.amazonUrl || ''
+    };
   }
 
   async function fetchOpenLibraryByIsbn(isbn) {
@@ -304,27 +426,57 @@ window.LibApp.AmazonImport = (function () {
       } catch { /* ignora erro de rede secundário */ }
     }
 
-    // 2. Busca pelo título extraído do link da Amazon (essencial para links Kindle B0... ou quando ISBN não está indexado)
+    // 2. Busca pelo título extraído do link da Amazon ou Skoob (essencial para Skoob, Kindle B0... ou quando ISBN não está indexado)
     if (candidates.length === 0 && parsed.slugQuery) {
-      try {
-        const items = await fetchGoogleBooks(parsed.slugQuery);
-        items.forEach(it => candidates.push(normalizeGoogleVolume(it, parsed)));
-      } catch { /* fallback abaixo */ }
+      // Para links do Skoob / Amazon Brasil, prioriza edições em português primeiro
+      if (parsed.isSkoob || parsed.isAmazonBr) {
+        try {
+          const ptItems = await fetchGoogleBooks(parsed.slugQuery, 'pt');
+          ptItems.forEach(it => {
+            const norm = normalizeGoogleVolume(it, parsed);
+            if (parsed.isSkoob) norm.source = 'Skoob → Google Books';
+            candidates.push(norm);
+          });
+        } catch { /* fallback abaixo */ }
+      }
+
+      if (candidates.length === 0) {
+        try {
+          const items = await fetchGoogleBooks(parsed.slugQuery);
+          items.forEach(it => {
+            const norm = normalizeGoogleVolume(it, parsed);
+            if (parsed.isSkoob) norm.source = 'Skoob → Google Books';
+            candidates.push(norm);
+          });
+        } catch { /* fallback abaixo */ }
+      }
+
+      // Fallback secundário via busca textual na Open Library
+      if (candidates.length === 0) {
+        try {
+          const docs = await fetchOpenLibraryByQuery(parsed.slugQuery);
+          docs.forEach(d => {
+            const norm = normalizeOpenLibraryDoc(d, parsed);
+            if (norm) candidates.push(norm);
+          });
+        } catch { /* fallback offline abaixo */ }
+      }
     }
 
-    // 3. Fallback offline parcial usando os próprios dados extraídos da URL da Amazon (título, ISBN, capa da Amazon)
+    // 3. Fallback offline parcial usando os próprios dados extraídos da URL (título, ISBN, capa)
     if (candidates.length === 0 && (parsed.slugQuery || parsed.isbn10)) {
-      const hint = extractSeriesHint(parsed.slugQuery, '');
+      const cleanSlugTitle = parsed.isSkoob ? titleCaseSlug(parsed.slugQuery) : parsed.slugQuery;
+      const hint = extractSeriesHint(cleanSlugTitle, '');
       candidates.push({
-        source: 'Link da Amazon (parcial)',
-        title: hint.cleanTitle || parsed.slugQuery || '',
+        source: parsed.isSkoob ? 'Link do Skoob (parcial)' : 'Link da Amazon (parcial)',
+        title: hint.cleanTitle || cleanSlugTitle || '',
         subtitle: '',
         author: '',
         publisher: '',
         year: null,
         isbn: parsed.isbn13 || parsed.isbn10 || '',
         pages: 0,
-        language: parsed.isAmazonBr ? 'Português' : '',
+        language: (parsed.isSkoob || parsed.isAmazonBr) ? 'Português' : '',
         genre: '',
         synopsis: '',
         coverUrl: parsed.isbn10 ? `https://images-na.ssl-images-amazon.com/images/P/${parsed.isbn10}.01.LZZZZZZZ.jpg` : '',
@@ -350,6 +502,7 @@ window.LibApp.AmazonImport = (function () {
   return {
     isbn10To13,
     extractSeriesHint,
+    parseSkoobUrl,
     parseAmazonInput,
     lookupFromAmazon
   };

@@ -388,11 +388,11 @@ window.LibApp.ModalBook = (function () {
       <form id="book-form" style="display:flex;flex-direction:column;flex:1;min-height:0">
         <div class="modal-body">
 
-          <!-- 0. Importação via Link da Amazon ou ISBN -->
+          <!-- 0. Importação via Link da Amazon, Skoob ou ISBN -->
           <div class="amazon-import-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
               <div style="font-family:var(--font-serif);font-size:0.98rem;font-weight:700;display:flex;align-items:center;gap:7px">
-                ${icon('externalLink', 15)} Importar via Amazon ou ISBN
+                ${icon('externalLink', 15)} Importar via Amazon, Skoob ou ISBN
                 <span class="info-tip-icon" title="Extrai título, autor, capa, idioma, editora, páginas, sinopse e saga quando disponíveis">${icon('info', 13)}</span>
               </div>
             </div>
@@ -401,7 +401,7 @@ window.LibApp.ModalBook = (function () {
                      class="form-input"
                      style="flex:1;min-width:220px"
                      id="f-amazon-import-input"
-                     placeholder="Cole o link da Amazon ou digite um ISBN..."
+                     placeholder="Cole o link da Amazon, do Skoob, ISBN ou título..."
                      value="${M.escapeHtml(data.amazonUrl)}" />
               <button type="button" class="btn btn-primary btn-sm" id="btn-amazon-lookup">
                 ${icon('search', 14)} Buscar
@@ -1268,7 +1268,7 @@ window.LibApp.ModalBook = (function () {
     async function handleAmazonLookup() {
       const val = amzInp.value.trim();
       if (!val) {
-        amzStatus.innerHTML = '<span style="color:var(--warning)">Cole um link da Amazon ou digite um ISBN para buscar.</span>';
+        amzStatus.innerHTML = '<span style="color:var(--warning)">Cole um link da Amazon, do Skoob ou digite um ISBN/título para buscar.</span>';
         return;
       }
       amzBtn.disabled = true;

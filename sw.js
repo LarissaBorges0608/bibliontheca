@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229x';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229y';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,18 +11,18 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261229x',
+  './css/styles.css?v=20261229y',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
   './vendor/countries-110m.js',
   './vendor/supabase.min.js',
   './js/icons.js?v=20261229g',
-  './js/models.js?v=20261229w',
+  './js/models.js?v=20261229y',
   './js/challenges-bank.js?v=20261228b',
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20261228b',
-  './js/supabase-sync.js?v=20261229v',
+  './js/supabase-sync.js?v=20261229y',
   './js/storage.js?v=20261229r',
   './js/amazon-import.js?v=20261229k',
   './js/author-import.js?v=20261229',
@@ -30,19 +30,19 @@ const CORE_ASSETS = [
   './js/charts.js?v=20261229',
   './js/world-map.js?v=20261229q',
   './js/raffle-jar.js?v=20261229',
-  './js/views-home.js?v=20261229h',
+  './js/views-home.js?v=20261229y',
   './js/views-catalog.js?v=20261229v',
   './js/views-tools.js?v=20261229x',
   './js/views-authors.js?v=20261229',
   './js/views-challenges.js?v=20261229v',
   './js/views-stats.js?v=20261229v',
-  './js/modal-book.js?v=20261229w',
+  './js/modal-book.js?v=20261229y',
   './js/modal-author.js?v=20261229q',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229x'
+  './js/app.js?v=20261229y'
 ];
 
 self.addEventListener('install', event => {

@@ -431,7 +431,9 @@ window.LibApp.App = (function () {
         showToast(`"${bookPayload.title}" atualizado!`);
       } else {
         state.books = [...state.books, bookPayload];
-        if (M.isDigitalOnlyBook(bookPayload)) {
+        if (M.isBorrowedOnlyBook(bookPayload)) {
+          showToast(`"${bookPayload.title}" registrado como emprestado (fora da Estante Física)!`);
+        } else if (M.isDigitalOnlyBook(bookPayload)) {
           if (state.activeTab === 'home') state.activeTab = 'digital';
           showToast(`"${bookPayload.title}" adicionado ao Acervo Digital!`);
         } else if (M.isPhysicalBook(bookPayload)) {

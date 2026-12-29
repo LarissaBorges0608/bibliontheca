@@ -419,6 +419,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     const hasEpub = fmts.includes('digital_epub') || fmts.includes('ebook');
     const hasKindle = fmts.includes('digital_kindle') || fmts.includes('ebook');
     const hasAudio = fmts.includes('audiobook');
+    const hasBorrowed = fmts.includes('borrowed');
     const hasAnyDigital = hasPdf || hasEpub || hasKindle || hasAudio || fmts.includes('other');
 
     let shelfSpace = 'physical';
@@ -427,12 +428,14 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     else if (hasPhysical && hasAnyDigital) shelfSpace = 'both';
     else if (hasPhysical) shelfSpace = 'physical';
     else if (hasAnyDigital) shelfSpace = 'digital';
+    else if (hasBorrowed) shelfSpace = 'borrowed';
 
     const extraData = {
       amazonUrl: b.amazonUrl || '',
       synopsis: b.synopsis || '',
       loanedTo: b.loanedTo || '',
       loanedDate: b.loanedDate || '',
+      borrowedFrom: b.borrowedFrom || '',
       audioListened: b.audioListened || '',
       audioNarrator: b.audioNarrator || '',
       audioPlatform: b.audioPlatform || '',
@@ -547,6 +550,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       tradeDetails: ex.tradeDetails || '',
       purchaseLocation: ex.purchaseLocation || '',
       declutterReservedTrade: Boolean(ex.declutterReservedTrade ?? ex.declutterTradeReserved),
+      borrowedFrom: ex.borrowedFrom || '',
       price: r.price != null ? Number(r.price) : '',
       readDate: r.read_date || '',
       readingMode: r.reading_mode || 'individual',

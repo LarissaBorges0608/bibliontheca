@@ -73,6 +73,12 @@ window.LibApp.ModalBook = (function () {
               </div>
             ` : ''}
 
+            ${(book.formats || []).includes('borrowed') ? `
+              <div class="info-callout info-amber">
+                ${icon('users', 14)} <span><strong>Livro emprestado</strong>${book.borrowedFrom ? ` — de <strong>${M.escapeHtml(book.borrowedFrom)}</strong>` : ''} • fora da Estante Física</span>
+              </div>
+            ` : ''}
+
             ${book.status === 'wishlist' ? `
               <div class="info-callout info-rose">
                 <span>${icon('shoppingBag', 14)} Prioridade: ${M.getPriorityMeta(book.wishlistPriority).label} • Desejado: ${M.getFormatMeta(book.wishlistDesiredFormat).shortLabel}</span>
@@ -552,7 +558,7 @@ window.LibApp.ModalBook = (function () {
 
               <div class="form-group span-2">
                 <label class="form-label">Formatos</label>
-                <div class="format-checkbox-grid format-grid-3">
+                <div class="format-checkbox-grid format-grid-4">
                   ${M.FORMAT_OPTIONS.map(f => `
                     <label class="format-check-pill">
                       <input type="checkbox" name="formats" value="${f.id}" ${data.formats.includes(f.id) ? 'checked' : ''} />
@@ -560,6 +566,16 @@ window.LibApp.ModalBook = (function () {
                       <span>${f.label}</span>
                     </label>
                   `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="audio-extra-panel ${data.formats.includes('borrowed') ? '' : 'hidden'}" id="group-borrowed-fields">
+              <div class="audio-extra-title">${icon('users', 14)} Livro emprestado (não entra na Estante Física)</div>
+              <div class="form-grid">
+                <div class="form-group span-2">
+                  <label class="form-label" for="f-borrowedFrom">Emprestado de (opcional)</label>
+                  <input class="form-input" id="f-borrowedFrom" name="borrowedFrom" placeholder="Ex.: Biblioteca Pública, Mariana..." value="${M.escapeHtml(data.borrowedFrom)}" />
                 </div>
               </div>
             </div>
@@ -886,6 +902,8 @@ window.LibApp.ModalBook = (function () {
       const checked = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
       const audioPanel = dialogEl.querySelector('#group-audio-fields');
       if (audioPanel) audioPanel.classList.toggle('hidden', !checked.includes('audiobook'));
+      const borrowedPanel = dialogEl.querySelector('#group-borrowed-fields');
+      if (borrowedPanel) borrowedPanel.classList.toggle('hidden', !checked.includes('borrowed'));
 
       // Condição na chegada: somente quando houver formato Físico
       const hasPhysical = M.hasFormatGroup(checked, 'physical');
@@ -1529,6 +1547,7 @@ window.LibApp.ModalBook = (function () {
         rating: currentRating,
         loanedTo: status === 'loaned' ? fd.get('loanedTo') : '',
         loanedDate: status === 'loaned' ? fd.get('loanedDate') : '',
+        borrowedFrom: selectedFormats.includes('borrowed') ? fd.get('borrowedFrom') : '',
         wishlistPriority: fd.get('wishlistPriority'),
         wishlistDesiredFormat: fd.get('wishlistDesiredFormat'),
         forDeclutter: Boolean(data.forDeclutter),

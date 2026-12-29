@@ -782,6 +782,7 @@ window.LibApp.ViewHome = (function () {
     const allRead = state.books.filter(b => M.isOwned(b) && b.status === 'read');
     const physReadCount = allRead.filter(M.isPhysicalBook).length;
     const digReadCount = allRead.filter(M.isDigitalAudioBook).length;
+    const borrowedReadCount = allRead.filter(M.isBorrowedOnlyBook).length;
     const favReadCount = allRead.filter(b => b.favorite).length;
     const rated = allRead.filter(b => Number(b.rating) > 0);
     const avgRating = rated.length > 0
@@ -789,7 +790,7 @@ window.LibApp.ViewHome = (function () {
       : '—';
     const totalPagesRead = allRead.reduce((s, b) => s + (Number(b.pages) || 0), 0);
 
-    const readFormatFilter = ['all', 'physical', 'digital'].includes(state.prefs.readFormatFilter) ? state.prefs.readFormatFilter : 'all';
+    const readFormatFilter = ['all', 'physical', 'digital', 'borrowed'].includes(state.prefs.readFormatFilter) ? state.prefs.readFormatFilter : 'all';
     const readViewMode = state.prefs.readViewMode === 'spine' ? 'spine' : 'grid';
     const realProportion = state.prefs.realSpineProportion !== false;
     const readSort = state.prefs.readSort || 'rating';
@@ -798,6 +799,7 @@ window.LibApp.ViewHome = (function () {
     let filtered = allRead;
     if (readFormatFilter === 'physical') filtered = filtered.filter(M.isPhysicalBook);
     else if (readFormatFilter === 'digital') filtered = filtered.filter(M.isDigitalAudioBook);
+    else if (readFormatFilter === 'borrowed') filtered = filtered.filter(M.isBorrowedOnlyBook);
     if (readOnlyFavorites) filtered = filtered.filter(b => b.favorite);
 
     const ordered = sortReadBooks(filtered, readSort);
@@ -856,7 +858,7 @@ window.LibApp.ViewHome = (function () {
             <span class="kpi-icon blue">${icon('bookOpen', 17)}</span>
           </div>
           <div class="kpi-value">${totalPagesRead.toLocaleString('pt-BR')}</div>
-          <div class="kpi-detail">${physReadCount} físicos • ${digReadCount} digitais</div>
+          <div class="kpi-detail">${physReadCount} físicos • ${digReadCount} digitais${borrowedReadCount > 0 ? ` • ${borrowedReadCount} emprestado${borrowedReadCount === 1 ? '' : 's'}` : ''}</div>
         </div>
       </section>
 
@@ -870,6 +872,9 @@ window.LibApp.ViewHome = (function () {
           </button>
           <button type="button" class="seg-btn ${readFormatFilter === 'digital' ? 'active' : ''}" data-read-fmt="digital">
             ${icon('tablet', 14)} Digitais (${digReadCount})
+          </button>
+          <button type="button" class="seg-btn ${readFormatFilter === 'borrowed' ? 'active' : ''}" data-read-fmt="borrowed">
+            ${icon('users', 14)} Emprestados (${borrowedReadCount})
           </button>
         </div>
 

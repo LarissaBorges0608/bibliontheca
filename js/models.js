@@ -16,7 +16,8 @@ window.LibApp.Models = (function () {
   const FORMAT_OPTIONS = [
     { id: 'physical', label: 'Físico', shortLabel: 'Físico', group: 'physical', badge: 'Físico', icon: 'book' },
     { id: 'ebook', label: 'eBook', shortLabel: 'eBook', group: 'digital', badge: 'eBook', icon: 'tablet' },
-    { id: 'audiobook', label: 'Audiolivro', shortLabel: 'Audiolivro', group: 'audio', badge: 'Audiolivro', icon: 'headphones' }
+    { id: 'audiobook', label: 'Audiolivro', shortLabel: 'Audiolivro', group: 'audio', badge: 'Audiolivro', icon: 'headphones' },
+    { id: 'borrowed', label: 'Emprestado', shortLabel: 'Emprestado', group: 'borrowed', badge: 'Emprestado', icon: 'users' }
   ];
 
   function normalizeFormatId(id) {
@@ -25,6 +26,7 @@ window.LibApp.Models = (function () {
     if (raw === 'physical' || raw.startsWith('physical_')) return 'physical';
     if (raw === 'ebook' || raw === 'digital' || raw.startsWith('digital_')) return 'ebook';
     if (raw === 'audiobook' || raw === 'audio') return 'audiobook';
+    if (raw === 'borrowed' || raw === 'emprestado') return 'borrowed';
     return '';
   }
 
@@ -70,8 +72,8 @@ window.LibApp.Models = (function () {
     { id: 'gift', label: 'Ganhado de presente', shortLabel: 'Presente', icon: 'gift', groups: ['physical', 'digital', 'audio'] },
     { id: 'traded', label: 'Trocado', shortLabel: 'Trocado', icon: 'shuffle', groups: ['physical'] },
     { id: 'book_club_box', label: 'Recebido em box / Clube do livro', shortLabel: 'Clube / Box', icon: 'box', groups: ['physical'] },
-    { id: 'borrowed_not_mine', label: 'Emprestado de alguém', shortLabel: 'Emprestado', icon: 'users', groups: ['physical'], legacy: true },
-    { id: 'other', label: 'Outro', shortLabel: 'Outro', icon: 'bookmark', groups: ['physical', 'digital', 'audio'] }
+    { id: 'borrowed_not_mine', label: 'Emprestado de alguém / Biblioteca', shortLabel: 'Emprestado', icon: 'users', groups: ['borrowed'] },
+    { id: 'other', label: 'Outro', shortLabel: 'Outro', icon: 'bookmark', groups: ['physical', 'digital', 'audio', 'borrowed'] }
   ];
 
   const ARRIVAL_CONDITIONS = [
@@ -257,7 +259,7 @@ window.LibApp.Models = (function () {
     list.forEach(fId => {
       const norm = normalizeFormatId(fId);
       const meta = FORMAT_OPTIONS.find(f => f.id === norm);
-      if (meta && (meta.group === 'physical' || meta.group === 'digital' || meta.group === 'audio')) {
+      if (meta && (meta.group === 'physical' || meta.group === 'digital' || meta.group === 'audio' || meta.group === 'borrowed')) {
         activeGroups.add(meta.group);
       }
     });
@@ -309,6 +311,14 @@ window.LibApp.Models = (function () {
 
   function isDigitalOnlyBook(book) {
     return isOwned(book) && !hasFormatGroup(book, 'physical') && (hasFormatGroup(book, 'digital') || hasFormatGroup(book, 'audio'));
+  }
+
+  function isBorrowedBook(book) {
+    return isOwned(book) && hasFormatGroup(book, 'borrowed');
+  }
+
+  function isBorrowedOnlyBook(book) {
+    return isOwned(book) && hasFormatGroup(book, 'borrowed') && !hasFormatGroup(book, 'physical') && !hasFormatGroup(book, 'digital') && !hasFormatGroup(book, 'audio');
   }
 
   // ---- Color utilities (Hex -> RGB -> HSL -> Rainbow Sort & Dominant Color Extractor) ----
@@ -1011,7 +1021,7 @@ window.LibApp.Models = (function () {
     'acquisitionDate', 'acquisitionSource', 'acquisitionSourceOther', 'giftFrom', 'tradeDetails',
     'arrivalCondition', 'price', 'purchaseLocation',
     'readDate', 'readingMode', 'readingPartners', 'specialEdition', 'favorite', 'rating',
-    'loanedTo', 'loanedDate', 'wishlistPriority', 'wishlistDesiredFormat',
+    'loanedTo', 'loanedDate', 'borrowedFrom', 'wishlistPriority', 'wishlistDesiredFormat',
     'forDeclutter', 'declutterType', 'declutterPrice', 'declutterReservedTrade',
     'notes'
   ];
@@ -1213,6 +1223,7 @@ window.LibApp.Models = (function () {
       rating: raw.rating ? Math.round(Math.min(5, Math.max(0, Number(raw.rating))) * 2) / 2 : 0,
       loanedTo: (raw.loanedTo || '').trim(),
       loanedDate: raw.loanedDate || '',
+      borrowedFrom: (raw.borrowedFrom || '').trim(),
       wishlistPriority: WISHLIST_PRIORITIES.some(p => p.id === raw.wishlistPriority) ? raw.wishlistPriority : 'no_rush',
       wishlistDesiredFormat: normalizeFormatId(raw.wishlistDesiredFormat) || 'physical',
       forDeclutter: Boolean(raw.forDeclutter),
@@ -1260,6 +1271,8 @@ window.LibApp.Models = (function () {
     isPhysicalBook,
     isDigitalAudioBook,
     isDigitalOnlyBook,
+    isBorrowedBook,
+    isBorrowedOnlyBook,
     hexToRgb,
     rgbToHex,
     hexToHsl,

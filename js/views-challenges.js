@@ -434,17 +434,16 @@ window.LibApp.ViewChallenges = (function () {
     const totalCompletedCustom = customList.filter(c => c.pct >= 100).length;
 
     container.innerHTML = `
-      <div class="da-stats-shell">
-        <div class="page-header da-header">
+      <div class="challenges-view">
+        <div class="page-header">
           <div>
-            <span class="da-eyebrow">${icon('trophy', 13)} Biblioteca</span>
-            <h1 class="page-title" style="color:#f5ede0">Desafios & Metas</h1>
-            <p class="page-subtitle" style="color:#c7bba8">
+            <h1 class="page-title">Desafios & Metas</h1>
+            <p class="page-subtitle">
               Metas por período, ciclos recorrentes e desafios literários.
             </p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn da-btn-gold" id="btn-new-challenge-goal">
+            <button type="button" class="btn btn-primary" id="btn-new-challenge-goal">
               ${icon('plus', 15)} Novo Desafio / Meta
             </button>
           </div>
@@ -456,7 +455,7 @@ window.LibApp.ViewChallenges = (function () {
             <div>
               <h2 class="da-section-title">${icon('target', 18)} Metas</h2>
             </div>
-            <button type="button" class="btn btn-xs da-btn" id="btn-quick-new-goal">
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-quick-new-goal">
               ${icon('plus', 13)} Nova Meta
             </button>
           </div>
@@ -475,31 +474,31 @@ window.LibApp.ViewChallenges = (function () {
                   </div>
 
                   <div>
-                    <h3 class="da-title" style="font-size:1.18rem;line-height:1.25">${M.escapeHtml(ev.goal.title)}</h3>
-                    <div class="da-detail" style="font-size:0.82rem;margin-top:3px">
+                    <h3 class="ch-card-title" style="font-size:1.15rem;line-height:1.25">${M.escapeHtml(ev.goal.title)}</h3>
+                    <div class="ch-card-sub" style="font-size:0.82rem;margin-top:3px">
                       ${ev.booksRemaining === 0
-                        ? '<strong style="color:#84cc16">Meta de livros concluída!</strong>'
-                        : `Faltam <strong style="color:#e2bd4a">${ev.booksRemaining}</strong> ${ev.booksRemaining === 1 ? 'livro' : 'livros'} para completar`}
+                        ? '<strong style="color:var(--success)">Meta de livros concluída!</strong>'
+                        : `Faltam <strong style="color:var(--accent)">${ev.booksRemaining}</strong> ${ev.booksRemaining === 1 ? 'livro' : 'livros'} para completar`}
                     </div>
                   </div>
 
                   <div>
                     <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;margin-bottom:4px">
                       <span>Livros</span>
-                      <span class="tabular">${ev.booksCount} / ${ev.targetBooks} <span style="color:#c9a227">(${ev.booksPct}%)</span></span>
+                      <span class="tabular">${ev.booksCount} / ${ev.targetBooks} <span style="color:var(--accent)">(${ev.booksPct}%)</span></span>
                     </div>
-                    <div class="progress-track da-track">
-                      <div class="progress-fill" style="width:${ev.booksPct}%;background:${ev.booksPct >= 100 ? '#4d7c0f' : '#c9a227'}"></div>
+                    <div class="progress-track">
+                      <div class="progress-fill ${ev.booksPct >= 100 ? 'green' : ''}" style="width:${ev.booksPct}%"></div>
                     </div>
                   </div>
 
                   ${ev.targetPages > 0 ? `
                     <div>
-                      <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:600;color:#c7bba8;margin-bottom:4px">
+                      <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px">
                         <span>Páginas</span>
                         <span class="tabular">${ev.pagesCount.toLocaleString('pt-BR')} / ${ev.targetPages.toLocaleString('pt-BR')} (${ev.pagesPct}%)</span>
                       </div>
-                      <div class="progress-track da-track" style="height:6px">
+                      <div class="progress-track" style="height:6px">
                         <div class="progress-fill" style="width:${ev.pagesPct}%;background:#92400e"></div>
                       </div>
                     </div>
@@ -507,11 +506,11 @@ window.LibApp.ViewChallenges = (function () {
 
                   <div class="da-card-footer">
                     ${ev.isRecurring ? `
-                      <button type="button" class="btn btn-xs da-btn" data-open-goal-history="${ev.goal.id}">
+                      <button type="button" class="btn btn-secondary btn-xs" data-open-goal-history="${ev.goal.id}">
                         ${icon('archive', 12)} Histórico (${ev.history.length})
                       </button>
-                    ` : `<span class="da-detail" style="font-size:0.76rem">${ev.booksCount} livro(s) vinculado(s)</span>`}
-                    <span style="color:#c9a227;font-size:0.78rem;font-weight:700">Gerenciar livros →</span>
+                    ` : `<span class="ch-card-sub" style="font-size:0.76rem">${ev.booksCount} livro(s) vinculado(s)</span>`}
+                    <span style="color:var(--accent);font-size:0.78rem;font-weight:700">Gerenciar livros →</span>
                   </div>
                 </article>
               `).join('')}
@@ -537,8 +536,8 @@ window.LibApp.ViewChallenges = (function () {
               if (p.id === 'az') {
                 previewHtml = `
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
-                    <span class="da-detail" style="font-size:0.73rem">Critério:</span>
-                    <div class="segmented-group da-seg" style="padding:2px">
+                    <span class="ch-card-sub" style="font-size:0.73rem">Critério:</span>
+                    <div class="segmented-group" style="padding:2px">
                       <button type="button" class="seg-btn ${azMode === 'title' ? 'active' : ''}" style="padding:2px 8px;font-size:0.7rem" data-az-mode="title">Título</button>
                       <button type="button" class="seg-btn ${azMode === 'author' ? 'active' : ''}" style="padding:2px 8px;font-size:0.7rem" data-az-mode="author">Autor</button>
                     </div>
@@ -553,7 +552,7 @@ window.LibApp.ViewChallenges = (function () {
                   <div class="da-mini-chips">
                     ${list.length > 0
                       ? list.slice(0, 6).map(c => `<span class="da-mini-chip">${M.escapeHtml(c.name)} (${c.readBooks.length})</span>`).join('')
-                      : '<span class="da-detail" style="font-size:0.76rem">Nenhum país lido ainda</span>'}
+                      : '<span class="ch-card-sub" style="font-size:0.76rem">Nenhum país lido ainda</span>'}
                   </div>
                 `;
               } else if (p.id === 'rainbow') {
@@ -577,30 +576,30 @@ window.LibApp.ViewChallenges = (function () {
                 <article class="da-challenge-card" data-open-preset="${p.id}">
                   <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
                     <div style="display:flex;align-items:center;gap:10px">
-                      <span class="kpi-icon da-icon">${icon(p.iconName, 17)}</span>
+                      <span class="kpi-icon">${icon(p.iconName, 17)}</span>
                       <div>
-                        <h3 class="da-title" style="font-size:1.05rem;line-height:1.2">${M.escapeHtml(p.title)}</h3>
-                        <div class="da-detail" style="font-size:0.76rem;margin-top:2px">${M.escapeHtml(p.subtitle)}</div>
+                        <h3 class="ch-card-title" style="font-size:1.05rem;line-height:1.2">${M.escapeHtml(p.title)}</h3>
+                        <div class="ch-card-sub" style="font-size:0.76rem;margin-top:2px">${M.escapeHtml(p.subtitle)}</div>
                       </div>
                     </div>
-                    <span class="tabular" style="font-family:var(--font-serif);font-size:1.15rem;font-weight:700;color:${p.pct >= 100 ? '#84cc16' : '#c9a227'}">${p.pct}%</span>
+                    <span class="tabular" style="font-family:var(--font-serif);font-size:1.15rem;font-weight:700;color:${p.pct >= 100 ? 'var(--success)' : 'var(--accent)'}">${p.pct}%</span>
                   </div>
 
                   <div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#d6c7ae;margin-bottom:4px">
+                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px">
                       <span>Progresso</span>
                       <span class="tabular"><strong>${p.current}</strong> / ${p.target} ${p.unit}</span>
                     </div>
-                    <div class="progress-track da-track">
-                      <div class="progress-fill" style="width:${p.pct}%;background:${p.pct >= 100 ? '#4d7c0f' : '#c9a227'}"></div>
+                    <div class="progress-track">
+                      <div class="progress-fill ${p.pct >= 100 ? 'green' : ''}" style="width:${p.pct}%"></div>
                     </div>
                   </div>
 
                   ${previewHtml}
 
                   <div class="da-card-footer">
-                    <span class="da-detail" style="font-size:0.75rem">${p.books.length} livro(s) contabilizado(s)</span>
-                    <span style="color:#c9a227;font-size:0.76rem;font-weight:700">Detalhes →</span>
+                    <span class="ch-card-sub" style="font-size:0.75rem">${p.books.length} livro(s) contabilizado(s)</span>
+                    <span style="color:var(--accent);font-size:0.76rem;font-weight:700">Detalhes →</span>
                   </div>
                 </article>
               `;
@@ -617,14 +616,14 @@ window.LibApp.ViewChallenges = (function () {
                 <span class="da-pill" style="font-family:var(--font-sans)">${totalCompletedCustom}/${customList.length}</span>
               </h2>
             </div>
-            <button type="button" class="btn btn-xs da-btn" id="btn-quick-new-custom">
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-quick-new-custom">
               ${icon('plus', 13)} Novo Desafio
             </button>
           </div>
 
           ${customList.length === 0 ? `
             <div class="da-empty-box">
-              <p>Você ainda não criou desafios personalizados. Clique em "Criar Desafio" para montar uma checklist ou meta automática por gênero, autor ou formato.</p>
+              <p>Você ainda não criou desafios personalizados. Clique em "Novo Desafio" para montar uma checklist ou meta automática por gênero, autor ou formato.</p>
             </div>
           ` : `
             <div class="da-challenges-grid">
@@ -635,24 +634,24 @@ window.LibApp.ViewChallenges = (function () {
                   <article class="da-challenge-card" data-open-custom="${ch.id}">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
                       <span class="da-pill">${ruleLabels[ch.ruleType] || 'Personalizado'}</span>
-                      <span class="da-detail" style="font-size:0.74rem">${M.escapeHtml(ev.periodText)}</span>
+                      <span class="ch-card-sub" style="font-size:0.74rem">${M.escapeHtml(ev.periodText)}</span>
                     </div>
                     <div>
-                      <h3 class="da-title" style="font-size:1.1rem;line-height:1.25">${M.escapeHtml(ch.title)}</h3>
-                      ${ch.description ? `<p class="da-detail" style="margin:4px 0 0;font-size:0.8rem">${M.escapeHtml(ch.description)}</p>` : ''}
+                      <h3 class="ch-card-title" style="font-size:1.1rem;line-height:1.25">${M.escapeHtml(ch.title)}</h3>
+                      ${ch.description ? `<p class="ch-card-sub" style="margin:4px 0 0;font-size:0.8rem">${M.escapeHtml(ch.description)}</p>` : ''}
                     </div>
                     <div>
                       <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:4px">
                         <span>Progresso</span>
-                        <span class="tabular"><strong>${ev.current}</strong> / ${ev.target} ${ev.unit} <span style="color:#c9a227">(${ev.pct}%)</span></span>
+                        <span class="tabular"><strong>${ev.current}</strong> / ${ev.target} ${ev.unit} <span style="color:var(--accent)">(${ev.pct}%)</span></span>
                       </div>
-                      <div class="progress-track da-track">
-                        <div class="progress-fill" style="width:${ev.pct}%;background:${ev.pct >= 100 ? '#4d7c0f' : '#c9a227'}"></div>
+                      <div class="progress-track">
+                        <div class="progress-fill ${ev.pct >= 100 ? 'green' : ''}" style="width:${ev.pct}%"></div>
                       </div>
                     </div>
                     <div class="da-card-footer">
-                      <span class="da-detail" style="font-size:0.75rem">${ev.books.length} livro(s) vinculado(s)</span>
-                      <span style="color:#c9a227;font-size:0.76rem;font-weight:700">Abrir desafio →</span>
+                      <span class="ch-card-sub" style="font-size:0.75rem">${ev.books.length} livro(s) vinculado(s)</span>
+                      <span style="color:var(--accent);font-size:0.76rem;font-weight:700">Abrir desafio →</span>
                     </div>
                   </article>
                 `;

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bibliotheca — Gerenciador de Biblioteca Pessoal</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -29,7 +30,18 @@
       <nav class="sidebar-nav" id="sidebar-nav">
         <button type="button" class="nav-item active" data-tab="home">
           <span class="nav-icon" data-icon="library"></span>
-          <span class="nav-label">Estante</span>
+          <span class="nav-label">Estante Física</span>
+          <span class="nav-badge" id="badge-physical">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="digital">
+          <span class="nav-icon" data-icon="tablet"></span>
+          <span class="nav-label">Acervo Digital</span>
+          <span class="nav-badge" id="badge-digital">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="read">
+          <span class="nav-icon" data-icon="checkCircle"></span>
+          <span class="nav-label">Livros Lidos</span>
+          <span class="nav-badge" id="badge-read">0</span>
         </button>
         <button type="button" class="nav-item" data-tab="catalog">
           <span class="nav-icon" data-icon="table"></span>
@@ -104,7 +116,15 @@
     <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Menu inferior">
       <button type="button" class="mobile-nav-item active" data-tab="home">
         <span data-icon="library"></span>
-        <span>Estante</span>
+        <span>Físicos</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="digital">
+        <span data-icon="tablet"></span>
+        <span>Digitais</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="read">
+        <span data-icon="checkCircle"></span>
+        <span>Lidos</span>
       </button>
       <button type="button" class="mobile-nav-item" data-tab="catalog">
         <span data-icon="table"></span>

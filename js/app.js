@@ -54,6 +54,10 @@ window.LibApp.App = (function () {
   }
 
   function updateSidebarBadges() {
+    const owned = state.books.filter(M.isOwned);
+    const physBadge = document.getElementById('badge-physical');
+    const digBadge = document.getElementById('badge-digital');
+    const readBadge = document.getElementById('badge-read');
     const catalogBadge = document.getElementById('badge-catalog');
     const wishBadge = document.getElementById('badge-wishlist');
     const upBadge = document.getElementById('badge-upcoming');
@@ -61,6 +65,9 @@ window.LibApp.App = (function () {
     const authorsBadge = document.getElementById('badge-authors');
     const chgBadge = document.getElementById('badge-challenges');
 
+    if (physBadge) physBadge.textContent = owned.filter(M.isPhysicalBook).length;
+    if (digBadge) digBadge.textContent = owned.filter(M.isDigitalAudioBook).length;
+    if (readBadge) readBadge.textContent = owned.filter(b => b.status === 'read').length;
     if (catalogBadge) catalogBadge.textContent = state.books.filter(b => !M.isFormer(b)).length;
     if (wishBadge) wishBadge.textContent = state.books.filter(b => b.status === 'wishlist').length;
     if (upBadge) upBadge.textContent = (state.upcomingReleases || []).length;
@@ -86,7 +93,13 @@ window.LibApp.App = (function () {
 
     switch (state.activeTab) {
       case 'home':
-        window.LibApp.ViewHome.render(main, state, actions);
+        window.LibApp.ViewHome.render(main, state, actions, 'physical');
+        break;
+      case 'digital':
+        window.LibApp.ViewHome.render(main, state, actions, 'digital');
+        break;
+      case 'read':
+        window.LibApp.ViewHome.renderRead(main, state, actions);
         break;
       case 'catalog':
         window.LibApp.ViewCatalog.render(main, state, actions);
@@ -156,8 +169,13 @@ window.LibApp.App = (function () {
 
     openAddBook(defaults) {
       state.modalBookId = null;
+      let effectiveDefaults = defaults || null;
+      if (!effectiveDefaults) {
+        if (state.activeTab === 'digital') effectiveDefaults = { formats: ['digital_kindle'] };
+        else if (state.activeTab === 'read') effectiveDefaults = { status: 'read' };
+      }
       const dialog = document.getElementById('modal-dialog');
-      window.LibApp.ModalBook.renderForm(dialog, defaults || null, state.books, state.collections, state.authorsMeta, state.readingPartners, actions);
+      window.LibApp.ModalBook.renderForm(dialog, effectiveDefaults, state.books, state.collections, state.authorsMeta, state.readingPartners, actions);
       openModal();
     },
 
@@ -317,14 +335,10 @@ window.LibApp.App = (function () {
       } else {
         state.books = [...state.books, bookPayload];
         if (M.isDigitalOnlyBook(bookPayload)) {
-          state.prefs = { ...state.prefs, shelfSpace: 'digital', shelfFormatFilter: 'all' };
-          Storage.savePrefs(state.prefs);
+          if (state.activeTab === 'home') state.activeTab = 'digital';
           showToast(`"${bookPayload.title}" adicionado ao Acervo Digital!`);
         } else if (M.isPhysicalBook(bookPayload)) {
-          if (state.activeTab === 'home') {
-            state.prefs = { ...state.prefs, shelfSpace: 'physical', shelfFormatFilter: 'all' };
-            Storage.savePrefs(state.prefs);
-          }
+          if (state.activeTab === 'digital' && !M.isDigitalAudioBook(bookPayload)) state.activeTab = 'home';
           showToast(M.isDigitalAudioBook(bookPayload)
             ? `"${bookPayload.title}" adicionado à Estante Física e ao Acervo Digital!`
             : `"${bookPayload.title}" adicionado à Estante Física!`);

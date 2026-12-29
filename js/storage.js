@@ -19,12 +19,16 @@ window.LibApp.Storage = (function () {
 
   const DEFAULT_PREFS = {
     theme: 'light',            // 'light' | 'dark'
-    shelfSpace: 'physical',    // 'physical' | 'digital'
     shelfViewMode: 'spine',    // 'spine' | 'cover'
     realSpineProportion: true, // Proporção real por quantidade de páginas
     shelfSort: 'rainbow',      // 'rainbow' | 'author' | 'title' | 'genre' | 'series' | 'pages' | 'manual'
-    shelfFormatFilter: 'all',  // subfiltro dentro do espaço ativo
+    shelfFormatFilter: 'all',  // subfiltro dentro da Estante Física
+    digitalFormatFilter: 'all',// subfiltro dentro do Acervo Digital
     shelfOnlyFavorites: false,
+    readViewMode: 'grid',      // 'grid' | 'shelf'
+    readFormatFilter: 'all',   // 'all' | 'physical' | 'digital'
+    readSort: 'rating',        // 'rating' | 'recent' | 'rainbow' | 'author' | 'title' | 'pages'
+    readOnlyFavorites: false,
     catalogSpace: 'all',       // 'physical' | 'digital' | 'all'
     catalogViewMode: 'table',  // 'table' | 'grid'
     statsSpace: 'both',        // 'physical' | 'digital' | 'both'

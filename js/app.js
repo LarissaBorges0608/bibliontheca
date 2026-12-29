@@ -88,26 +88,37 @@ window.LibApp.App = (function () {
 
   function updateBackupIndicator() {
     const status = Storage.getBackupStatus();
+    const Supa = window.LibApp.SupabaseSync;
+    const supaUser = Supa && Supa.getUser ? Supa.getUser() : null;
+    const syncState = Supa && Supa.getSyncStatus ? Supa.getSyncStatus() : { status: 'idle' };
+
+    const titleEl = document.getElementById('backup-sidebar-title');
     const subEl = document.getElementById('backup-sidebar-sub');
     const dotDesk = document.getElementById('backup-dot-desktop');
     const dotMob = document.getElementById('backup-dot-mobile');
 
+    if (titleEl) {
+      titleEl.textContent = supaUser ? 'Nuvem Ativa' : 'Conta & Backup';
+    }
     if (subEl) {
-      if (status.needsBackupReminder) {
+      if (supaUser) {
+        subEl.textContent = syncState.status === 'syncing'
+          ? 'Sincronizando...'
+          : (supaUser.email || 'Sincronizado');
+      } else if (status.needsBackupReminder) {
         subEl.textContent = `${status.changesSinceBackup} alt. sem backup`;
       } else if (status.lastExportedAt) {
         const d = new Date(status.lastExportedAt);
         const dd = String(d.getDate()).padStart(2, '0');
         const mm = String(d.getMonth() + 1).padStart(2, '0');
         subEl.textContent = `Backup: ${dd}/${mm}/${d.getFullYear()}`;
-      } else if (status.lastSavedAt) {
-        subEl.textContent = 'Salvo automaticamente';
       } else {
-        subEl.textContent = 'Salvo no navegador';
+        subEl.textContent = 'Entrar • Backup local';
       }
     }
-    if (dotDesk) dotDesk.classList.toggle('hidden', !status.needsBackupReminder);
-    if (dotMob) dotMob.classList.toggle('hidden', !status.needsBackupReminder);
+    const showDot = !supaUser && status.needsBackupReminder;
+    if (dotDesk) dotDesk.classList.toggle('hidden', !showDot);
+    if (dotMob) dotMob.classList.toggle('hidden', !showDot);
   }
 
   function renderActiveView() {
@@ -1193,7 +1204,7 @@ window.LibApp.App = (function () {
       return res;
     },
 
-    importFullBackup(parsedPayload) {
+    importFullBackup(parsedPayload, silentToast) {
       const restored = Storage.importFullBackup(parsedPayload);
       if (!restored) {
         showToast('Erro ao restaurar o backup.');
@@ -1211,7 +1222,7 @@ window.LibApp.App = (function () {
       state.readingPartners = restored.readingPartners;
       applyTheme(state.prefs.theme || 'dark');
       renderActiveView();
-      showToast(`Backup restaurado com sucesso (${state.books.length} livros)!`);
+      if (!silentToast) showToast(`Backup restaurado com sucesso (${state.books.length} livros)!`);
     },
 
     resetDemoData() {
@@ -1350,7 +1361,32 @@ window.LibApp.App = (function () {
     if (pwaMobBtn) pwaMobBtn.addEventListener('click', triggerPwaInstall);
 
     if (window.LibApp.SupabaseSync && window.LibApp.SupabaseSync.isConfigured()) {
-      window.LibApp.SupabaseSync.initSession(() => updateBackupIndicator());
+      window.LibApp.SupabaseSync.onStatusChange(() => updateBackupIndicator());
+      window.LibApp.SupabaseSync.initSession(user => {
+        updateBackupIndicator();
+        if (user && state.books.length === 0) {
+          window.LibApp.SupabaseSync.pullSnapshot().then(res => {
+            if (!res.ok) return;
+            const parsed = Storage.parseBackupPayload(res.payload);
+            if (parsed.ok && parsed.summary.booksCount > 0) {
+              actions.importFullBackup(parsed.payload, true);
+              showToast(`Biblioteca sincronizada da nuvem (${parsed.summary.booksCount} livros)!`);
+            }
+          });
+        }
+      }).then(user => {
+        updateBackupIndicator();
+        if (user && state.books.length === 0) {
+          window.LibApp.SupabaseSync.pullSnapshot().then(res => {
+            if (!res.ok) return;
+            const parsed = Storage.parseBackupPayload(res.payload);
+            if (parsed.ok && parsed.summary.booksCount > 0) {
+              actions.importFullBackup(parsed.payload, true);
+              showToast(`Biblioteca sincronizada da nuvem (${parsed.summary.booksCount} livros)!`);
+            }
+          });
+        }
+      });
     }
 
     // Se localStorage foi limpo acidentalmente mas há espelho em IndexedDB, restaura automaticamente

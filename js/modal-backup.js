@@ -1,5 +1,5 @@
 /* ============================================================
-   ÍNDICE — Modal "Backup & Dados" (Persistência Local + Exportar/Importar JSON)
+   ÍNDICE — Modal "Conta, Nuvem & Backup" (Supabase Auth + Persistência Local + JSON)
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -20,7 +20,8 @@ window.LibApp.ModalBackup = (function () {
     return `${dd}/${mm}/${yyyy} às ${hh}:${min}`;
   }
 
-  function render(dialogEl, state, actions) {
+  function render(dialogEl, state, actions, uiOpts) {
+    const opts = uiOpts || {};
     const status = Storage.getBackupStatus();
     const owned = state.books.filter(M.isOwned);
     const physCount = owned.filter(M.isPhysicalBook).length;
@@ -38,24 +39,89 @@ window.LibApp.ModalBackup = (function () {
     const Supa = window.LibApp.SupabaseSync;
     const supaConfigured = Supa && Supa.isConfigured();
     const supaUser = supaConfigured ? Supa.getUser() : null;
+    const syncState = supaConfigured ? Supa.getSyncStatus() : { status: 'idle' };
     const cloudMeta = supaConfigured ? Supa.loadCloudMeta() : {};
     const lastCloudText = formatDateTimePT(cloudMeta.lastCloudSyncAt);
 
     dialogEl.innerHTML = `
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:8px">
-          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('database', 13)} Backup & Dados</span>
+          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('database', 13)} Conta, Nuvem & Backup</span>
         </div>
         <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
       </div>
 
       <div class="modal-body">
-        <h2 style="font-size:1.4rem;margin-bottom:4px">Backup & Sincronização</h2>
+        <h2 style="font-size:1.4rem;margin-bottom:4px">Sincronização & Backup</h2>
         <p class="text-secondary" style="margin:0 0 16px;font-size:0.86rem">
-          Seus livros, resenhas, metas anuais, histórico de anos anteriores e bingo são salvos automaticamente no navegador. Você também pode sincronizar na nuvem via Supabase ou exportar um backup em JSON.
+          Entre com seu e-mail para salvar automaticamente sua biblioteca na nuvem Supabase entre celular e computador, ou faça backup local em arquivo JSON.
         </p>
 
-        <!-- 1. Status de Salvamento Local -->
+        <!-- 1. Conta & Sincronização em Nuvem (Supabase Auth por E-mail) -->
+        ${supaConfigured ? `
+          <div class="backup-status-card" id="supabase-sync-card" style="border-color:${supaUser ? 'rgba(197, 160, 89, 0.5)' : 'var(--border)'}">
+            <div class="backup-status-head" style="margin-bottom:10px">
+              <div style="display:flex;align-items:center;gap:9px">
+                <span class="backup-shield-icon">${icon('globe', 17)}</span>
+                <div>
+                  <div style="font-weight:700;font-size:0.92rem">Conta na Nuvem (Supabase)</div>
+                  <div class="table-meta">
+                    ${supaUser
+                      ? `Conectado como <strong>${M.escapeHtml(supaUser.email)}</strong>${lastCloudText ? ` • Última sinc.: ${M.escapeHtml(lastCloudText)}` : ''}`
+                      : 'Autenticação por e-mail para salvar e sincronizar toda a sua biblioteca'}
+                  </div>
+                </div>
+              </div>
+              <span class="badge ${supaUser ? 'badge-read' : ''}" style="${supaUser ? '' : 'background:var(--accent-soft);color:var(--accent)'}">
+                ${supaUser ? (syncState.status === 'syncing' ? 'Sincronizando...' : 'Conectado') : 'Pronto para entrar'}
+              </span>
+            </div>
+
+            ${supaUser ? `
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-supa-push">${icon('upload', 14)} Salvar na Nuvem</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-supa-pull">${icon('download', 14)} Baixar da Nuvem</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-supa-signout">Sair</button>
+              </div>
+              <div class="table-meta" style="margin-top:8px">
+                Sincronização automática ativa: qualquer livro, resenha ou desafio alterado é salvo na sua conta automaticamente.
+              </div>
+            ` : `
+              <form id="supa-auth-form" novalidate>
+                <div class="supa-auth-grid">
+                  <input type="email" class="form-input" id="supa-email" placeholder="Seu e-mail" autocomplete="email" required />
+                  <input type="password" class="form-input" id="supa-password" placeholder="Senha (mín. 6 caracteres)" autocomplete="current-password" required />
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">
+                  <div style="display:flex;flex-wrap:wrap;gap:8px">
+                    <button type="submit" class="btn btn-primary btn-sm" id="btn-supa-signin">Entrar com E-mail</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-supa-signup">Criar Conta</button>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btn-supa-forgot" style="font-size:0.76rem">Esqueci minha senha</button>
+                </div>
+              </form>
+            `}
+
+            ${opts.conflict ? `
+              <div class="backup-import-preview" style="margin-top:12px">
+                <strong style="display:block;font-size:0.86rem;color:var(--accent);margin-bottom:4px">
+                  Dados encontrados na nuvem e neste aparelho
+                </strong>
+                <p class="table-meta" style="margin:0 0 10px">
+                  A nuvem possui <strong>${opts.conflict.cloudCount} livro(s)</strong>${opts.conflict.cloudDate ? ` (atualizado em ${M.escapeHtml(opts.conflict.cloudDate)})` : ''} e este aparelho possui <strong>${state.books.length} livro(s)</strong>. Qual versão deseja manter?
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  <button type="button" class="btn btn-primary btn-xs" id="btn-conflict-use-cloud">${icon('download', 13)} Usar dados da Nuvem</button>
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-conflict-use-local">${icon('upload', 13)} Enviar deste aparelho</button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div id="supa-feedback" class="table-meta" style="margin-top:8px"></div>
+          </div>
+        ` : ''}
+
+        <!-- 2. Status de Salvamento Local -->
         <div class="backup-status-card">
           <div class="backup-status-head">
             <div style="display:flex;align-items:center;gap:9px">
@@ -79,46 +145,6 @@ window.LibApp.ModalBackup = (function () {
           </div>
         </div>
 
-        <!-- 2. Sincronização em Nuvem (Supabase) -->
-        ${supaConfigured ? `
-          <div class="backup-status-card" id="supabase-sync-card">
-            <div class="backup-status-head" style="margin-bottom:8px">
-              <div style="display:flex;align-items:center;gap:9px">
-                <span class="backup-shield-icon">${icon('globe', 17)}</span>
-                <div>
-                  <div style="font-weight:700;font-size:0.9rem">Nuvem Supabase</div>
-                  <div class="table-meta">
-                    ${supaUser
-                      ? `Conectado como <strong>${M.escapeHtml(supaUser.email)}</strong>${lastCloudText ? ` • Última sinc.: ${M.escapeHtml(lastCloudText)}` : ''}`
-                      : 'Entre ou crie uma conta para sincronizar automaticamente entre dispositivos'}
-                  </div>
-                </div>
-              </div>
-              <span class="badge ${supaUser ? 'badge-read' : ''}" style="${supaUser ? '' : 'background:var(--accent-soft);color:var(--accent)'}">
-                ${supaUser ? 'Conectado' : 'Configurado'}
-              </span>
-            </div>
-
-            ${supaUser ? `
-              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-supa-push">${icon('upload', 14)} Salvar na Nuvem</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-supa-pull">${icon('download', 14)} Baixar da Nuvem</button>
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-supa-signout">Sair</button>
-              </div>
-            ` : `
-              <div class="supa-auth-grid">
-                <input type="email" class="form-input" id="supa-email" placeholder="Seu e-mail" autocomplete="email" />
-                <input type="password" class="form-input" id="supa-password" placeholder="Senha (mín. 6 caracteres)" autocomplete="current-password" />
-              </div>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-supa-signin">Entrar</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-supa-signup">Criar conta</button>
-              </div>
-            `}
-            <div id="supa-feedback" class="table-meta" style="margin-top:8px"></div>
-          </div>
-        ` : ''}
-
         <!-- 3. Indicador de Último Backup Exportado -->
         <div class="backup-reminder-box ${status.needsBackupReminder ? 'is-warning' : ''}">
           <div style="display:flex;align-items:center;gap:8px">
@@ -126,12 +152,12 @@ window.LibApp.ModalBackup = (function () {
             <div>
               <div style="font-weight:600;font-size:0.85rem">
                 ${lastExportText
-                  ? `Último backup exportado: <span style="color:var(--accent)">${M.escapeHtml(lastExportText)}</span>`
+                  ? `Último backup em arquivo: <span style="color:var(--accent)">${M.escapeHtml(lastExportText)}</span>`
                   : 'Nenhum backup em arquivo exportado ainda'}
               </div>
               <div class="table-meta" style="margin-top:2px">
                 ${status.needsBackupReminder
-                  ? `Você fez ${status.changesSinceBackup} alteração(ões) desde o último backup. Recomendamos exportar uma cópia atualizada.`
+                  ? `Você fez ${status.changesSinceBackup} alteração(ões) desde o último arquivo exportado.`
                   : (status.changesSinceBackup > 0
                     ? `${status.changesSinceBackup} alteração(ões) desde o último arquivo exportado.`
                     : 'Seu último arquivo exportado está em dia com a biblioteca.')}
@@ -145,7 +171,7 @@ window.LibApp.ModalBackup = (function () {
           <div class="backup-action-box">
             <div class="backup-action-title">${icon('download', 16)} Exportar Backup (.json)</div>
             <p class="table-meta" style="margin:0 0 12px;line-height:1.45">
-              Baixa um arquivo completo e datado (<code>${M.escapeHtml(Storage.formatBackupFilename())}</code>) para salvar no Google Drive, enviar por e-mail ou guardar no PC/celular.
+              Baixa uma cópia completa datada (<code>${M.escapeHtml(Storage.formatBackupFilename())}</code>) para guardar no Google Drive, e-mail ou celular.
             </p>
             <button type="button" class="btn btn-primary" id="btn-export-full-backup" style="width:100%;justify-content:center">
               ${icon('download', 15)} Exportar Backup (.json)
@@ -155,7 +181,7 @@ window.LibApp.ModalBackup = (function () {
           <div class="backup-action-box">
             <div class="backup-action-title">${icon('upload', 16)} Importar Backup (.json)</div>
             <p class="table-meta" style="margin:0 0 12px;line-height:1.45">
-              Restaura toda a sua estante física e digital, resenhas, metas, bingo e histórico em qualquer computador ou celular.
+              Restaura toda a sua estante física e digital, resenhas, metas, bingo e histórico a partir de um arquivo salvo.
             </p>
             <input type="file" id="input-import-full-backup" accept=".json,application/json" style="display:none" />
             <button type="button" class="btn btn-secondary" id="btn-trigger-import-backup" style="width:100%;justify-content:center">
@@ -177,7 +203,7 @@ window.LibApp.ModalBackup = (function () {
     dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
     dialogEl.querySelector('#btn-backup-close-footer').addEventListener('click', actions.closeModal);
 
-    // Bindings Supabase Cloud Sync
+    // Bindings Supabase Cloud Sync + Auth por E-mail
     if (supaConfigured) {
       const fbEl = dialogEl.querySelector('#supa-feedback');
       function showSupaMessage(msg, isErr, showSqlBtn) {
@@ -195,28 +221,75 @@ window.LibApp.ModalBackup = (function () {
         }
       }
 
-      const btnSignIn = dialogEl.querySelector('#btn-supa-signin');
+      async function handlePostLoginSync() {
+        showSupaMessage('Sincronizando sua biblioteca com a nuvem...', false, false);
+        const syncRes = await Supa.syncAfterLogin(Storage.buildFullSnapshot());
+        if (syncRes.status === 'missing_table') {
+          render(dialogEl, state, actions);
+          const newFb = dialogEl.querySelector('#supa-feedback');
+          if (newFb) {
+            newFb.style.color = 'var(--danger)';
+            newFb.innerHTML = `<span>Conta conectada! Falta apenas rodar o SQL da tabela <code>library_snapshots</code> no Supabase SQL Editor.</span> <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-supa-sql" style="margin-left:6px">Copiar SQL</button>`;
+            const cp = newFb.querySelector('#btn-copy-supa-sql');
+            if (cp) cp.addEventListener('click', () => {
+              if (navigator.clipboard) navigator.clipboard.writeText(Supa.SCHEMA_SQL);
+              actions.showToast('SQL copiado!');
+            });
+          }
+          return;
+        }
+        if (syncRes.status === 'auto_restore') {
+          const parsed = Storage.parseBackupPayload(syncRes.payload);
+          if (parsed.ok) {
+            actions.importFullBackup(parsed.payload, true);
+            actions.showToast(`Biblioteca restaurada da nuvem (${parsed.summary.booksCount} livros)!`);
+          }
+          render(dialogEl, state, actions);
+          return;
+        }
+        if (syncRes.status === 'uploaded_local') {
+          actions.showToast('Sua biblioteca local foi enviada para a nuvem!');
+          render(dialogEl, state, actions);
+          return;
+        }
+        if (syncRes.status === 'conflict') {
+          const parsed = Storage.parseBackupPayload(syncRes.cloudPayload);
+          render(dialogEl, state, actions, {
+            conflict: {
+              cloudPayload: parsed.ok ? parsed.payload : syncRes.cloudPayload,
+              cloudCount: parsed.ok ? parsed.summary.booksCount : 0,
+              cloudDate: formatDateTimePT(syncRes.cloudUpdatedAt)
+            }
+          });
+          return;
+        }
+        actions.showToast('Conta conectada ao Supabase!');
+        render(dialogEl, state, actions);
+      }
+
+      const authForm = dialogEl.querySelector('#supa-auth-form');
       const btnSignUp = dialogEl.querySelector('#btn-supa-signup');
+      const btnForgot = dialogEl.querySelector('#btn-supa-forgot');
       const btnSignOut = dialogEl.querySelector('#btn-supa-signout');
       const btnPush = dialogEl.querySelector('#btn-supa-push');
       const btnPull = dialogEl.querySelector('#btn-supa-pull');
 
-      if (btnSignIn) {
-        btnSignIn.addEventListener('click', async () => {
+      if (authForm) {
+        authForm.addEventListener('submit', async e => {
+          e.preventDefault();
           const email = (dialogEl.querySelector('#supa-email').value || '').trim();
           const pass = dialogEl.querySelector('#supa-password').value || '';
           if (!email || pass.length < 6) {
             showSupaMessage('Informe um e-mail válido e senha com pelo menos 6 caracteres.', true, false);
             return;
           }
-          showSupaMessage('Conectando...', false, false);
+          showSupaMessage('Entrando...', false, false);
           const res = await Supa.signIn(email, pass);
           if (!res.ok) {
             showSupaMessage(res.error || 'Erro ao entrar.', true, false);
             return;
           }
-          actions.showToast('Conectado ao Supabase!');
-          render(dialogEl, state, actions);
+          await handlePostLoginSync();
         });
       }
 
@@ -235,18 +308,58 @@ window.LibApp.ModalBackup = (function () {
             return;
           }
           if (res.needsEmailConfirm) {
-            showSupaMessage('Conta criada! Verifique seu e-mail para confirmar e depois clique em Entrar.', false, false);
+            showSupaMessage('Conta criada! Abra o link de confirmação enviado no seu e-mail e depois clique em "Entrar com E-mail".', false, false);
           } else {
-            actions.showToast('Conta criada e conectada ao Supabase!');
-            render(dialogEl, state, actions);
+            await handlePostLoginSync();
           }
         });
+      }
+
+      if (btnForgot) {
+        btnForgot.addEventListener('click', async () => {
+          const email = (dialogEl.querySelector('#supa-email').value || '').trim();
+          if (!email) {
+            showSupaMessage('Digite seu e-mail acima para receber o link de redefinição de senha.', true, false);
+            return;
+          }
+          showSupaMessage('Enviando e-mail de recuperação...', false, false);
+          const res = await Supa.resetPassword(email);
+          if (!res.ok) {
+            showSupaMessage(res.error, true, false);
+            return;
+          }
+          showSupaMessage('Link de redefinição de senha enviado para o seu e-mail!', false, false);
+        });
+      }
+
+      if (opts.conflict) {
+        const useCloudBtn = dialogEl.querySelector('#btn-conflict-use-cloud');
+        const useLocalBtn = dialogEl.querySelector('#btn-conflict-use-local');
+        if (useCloudBtn) {
+          useCloudBtn.addEventListener('click', () => {
+            actions.importFullBackup(opts.conflict.cloudPayload, true);
+            actions.showToast('Dados da nuvem restaurados neste aparelho!');
+            render(dialogEl, state, actions);
+          });
+        }
+        if (useLocalBtn) {
+          useLocalBtn.addEventListener('click', async () => {
+            showSupaMessage('Enviando biblioteca deste aparelho...', false, false);
+            const res = await Supa.pushSnapshot(Storage.buildFullSnapshot());
+            if (!res.ok) {
+              showSupaMessage(res.error, true, Boolean(res.missingTable));
+              return;
+            }
+            actions.showToast('Biblioteca local enviada para a nuvem!');
+            render(dialogEl, state, actions);
+          });
+        }
       }
 
       if (btnSignOut) {
         btnSignOut.addEventListener('click', async () => {
           await Supa.signOut();
-          actions.showToast('Sessão encerrada.');
+          actions.showToast('Sessão encerrada. Seus dados continuam salvos localmente.');
           render(dialogEl, state, actions);
         });
       }
@@ -258,7 +371,7 @@ window.LibApp.ModalBackup = (function () {
           if (!res.ok) {
             showSupaMessage(
               res.missingTable
-                ? 'Tabela library_snapshots ainda não criada no Supabase. Rode o SQL do arquivo supabase-schema.sql no SQL Editor.'
+                ? 'Tabela library_snapshots ainda não criada no Supabase. Rode o SQL no SQL Editor.'
                 : (res.error || 'Erro ao enviar.'),
               true,
               Boolean(res.missingTable)
@@ -277,7 +390,7 @@ window.LibApp.ModalBackup = (function () {
           if (!res.ok) {
             showSupaMessage(
               res.missingTable
-                ? 'Tabela library_snapshots ainda não criada no Supabase. Rode o SQL do arquivo supabase-schema.sql no SQL Editor.'
+                ? 'Tabela library_snapshots ainda não criada no Supabase. Rode o SQL no SQL Editor.'
                 : (res.error || 'Erro ao baixar.'),
               true,
               Boolean(res.missingTable)
@@ -290,7 +403,7 @@ window.LibApp.ModalBackup = (function () {
             return;
           }
           if (window.confirm(`Restaurar ${parsed.summary.booksCount} livro(s) da nuvem Supabase? Isso substituirá os dados locais deste navegador.`)) {
-            actions.importFullBackup(parsed.payload);
+            actions.importFullBackup(parsed.payload, true);
             actions.closeModal();
           }
         });

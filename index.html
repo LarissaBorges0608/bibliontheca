@@ -102,12 +102,12 @@
           </span>
         </button>
 
-        <button type="button" class="backup-sidebar-btn" id="btn-backup-sidebar" aria-label="Backup e Dados">
+        <button type="button" class="backup-sidebar-btn" id="btn-backup-sidebar" aria-label="Conta, Nuvem e Backup">
           <span class="backup-sidebar-left">
-            <span data-icon="settings"></span>
+            <span data-icon="user"></span>
             <span style="min-width:0">
-              <span style="display:block;line-height:1.15">Backup & Dados</span>
-              <span class="backup-sidebar-sub" id="backup-sidebar-sub">Salvo no navegador</span>
+              <span style="display:block;line-height:1.15" id="backup-sidebar-title">Conta & Backup</span>
+              <span class="backup-sidebar-sub" id="backup-sidebar-sub">Entrar • Backup local</span>
             </span>
           </span>
           <span class="backup-dot hidden" id="backup-dot-desktop" title="Alterações pendentes desde o último backup"></span>
@@ -214,33 +214,33 @@
   <script src="vendor/topojson-client.min.js"></script>
   <script src="vendor/countries-110m.js"></script>
 
-  <!-- Supabase JS Client (optional cloud sync, app stays 100% functional offline) -->
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Supabase JS Client (@supabase/supabase-js v2 — bundled locally for offline + Android APK) -->
+  <script src="vendor/supabase.min.js"></script>
 
   <!-- Application Scripts -->
-  <script src="js/icons.js?v=20261228"></script>
-  <script src="js/models.js?v=20261228"></script>
-  <script src="js/challenges-bank.js?v=20261228"></script>
-  <script src="js/mock-data.js?v=20261228"></script>
-  <script src="js/supabase-config.js?v=20261228"></script>
-  <script src="js/supabase-sync.js?v=20261228"></script>
-  <script src="js/storage.js?v=20261228"></script>
-  <script src="js/amazon-import.js?v=20261228"></script>
-  <script src="js/author-import.js?v=20261228"></script>
-  <script src="js/charts.js?v=20261228"></script>
-  <script src="js/world-map.js?v=20261228"></script>
-  <script src="js/raffle-jar.js?v=20261228"></script>
-  <script src="js/views-home.js?v=20261228"></script>
-  <script src="js/views-catalog.js?v=20261228"></script>
-  <script src="js/views-tools.js?v=20261228"></script>
-  <script src="js/views-authors.js?v=20261228"></script>
-  <script src="js/views-challenges.js?v=20261228"></script>
-  <script src="js/views-stats.js?v=20261228"></script>
-  <script src="js/modal-book.js?v=20261228"></script>
-  <script src="js/modal-author.js?v=20261228"></script>
-  <script src="js/modal-challenge.js?v=20261228"></script>
-  <script src="js/modal-challenge-bank.js?v=20261228"></script>
-  <script src="js/modal-backup.js?v=20261228"></script>
-  <script src="js/app.js?v=20261228"></script>
+  <script src="js/icons.js?v=20261228b"></script>
+  <script src="js/models.js?v=20261228b"></script>
+  <script src="js/challenges-bank.js?v=20261228b"></script>
+  <script src="js/mock-data.js?v=20261228b"></script>
+  <script src="js/supabase-config.js?v=20261228b"></script>
+  <script src="js/supabase-sync.js?v=20261228b"></script>
+  <script src="js/storage.js?v=20261228b"></script>
+  <script src="js/amazon-import.js?v=20261228b"></script>
+  <script src="js/author-import.js?v=20261228b"></script>
+  <script src="js/charts.js?v=20261228b"></script>
+  <script src="js/world-map.js?v=20261228b"></script>
+  <script src="js/raffle-jar.js?v=20261228b"></script>
+  <script src="js/views-home.js?v=20261228b"></script>
+  <script src="js/views-catalog.js?v=20261228b"></script>
+  <script src="js/views-tools.js?v=20261228b"></script>
+  <script src="js/views-authors.js?v=20261228b"></script>
+  <script src="js/views-challenges.js?v=20261228b"></script>
+  <script src="js/views-stats.js?v=20261228b"></script>
+  <script src="js/modal-book.js?v=20261228b"></script>
+  <script src="js/modal-author.js?v=20261228b"></script>
+  <script src="js/modal-challenge.js?v=20261228b"></script>
+  <script src="js/modal-challenge-bank.js?v=20261228b"></script>
+  <script src="js/modal-backup.js?v=20261228b"></script>
+  <script src="js/app.js?v=20261228b"></script>
 </body>
 </html>

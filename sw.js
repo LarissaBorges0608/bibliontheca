@@ -1,7 +1,7 @@
 /* ============================================================
    ÍNDICE — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'indice-pwa-v20261229';
+const CACHE_NAME = 'indice-pwa-v20261229-2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20261229',
+  './css/styles.css?v=20261229b',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -29,7 +29,7 @@ const CORE_ASSETS = [
   './js/charts.js?v=20261229',
   './js/world-map.js?v=20261229',
   './js/raffle-jar.js?v=20261229',
-  './js/views-home.js?v=20261229',
+  './js/views-home.js?v=20261229b',
   './js/views-catalog.js?v=20261229',
   './js/views-tools.js?v=20261229',
   './js/views-authors.js?v=20261229',

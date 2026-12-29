@@ -591,6 +591,8 @@ window.LibApp.ViewHome = (function () {
     const totalPagesRead = allRead.reduce((s, b) => s + (Number(b.pages) || 0), 0);
 
     const readFormatFilter = ['all', 'physical', 'digital'].includes(state.prefs.readFormatFilter) ? state.prefs.readFormatFilter : 'all';
+    const readViewMode = state.prefs.readViewMode === 'spine' ? 'spine' : 'grid';
+    const realProportion = state.prefs.realSpineProportion !== false;
     const readSort = state.prefs.readSort || 'rating';
     const readOnlyFavorites = Boolean(state.prefs.readOnlyFavorites);
 
@@ -600,6 +602,13 @@ window.LibApp.ViewHome = (function () {
     if (readOnlyFavorites) filtered = filtered.filter(b => b.favorite);
 
     const ordered = sortReadBooks(filtered, readSort);
+    const spinePerShelf = computeShelfChunkSize('spine');
+    const spineRows = [];
+    if (readViewMode === 'spine') {
+      for (let i = 0; i < ordered.length; i += spinePerShelf) {
+        spineRows.push(ordered.slice(i, i + spinePerShelf));
+      }
+    }
 
     container.innerHTML = `
       <div class="page-header">
@@ -678,9 +687,24 @@ window.LibApp.ViewHome = (function () {
             </select>
           </label>
 
+          <div class="segmented-group" role="group" aria-label="Modo de exibição dos livros lidos">
+            <button type="button" class="seg-btn ${readViewMode === 'grid' ? 'active' : ''}" data-read-mode="grid" title="Grade de capas limpas">
+              ${icon('grid', 15)} Grade
+            </button>
+            <button type="button" class="seg-btn ${readViewMode === 'spine' ? 'active' : ''}" data-read-mode="spine" title="Estante em lombadas coloridas">
+              ${icon('spineMode', 15)} Lombadas
+            </button>
+          </div>
+
           <button type="button" class="toggle-chip fav-filter-chip ${readOnlyFavorites ? 'active' : ''}" id="btn-read-only-fav">
             ${icon(readOnlyFavorites ? 'heartFilled' : 'heart', 13)} Favoritados (${favReadCount})
           </button>
+
+          ${readViewMode === 'spine' ? `
+            <button type="button" class="toggle-chip ${realProportion ? 'active' : ''}" id="btn-read-real-proportion" title="Ajusta a largura da lombada conforme o número de páginas">
+              ${icon('sliders', 14)} Proporção real
+            </button>
+          ` : ''}
         </div>
       </section>
 
@@ -691,6 +715,17 @@ window.LibApp.ViewHome = (function () {
           <p>Marque livros do seu acervo como lidos ou cadastre uma nova leitura concluída.</p>
           <button type="button" class="btn btn-primary" id="read-empty-add">${icon('plus', 15)} Adicionar Livro Lido</button>
         </div>
+      ` : (readViewMode === 'spine' ? `
+        <section class="bookshelf-cabinet" aria-label="Estante de lombadas dos livros lidos">
+          ${spineRows.map((rowBooks, rIdx) => `
+            <div class="bookshelf-row" data-shelf-row="${rIdx}">
+              <div class="bookshelf-books mode-spine">
+                ${rowBooks.map(b => renderSpineBook(b, realProportion)).join('')}
+              </div>
+              <div class="shelf-plank"></div>
+            </div>
+          `).join('')}
+        </section>
       ` : `
         <section class="read-cover-grid" aria-label="Galeria limpa de livros lidos">
           ${ordered.map(b => {
@@ -702,7 +737,7 @@ window.LibApp.ViewHome = (function () {
                 <div class="read-card-cover ${b.coverUrl ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg};color:${fg}">
                   ${b.coverUrl
                     ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="Capa de ${M.escapeHtml(b.title)}" loading="lazy" />`
-                    : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 28)}</span>`}
+                    : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 24)}</span>`}
                 </div>
                 <div class="read-card-meta">
                   <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
@@ -710,7 +745,7 @@ window.LibApp.ViewHome = (function () {
                   <div class="read-card-rating-row">
                     ${renderCleanGoldStars(b.rating)}
                     <button type="button" class="read-meta-fav-btn ${b.favorite ? 'active' : ''}" data-read-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-                      ${icon(b.favorite ? 'heartFilled' : 'heart', 14)}
+                      ${icon(b.favorite ? 'heartFilled' : 'heart', 13)}
                     </button>
                   </div>
                   ${readDateLabel ? `<div class="read-card-date">${M.escapeHtml(readDateLabel)}</div>` : ''}
@@ -719,7 +754,7 @@ window.LibApp.ViewHome = (function () {
             `;
           }).join('')}
         </section>
-      `}
+      `)}
     `;
 
     const btnAdd = container.querySelector('#read-add-book');
@@ -733,6 +768,14 @@ window.LibApp.ViewHome = (function () {
     const sortSel = container.querySelector('#read-sort-select');
     if (sortSel) sortSel.addEventListener('change', () => actions.updatePrefs({ readSort: sortSel.value }));
 
+    container.querySelectorAll('[data-read-mode]').forEach(btn => {
+      btn.addEventListener('click', () => actions.updatePrefs({ readViewMode: btn.dataset.readMode }));
+    });
+    const readPropBtn = container.querySelector('#btn-read-real-proportion');
+    if (readPropBtn) {
+      readPropBtn.addEventListener('click', () => actions.updatePrefs({ realSpineProportion: !realProportion }));
+    }
+
     const favChip = container.querySelector('#btn-read-only-fav');
     if (favChip) favChip.addEventListener('click', () => actions.updatePrefs({ readOnlyFavorites: !readOnlyFavorites }));
 
@@ -745,10 +788,10 @@ window.LibApp.ViewHome = (function () {
       });
     });
 
-    container.querySelectorAll('[data-open-book]').forEach(el => {
+    container.querySelectorAll('[data-open-book], .book-spine').forEach(el => {
       el.addEventListener('click', e => {
         if (e.target.closest('[data-read-toggle-fav]')) return;
-        actions.openBookDetail(el.dataset.openBook);
+        actions.openBookDetail(el.dataset.openBook || el.dataset.bookId);
       });
     });
   }

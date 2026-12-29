@@ -290,18 +290,44 @@ window.LibApp.ChallengesBank = (function () {
     };
   }
 
+  function migrateLegacyCategory(category, title) {
+    const rawCat = String(category || '').trim();
+    if (!/vibe\s*dark\s*academia/i.test(rawCat)) return rawCat;
+    const t = String(title || '').toLowerCase();
+    if (/universidade|colégio|biblioteca|livraria|cidade|ilha|hotel|mansão|floresta|espaço|mundo|deserto|cafeteria|fazenda|teatro/.test(t)) {
+      return 'Cenários & Ambientações';
+    }
+    if (/romance|fantasia|ficção|suspense|mistério|terror|clássico|aventura|biografia|humor/.test(t)) {
+      return 'Gêneros Literários';
+    }
+    return 'Temas & Elementos da História';
+  }
+
   function normalizeState(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
+    const baseTitlesSet = new Set(BASE_ITEMS.map(b => b.title.toLowerCase()));
+    const seenCustomTitles = new Set();
+
     const customItems = Array.isArray(src.customItems)
       ? src.customItems
           .filter(it => it && it.title && it.category)
-          .map(it => ({
-            id: String(it.id || ('cbank_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6))),
-            title: String(it.title).trim(),
-            category: String(it.category).trim(),
-            isCustom: true,
-            createdAt: it.createdAt || new Date().toISOString()
-          }))
+          .map(it => {
+            const title = String(it.title).trim();
+            const category = migrateLegacyCategory(it.category, title);
+            return {
+              id: String(it.id || ('cbank_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6))),
+              title,
+              category,
+              isCustom: true,
+              createdAt: it.createdAt || new Date().toISOString()
+            };
+          })
+          .filter(it => {
+            const key = it.title.toLowerCase();
+            if (baseTitlesSet.has(key) || seenCustomTitles.has(key)) return false;
+            seenCustomTitles.add(key);
+            return true;
+          })
       : [];
 
     const progress = {};

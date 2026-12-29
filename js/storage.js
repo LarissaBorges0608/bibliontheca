@@ -255,7 +255,13 @@ window.LibApp.Storage = (function () {
     try {
       const raw = localStorage.getItem(KEYS.CHALLENGE_BANK);
       if (!raw) return window.LibApp.ChallengesBank.defaultState();
-      return window.LibApp.ChallengesBank.normalizeState(JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+      const normalized = window.LibApp.ChallengesBank.normalizeState(parsed);
+      // Persiste automaticamente caso tenha ocorrido migração de categoria antiga ou formato legado
+      if (raw.includes('Vibe Dark Academia') || Array.isArray(parsed && parsed.accepted)) {
+        saveChallengeBank(normalized);
+      }
+      return normalized;
     } catch {
       return window.LibApp.ChallengesBank.defaultState();
     }

@@ -62,6 +62,7 @@ window.LibApp.Storage = (function () {
   function defaultChallengesState() {
     return JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || {
       presetLinks: {},
+      slotLinks: {},
       presetConfig: {
         azMode: 'title',
         worldTarget: 10,
@@ -233,6 +234,7 @@ window.LibApp.Storage = (function () {
       const parsed = JSON.parse(raw);
       return {
         presetLinks: (parsed && parsed.presetLinks) || {},
+        slotLinks: (parsed && parsed.slotLinks) || {},
         presetConfig: { ...defaultChallengesState().presetConfig, ...((parsed && parsed.presetConfig) || {}) },
         custom: Array.isArray(parsed && parsed.custom) ? parsed.custom : []
       };

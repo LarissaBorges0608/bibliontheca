@@ -649,10 +649,140 @@ window.LibApp.ModalChallengeBank = (function () {
     });
   }
 
+  // ==========================================================
+  // 5. MODAL: SELETOR RÁPIDO DE LIVRO PARA QUALQUER SLOT VISUAL DE DESAFIO
+  // ==========================================================
+  function renderSlotPicker(dialogEl, slotSpec, state, actions) {
+    if (!slotSpec || !slotSpec.slotKey) return actions.closeModal();
+
+    const books = state.books
+      .filter(b => !M.isFormer(b) && b.status !== 'wishlist')
+      .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+
+    const currentBookId = slotSpec.currentBookId || '';
+    const currentBook = currentBookId ? state.books.find(b => b.id === currentBookId) : null;
+    let search = '';
+
+    function drawList() {
+      const q = search.trim().toLowerCase();
+      const filtered = q
+        ? books.filter(b => `${b.title} ${b.author} ${b.genre || ''} ${b.year || ''}`.toLowerCase().includes(q))
+        : books;
+
+      const listEl = dialogEl.querySelector('#slot-picker-list');
+      if (!listEl) return;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="da-empty-box"><p>${books.length === 0 ? 'Cadastre livros no seu acervo (Físico ou Digital) para vinculá-los a este desafio.' : 'Nenhum livro encontrado com essa busca.'}</p></div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(b => {
+        const isPicked = currentBookId === b.id;
+        const st = M.getStatusMeta(b.status);
+        const fg = M.getContrastText(b.spineColor);
+        return `
+          <div class="bank-item-row ${isPicked ? 'accepted-done-card' : ''}" style="cursor:pointer" data-pick-slot-book="${b.id}">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+              <div class="mini-book-thumb" style="background:${b.spineColor};color:${fg}">
+                ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml((b.title || '?')[0].toUpperCase())}
+              </div>
+              <div style="min-width:0">
+                <div style="font-weight:700;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${M.escapeHtml(b.title)}</div>
+                <div class="table-meta">
+                  ${M.escapeHtml(b.author)}${b.pages ? ` • ${b.pages} p.` : ''}${b.year ? ` • ${b.year}` : ''} • ${(b.formats || []).map(f => M.getFormatMeta(f).shortLabel).join(', ')}
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <span class="badge badge-${b.status}">${st.shortLabel}</span>
+              <button type="button" class="btn btn-xs ${isPicked ? 'btn-secondary' : 'btn-primary'}">
+                ${isPicked ? 'Vinculado' : 'Vincular'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-pick-slot-book]').forEach(row => {
+        row.addEventListener('click', () => {
+          actions.setChallengeSlotBook(slotSpec.slotKey, row.dataset.pickSlotBook);
+          actions.closeModal();
+        });
+      });
+    }
+
+    dialogEl.innerHTML = `
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${M.escapeHtml(slotSpec.challengeTitle || 'Desafio')}</span>
+        </div>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Fechar">${icon('x', 18)}</button>
+      </div>
+
+      <div class="modal-body">
+        <h3 style="font-size:1.25rem;line-height:1.25;margin-bottom:4px">${M.escapeHtml(slotSpec.slotLabel || 'Selecionar livro')}</h3>
+        ${slotSpec.slotHint ? `<p class="table-meta" style="margin:0 0 14px">${M.escapeHtml(slotSpec.slotHint)}</p>` : '<div style="height:10px"></div>'}
+
+        ${currentBook ? `
+          <div class="info-callout" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <span>Atual: <strong>${M.escapeHtml(currentBook.title)}</strong> — ${M.escapeHtml(currentBook.author)}</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-secondary btn-xs" id="slot-open-current-book">${icon('eye', 12)} Ver ficha</button>
+              <button type="button" class="btn btn-danger btn-xs" id="slot-clear-current-book">${icon('x', 12)} Limpar</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <div class="search-input-wrap" style="flex:1;min-width:200px">
+            <span class="search-icon">${icon('search', 15)}</span>
+            <input type="search" class="form-input" id="slot-picker-search" placeholder="Buscar livro no acervo (Físico ou Digital)..." />
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="slot-picker-open-jar">
+            ${icon('sparkles', 14)} Sortear no Pote
+          </button>
+        </div>
+
+        <div class="bank-items-list" id="slot-picker-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <span></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="slot-picker-close">Fechar</button>
+      </div>
+    `;
+
+    drawList();
+
+    dialogEl.querySelector('#modal-close-btn').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#slot-picker-close').addEventListener('click', actions.closeModal);
+    dialogEl.querySelector('#slot-picker-search').addEventListener('input', e => {
+      search = e.target.value;
+      drawList();
+    });
+    dialogEl.querySelector('#slot-picker-open-jar').addEventListener('click', () => {
+      actions.openRaffleModal(slotSpec.raffleFilters || {});
+    });
+
+    const openCurBtn = dialogEl.querySelector('#slot-open-current-book');
+    if (openCurBtn && currentBook) {
+      openCurBtn.addEventListener('click', () => actions.openBookDetail(currentBook.id));
+    }
+    const clearCurBtn = dialogEl.querySelector('#slot-clear-current-book');
+    if (clearCurBtn) {
+      clearCurBtn.addEventListener('click', () => {
+        actions.setChallengeSlotBook(slotSpec.slotKey, '');
+        actions.closeModal();
+      });
+    }
+  }
+
   return {
     renderRaffle,
     renderItemForm,
     renderBookPicker,
-    renderBankManager
+    renderBankManager,
+    renderSlotPicker
   };
 })();

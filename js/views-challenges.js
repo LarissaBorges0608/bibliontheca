@@ -168,11 +168,70 @@ window.LibApp.ViewChallenges = (function () {
     };
   }
 
+  const RAINBOW_8 = [
+    { id: 'black',  label: 'Preto',    hex: '#1c1917', families: ['dark'] },
+    { id: 'white',  label: 'Branco',   hex: '#f3ede0', families: ['light'] },
+    { id: 'red',    label: 'Vermelho', hex: '#991b1b', families: ['red', 'pink'] },
+    { id: 'orange', label: 'Laranja',  hex: '#c2410c', families: ['orange', 'brown'] },
+    { id: 'yellow', label: 'Amarelo',  hex: '#ca8a04', families: ['yellow'] },
+    { id: 'green',  label: 'Verde',    hex: '#3f6212', families: ['green'] },
+    { id: 'blue',   label: 'Azul',     hex: '#1e40af', families: ['blue'] },
+    { id: 'purple', label: 'Roxo',     hex: '#6b21a8', families: ['purple'] }
+  ];
+
+  const MONTHS_12 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+  const DECADES_9 = [
+    { id: 'pre1900',   label: 'Antes 1900', short: '<1900',  test: y => y > 0 && y < 1900 },
+    { id: '1900_1950', label: '1900–1950',  short: '00-50',  test: y => y >= 1900 && y <= 1959 },
+    { id: '1960s',     label: 'Anos 60',    short: '60s',    test: y => y >= 1960 && y <= 1969 },
+    { id: '1970s',     label: 'Anos 70',    short: '70s',    test: y => y >= 1970 && y <= 1979 },
+    { id: '1980s',     label: 'Anos 80',    short: '80s',    test: y => y >= 1980 && y <= 1989 },
+    { id: '1990s',     label: 'Anos 90',    short: '90s',    test: y => y >= 1990 && y <= 1999 },
+    { id: '2000s',     label: 'Anos 2000',  short: '2000s',  test: y => y >= 2000 && y <= 2009 },
+    { id: '2010s',     label: 'Anos 2010',  short: '2010s',  test: y => y >= 2010 && y <= 2019 },
+    { id: '2020s',     label: 'Anos 2020',  short: '2020s',  test: y => y >= 2020 }
+  ];
+
+  const ELEMENTS_4 = [
+    { id: 'earth', label: 'Terra', icon: 'leaf',    hint: 'Natureza, florestas, raízes ou cenários rurais' },
+    { id: 'water', label: 'Água',  icon: 'droplet', hint: 'Mar, chuva, ilhas, viagens de navio ou melancolia' },
+    { id: 'fire',  label: 'Fogo',  icon: 'flame',   hint: 'Paixão, dragões, guerras, vingança ou suspense intenso' },
+    { id: 'air',   label: 'Ar',    icon: 'wind',    hint: 'Céu, magia, ficção científica, filosofia ou leveza' }
+  ];
+
+  const BINGO_9 = [
+    { id: '0', label: 'Nacional',          raffleFilters: {}, autoTest: b => b.origin === 'national' },
+    { id: '1', label: 'Tijolão +500',      raffleFilters: { onlyTijolao: true }, autoTest: b => Number(b.pages) >= 500 },
+    { id: '2', label: 'Capa dura',         raffleFilters: { format: 'physical_hardcover' }, autoTest: b => (b.formats || []).includes('physical_hardcover') },
+    { id: '3', label: 'Releitura',         raffleFilters: {}, autoTest: () => false },
+    { id: '4', label: 'Adaptado',          raffleFilters: {}, autoTest: () => false },
+    { id: '5', label: 'E-book',            raffleFilters: { format: 'group_digital' }, autoTest: b => M.hasFormatGroup(b, 'digital') },
+    { id: '6', label: 'Menos de 200 págs.',raffleFilters: {}, autoTest: b => Number(b.pages) > 0 && Number(b.pages) < 200 },
+    { id: '7', label: 'Novo autor',        raffleFilters: {}, autoTest: () => false },
+    { id: '8', label: 'Favorito',          raffleFilters: {}, autoTest: b => Boolean(b.favorite) }
+  ];
+
+  const BINGO_LINES = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6]
+  ];
+
   function evaluatePresets(state) {
     const allBooks = state.books.filter(b => !M.isFormer(b));
     const readBooks = allBooks.filter(b => b.status === 'read');
+    const booksById = new Map(allBooks.map(b => [b.id, b]));
     const cfg = (state.challenges && state.challenges.presetConfig) || {};
     const links = (state.challenges && state.challenges.presetLinks) || {};
+    const slotLinks = (state.challenges && state.challenges.slotLinks) || {};
+
+    function getSlotBook(slotKey, fallbackBook) {
+      if (slotLinks[slotKey] && booksById.has(slotLinks[slotKey])) {
+        return booksById.get(slotLinks[slotKey]);
+      }
+      return fallbackBook || null;
+    }
 
     function mergeManual(autoList, presetId) {
       const manualIds = new Set(links[presetId] || []);
@@ -184,7 +243,7 @@ window.LibApp.ViewChallenges = (function () {
       return [...map.values()];
     }
 
-    // 1. Desafio de A a Z (Título ignorando artigos ou Autor)
+    // 1. Desafio de A a Z (26 selos clicáveis)
     const azMode = cfg.azMode === 'author' ? 'author' : 'title';
     const azBooks = mergeManual(readBooks, 'az');
     const azMap = {};
@@ -194,9 +253,75 @@ window.LibApp.ViewChallenges = (function () {
       const letter = M.getAlphabetLetter(sourceText);
       if (letter && azMap[letter]) azMap[letter].push(b);
     });
-    const azFilled = ALPHABET.filter(l => azMap[l].length > 0).length;
+    const azSlots = ALPHABET.map(l => {
+      const key = `az:${l}`;
+      const chosen = getSlotBook(key, azMap[l][0] || null);
+      if (chosen && !azMap[l].some(b => b.id === chosen.id)) azMap[l].unshift(chosen);
+      return { key, letter: l, book: chosen };
+    });
+    const azFilled = azSlots.filter(s => s.book).length;
 
-    // 2. Volta ao Mundo (total real de países do Mapa-Múndi + marcos motivadores)
+    // 2. Arco-íris Literário (8 cores de capa em lombadas clicáveis)
+    const rainbowBooks = mergeManual(readBooks, 'rainbow');
+    const rainbowSlots = RAINBOW_8.map(col => {
+      const auto = rainbowBooks.find(b => col.families.includes(M.getColorFamily(b.spineColor))) || null;
+      const key = `rainbow:${col.id}`;
+      const book = getSlotBook(key, auto);
+      return { ...col, key, book };
+    });
+    const rainbowDone = rainbowSlots.filter(s => s.book).length;
+
+    // 3. 12 Meses, 12 Leituras / Gêneros (Calendário Jan-Dez)
+    const monthSlots = MONTHS_12.map((label, idx) => {
+      const key = `months:${idx}`;
+      const auto = readBooks.find(b => {
+        if (!b.readDate || !/^\d{4}-\d{2}/.test(b.readDate)) return false;
+        return Number(b.readDate.slice(5, 7)) === idx + 1;
+      }) || null;
+      const book = getSlotBook(key, auto);
+      return { key, idx, label, book };
+    });
+    const monthsDone = monthSlots.filter(s => s.book).length;
+
+    // 4. Onda das Décadas (Linha do tempo 9 marcos)
+    const decadeSlots = DECADES_9.map(dec => {
+      const key = `decades:${dec.id}`;
+      const auto = readBooks.find(b => dec.test(Number(b.year) || 0)) || null;
+      const book = getSlotBook(key, auto);
+      return { ...dec, key, book };
+    });
+    const decadesDone = decadeSlots.filter(s => s.book).length;
+
+    // 5. Os 4 Elementos (Terra, Água, Fogo, Ar)
+    const elementSlots = ELEMENTS_4.map(el => {
+      const key = `elements:${el.id}`;
+      const book = getSlotBook(key, null);
+      return { ...el, key, book };
+    });
+    const elementsDone = elementSlots.filter(s => s.book).length;
+
+    // 6. Bingo Literário (Cartela 3x3 + detecção de linhas/colunas/diagonais)
+    const bingoSlots = BINGO_9.map((sq, idx) => {
+      const key = `bingo:${sq.id}`;
+      const manual = slotLinks[key] && booksById.has(slotLinks[key]) ? booksById.get(slotLinks[key]) : null;
+      const book = manual || null; // Carimba ao clicar/vincular para manter o jogo interativo!
+      return { ...sq, idx, key, book };
+    });
+    const winningIndices = new Set();
+    let completedBingoLines = 0;
+    BINGO_LINES.forEach(line => {
+      if (line.every(i => Boolean(bingoSlots[i].book))) {
+        completedBingoLines++;
+        line.forEach(i => winningIndices.add(i));
+      }
+    });
+    const bingoDone = bingoSlots.filter(s => s.book).length;
+
+    // 7. Estante dos Tijolões (+500 págs.)
+    const tijolaoPages = Number(cfg.tijolaoPages) || 500;
+    const tijolaoBooks = mergeManual(readBooks.filter(b => Number(b.pages) >= tijolaoPages), 'tijolao');
+
+    // 8. Volta ao Mundo (Mapa-Múndi com total real + selos de viagem)
     const worldTotalCountries = window.LibApp.WorldMap && typeof window.LibApp.WorldMap.getTotalMapCountriesCount === 'function'
       ? window.LibApp.WorldMap.getTotalMapCountriesCount()
       : 176;
@@ -210,157 +335,117 @@ window.LibApp.ViewChallenges = (function () {
     });
     conqueredCountries.sort((a, b) => b.readBooks.length - a.readBooks.length || a.name.localeCompare(b.name, 'pt-BR'));
     const worldMilestones = [
-      { count: 10, label: '10' },
-      { count: 25, label: '25' },
-      { count: 50, label: '50' },
-      { count: 100, label: '100' },
-      { count: worldTotalCountries, label: 'Todos' }
+      { count: 10, label: '10', tag: 'Explorador' },
+      { count: 25, label: '25', tag: 'Viajante' },
+      { count: 50, label: '50', tag: 'Navegador' },
+      { count: 100, label: '100', tag: 'Cartógrafo' },
+      { count: worldTotalCountries, label: 'Todos', tag: 'Globo' }
     ];
-
-    // 3. Arco-íris da Estante
-    const rainbowBooks = mergeManual(readBooks, 'rainbow');
-    const rainbowFamilies = M.COLOR_FAMILIES.map(fam => ({
-      ...fam,
-      books: rainbowBooks.filter(b => M.getColorFamily(b.spineColor) === fam.id)
-    }));
-    const rainbowDone = rainbowFamilies.filter(f => f.books.length > 0).length;
-
-    // 4. Desencalha Estante
-    const desencalhaTarget = Number(cfg.desencalhaTarget) || 5;
-    const autoDesencalha = readBooks.filter(b => b.acquisitionDate && M.getMonthsSince(b.acquisitionDate) >= 12);
-    const desencalhaBooks = mergeManual(autoDesencalha, 'desencalha');
-
-    // 5. Maratona de Sagas
-    const sagasTarget = Number(cfg.sagasTarget) || 3;
-    const allSeries = M.groupSeries(state.books, state.seriesMeta, 'reading');
-    const completedSeries = allSeries.filter(s => s.expectedTotal > 0 && s.readCount >= s.expectedTotal);
-    const sagaReadBooks = mergeManual(readBooks.filter(b => b.seriesName && b.seriesType !== 'standalone'), 'sagas');
-
-    // 6. Tijolão (+500 páginas)
-    const tijolaoPages = Number(cfg.tijolaoPages) || 500;
-    const tijolaoTarget = Number(cfg.tijolaoTarget) || 3;
-    const tijolaoBooks = mergeManual(readBooks.filter(b => Number(b.pages) >= tijolaoPages), 'tijolao');
-
-    // 7. Autores Nacionais
-    const nacionaisTarget = Number(cfg.nacionaisTarget) || 5;
-    const nacionaisBooks = mergeManual(readBooks.filter(b => b.origin === 'national'), 'nacionais');
-
-    // 8. Variedade: Clássicos, Gêneros & Formatos
-    const varietyBooks = mergeManual(readBooks, 'variedade');
-    const distinctGenres = [...new Set(varietyBooks.map(b => b.genre).filter(Boolean))];
-    const formatGroupsRead = [
-      { id: 'physical', label: 'Físico', done: varietyBooks.some(b => M.hasFormatGroup(b, 'physical')) },
-      { id: 'digital', label: 'Digital (PDF/EPUB/Kindle)', done: varietyBooks.some(b => M.hasFormatGroup(b, 'digital')) },
-      { id: 'audio', label: 'Audiolivro', done: varietyBooks.some(b => M.hasFormatGroup(b, 'audio')) }
-    ];
-    const classicsCount = varietyBooks.filter(b =>
-      (b.genre || '').toLowerCase().includes('clássic') || (b.tags || []).some(t => t.toLowerCase().includes('clássic'))
-    ).length;
 
     return [
       {
         id: 'az',
         kind: 'preset',
         iconName: 'bookOpen',
-        title: 'Desafio de A a Z',
-        subtitle: azMode === 'title' ? 'Inicial do título (ignorando artigos)' : 'Inicial do nome do(a) autor(a)',
+        title: 'A a Z',
+        subtitle: azMode === 'title' ? 'Títulos de A a Z' : 'Autores de A a Z',
         current: azFilled,
         target: 26,
         unit: 'letras',
         pct: Math.round((azFilled / 26) * 100),
-        books: azBooks,
-        extra: { azMode, azMap }
+        books: azSlots.map(s => s.book).filter(Boolean),
+        extra: { azMode, azMap, azSlots }
+      },
+      {
+        id: 'rainbow',
+        kind: 'preset',
+        iconName: 'palette',
+        title: 'Arco-íris Literário',
+        subtitle: '8 cores de capa na estante',
+        current: rainbowDone,
+        target: 8,
+        unit: 'cores',
+        pct: Math.round((rainbowDone / 8) * 100),
+        books: rainbowSlots.map(s => s.book).filter(Boolean),
+        extra: { rainbowSlots, rainbowFamilies: rainbowSlots.map(s => ({ ...s, swatch: s.hex, books: s.book ? [s.book] : [] })) }
+      },
+      {
+        id: 'months',
+        kind: 'preset',
+        iconName: 'calendar',
+        title: '12 Meses, 12 Leituras',
+        subtitle: 'Calendário de leituras e gêneros',
+        current: monthsDone,
+        target: 12,
+        unit: 'meses',
+        pct: Math.round((monthsDone / 12) * 100),
+        books: monthSlots.map(s => s.book).filter(Boolean),
+        extra: { monthSlots }
+      },
+      {
+        id: 'decades',
+        kind: 'preset',
+        iconName: 'clock',
+        title: 'Onda das Décadas',
+        subtitle: 'Linha do tempo por ano de publicação',
+        current: decadesDone,
+        target: 9,
+        unit: 'décadas',
+        pct: Math.round((decadesDone / 9) * 100),
+        books: decadeSlots.map(s => s.book).filter(Boolean),
+        extra: { decadeSlots }
+      },
+      {
+        id: 'elements',
+        kind: 'preset',
+        iconName: 'sparkles',
+        title: 'Os 4 Elementos',
+        subtitle: 'Terra, Água, Fogo e Ar',
+        current: elementsDone,
+        target: 4,
+        unit: 'elementos',
+        pct: Math.round((elementsDone / 4) * 100),
+        books: elementSlots.map(s => s.book).filter(Boolean),
+        extra: { elementSlots }
+      },
+      {
+        id: 'bingo',
+        kind: 'preset',
+        iconName: 'grid',
+        title: 'Bingo Literário',
+        subtitle: 'Cartela 3×3 de missões',
+        current: bingoDone,
+        target: 9,
+        unit: 'casas',
+        pct: Math.round((bingoDone / 9) * 100),
+        books: bingoSlots.map(s => s.book).filter(Boolean),
+        extra: { bingoSlots, winningIndices, completedBingoLines }
+      },
+      {
+        id: 'tijolao',
+        kind: 'preset',
+        iconName: 'book',
+        title: 'Estante dos Tijolões',
+        subtitle: `Obras com +${tijolaoPages} páginas`,
+        current: tijolaoBooks.length,
+        target: Math.max(5, tijolaoBooks.length),
+        unit: 'tijolões',
+        pct: Math.min(100, Math.round((tijolaoBooks.length / Math.max(5, tijolaoBooks.length)) * 100)),
+        books: tijolaoBooks,
+        extra: { tijolaoPages }
       },
       {
         id: 'world',
         kind: 'preset',
         iconName: 'compass',
         title: 'Volta ao Mundo',
-        subtitle: 'Países lidos no Mapa-Múndi',
+        subtitle: 'Selos de viagem do Mapa-Múndi',
         current: conqueredCountries.length,
         target: worldTotalCountries,
         unit: 'países',
         pct: worldTotalCountries > 0 ? Math.min(100, Math.round((conqueredCountries.length / worldTotalCountries) * 100)) : 0,
         books: worldBooks,
         extra: { conqueredCountries, milestones: worldMilestones }
-      },
-      {
-        id: 'rainbow',
-        kind: 'preset',
-        iconName: 'palette',
-        title: 'Arco-íris da Estante',
-        subtitle: 'Um livro lido de cada família de cor de lombada',
-        current: rainbowDone,
-        target: M.COLOR_FAMILIES.length,
-        unit: 'cores',
-        pct: Math.round((rainbowDone / M.COLOR_FAMILIES.length) * 100),
-        books: rainbowBooks,
-        extra: { rainbowFamilies }
-      },
-      {
-        id: 'desencalha',
-        kind: 'preset',
-        iconName: 'clock',
-        title: 'Desencalha Estante',
-        subtitle: 'Ler livros que estavam parados no acervo há mais tempo',
-        current: desencalhaBooks.length,
-        target: desencalhaTarget,
-        unit: 'livros',
-        pct: Math.min(100, Math.round((desencalhaBooks.length / desencalhaTarget) * 100)),
-        books: desencalhaBooks,
-        extra: {}
-      },
-      {
-        id: 'sagas',
-        kind: 'preset',
-        iconName: 'layers',
-        title: 'Maratona de Sagas',
-        subtitle: 'Séries, duologias e trilogias concluídas no acervo',
-        current: completedSeries.length,
-        target: sagasTarget,
-        unit: 'sagas concluídas',
-        pct: Math.min(100, Math.round((completedSeries.length / sagasTarget) * 100)),
-        books: sagaReadBooks,
-        extra: { allSeries, completedSeries }
-      },
-      {
-        id: 'tijolao',
-        kind: 'preset',
-        iconName: 'book',
-        title: `Tijolão (+${tijolaoPages} págs.)`,
-        subtitle: `Concluir obras longas com ${tijolaoPages} páginas ou mais`,
-        current: tijolaoBooks.length,
-        target: tijolaoTarget,
-        unit: 'tijolões',
-        pct: Math.min(100, Math.round((tijolaoBooks.length / tijolaoTarget) * 100)),
-        books: tijolaoBooks,
-        extra: { tijolaoPages }
-      },
-      {
-        id: 'nacionais',
-        kind: 'preset',
-        iconName: 'flag',
-        title: 'Literatura Nacional',
-        subtitle: 'Prestigiando autores brasileiros presentes na estante',
-        current: nacionaisBooks.length,
-        target: nacionaisTarget,
-        unit: 'nacionais',
-        pct: Math.min(100, Math.round((nacionaisBooks.length / nacionaisTarget) * 100)),
-        books: nacionaisBooks,
-        extra: {}
-      },
-      {
-        id: 'variedade',
-        kind: 'preset',
-        iconName: 'sparkles',
-        title: 'Clássicos, Gêneros & Formatos',
-        subtitle: 'Variedade de gêneros literários, clássicos e formatos',
-        current: distinctGenres.length,
-        target: 6,
-        unit: 'gêneros lidos',
-        pct: Math.min(100, Math.round((distinctGenres.length / 6) * 100)),
-        books: varietyBooks,
-        extra: { distinctGenres, formatGroupsRead, classicsCount }
       }
     ];
   }
@@ -612,31 +697,188 @@ window.LibApp.ViewChallenges = (function () {
             </div>
           </div>
 
-          <div class="da-challenges-grid">
+          <div class="visual-challenges-grid">
             ${presets.map(p => {
-              let previewHtml = '';
+              let bodyHtml = '';
+              let rightBadge = `<span class="vch-counter tabular"><strong>${p.current}</strong> / ${p.target}</span>`;
+
               if (p.id === 'az') {
-                previewHtml = `
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
-                    <span class="ch-card-sub" style="font-size:0.73rem">Critério:</span>
+                bodyHtml = `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+                    <span class="ch-card-sub" style="font-size:0.74rem">Clique em qualquer letra para vincular</span>
                     <div class="segmented-group" style="padding:2px">
                       <button type="button" class="seg-btn ${azMode === 'title' ? 'active' : ''}" style="padding:2px 8px;font-size:0.7rem" data-az-mode="title">Título</button>
                       <button type="button" class="seg-btn ${azMode === 'author' ? 'active' : ''}" style="padding:2px 8px;font-size:0.7rem" data-az-mode="author">Autor</button>
                     </div>
                   </div>
-                  <div class="az-mini-grid">
-                    ${ALPHABET.map(l => `<span class="az-cell ${p.extra.azMap[l].length > 0 ? 'done' : ''}">${l}</span>`).join('')}
+                  <div class="az-seal-grid">
+                    ${p.extra.azSlots.map(s => `
+                      <button type="button"
+                              class="az-seal ${s.book ? 'done' : ''}"
+                              data-slot-key="${s.key}"
+                              data-slot-challenge="A a Z"
+                              data-slot-label="Letra ${s.letter}"
+                              data-slot-hint="Escolha um livro com inicial ${s.letter} (${azMode === 'title' ? 'Título' : 'Autor'})"
+                              data-slot-book-id="${s.book ? s.book.id : ''}"
+                              title="${s.book ? `${s.letter}: ${M.escapeHtml(s.book.title)} — ${M.escapeHtml(s.book.author)}` : `Letra ${s.letter} — clique para vincular`}">
+                        ${s.letter}
+                      </button>
+                    `).join('')}
+                  </div>
+                `;
+              } else if (p.id === 'rainbow') {
+                bodyHtml = `
+                  <div class="rainbow-spines-row">
+                    ${p.extra.rainbowSlots.map(s => {
+                      const fg = M.getContrastText(s.hex);
+                      return `
+                        <button type="button"
+                                class="rainbow-spine-slot ${s.book ? 'done' : ''}"
+                                style="--slot-hex:${s.hex};--slot-fg:${fg}"
+                                data-slot-key="${s.key}"
+                                data-slot-challenge="Arco-íris Literário"
+                                data-slot-label="Capa ${s.label}"
+                                data-slot-hint="Vincule um livro com capa predominante ${s.label.toLowerCase()}"
+                                data-slot-book-id="${s.book ? s.book.id : ''}"
+                                title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}` : `${s.label} — clique para vincular`}">
+                          <span class="rainbow-spine-swatch" style="background:${s.hex}"></span>
+                          <span class="rainbow-spine-name">${s.label}</span>
+                          ${s.book ? `<span class="rainbow-spine-book">${M.escapeHtml(s.book.title)}</span>` : `<span class="rainbow-spine-empty">+</span>`}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              } else if (p.id === 'months') {
+                bodyHtml = `
+                  <div class="months-calendar-grid">
+                    ${p.extra.monthSlots.map(s => `
+                      <button type="button"
+                              class="month-tile ${s.book ? 'done' : ''}"
+                              data-slot-key="${s.key}"
+                              data-slot-challenge="12 Meses, 12 Leituras"
+                              data-slot-label="${s.label}"
+                              data-slot-hint="Vincule o livro ou gênero lido em ${s.label}"
+                              data-slot-book-id="${s.book ? s.book.id : ''}"
+                              title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)} (${M.escapeHtml(s.book.genre || '')})` : `${s.label} — clique para vincular`}">
+                        <span class="month-tile-name">${s.label}</span>
+                        <span class="month-tile-sub">${s.book ? M.escapeHtml(s.book.genre || s.book.title) : '+'}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                `;
+              } else if (p.id === 'decades') {
+                bodyHtml = `
+                  <div class="decades-timeline">
+                    <div class="decades-track-line" aria-hidden="true"></div>
+                    <div class="decades-nodes-row">
+                      ${p.extra.decadeSlots.map(s => `
+                        <button type="button"
+                                class="decade-node ${s.book ? 'done' : ''}"
+                                data-slot-key="${s.key}"
+                                data-slot-challenge="Onda das Décadas"
+                                data-slot-label="${s.label}"
+                                data-slot-hint="Vincule um livro publicado em ${s.label}"
+                                data-slot-book-id="${s.book ? s.book.id : ''}"
+                                title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}${s.book.year ? ` (${s.book.year})` : ''}` : `${s.label} — clique para vincular`}">
+                          <span class="decade-dot">${s.book ? icon('check', 10) : ''}</span>
+                          <span class="decade-lbl">${s.short}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              } else if (p.id === 'elements') {
+                bodyHtml = `
+                  <div class="elements-medallions-grid">
+                    ${p.extra.elementSlots.map(s => `
+                      <button type="button"
+                              class="element-medallion ${s.book ? 'done' : ''}"
+                              data-slot-key="${s.key}"
+                              data-slot-challenge="Os 4 Elementos"
+                              data-slot-label="Elemento ${s.label}"
+                              data-slot-hint="${M.escapeHtml(s.hint)}"
+                              data-slot-book-id="${s.book ? s.book.id : ''}"
+                              title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}` : `${s.label} — clique para vincular`}">
+                        <span class="element-medallion-ring">${icon(s.icon, 20)}</span>
+                        <span class="element-medallion-name">${s.label}</span>
+                        <span class="element-medallion-book">${s.book ? M.escapeHtml(s.book.title) : 'Vincular'}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                `;
+              } else if (p.id === 'bingo') {
+                if (p.extra.completedBingoLines > 0) {
+                  rightBadge = `<span class="badge" style="background:var(--accent);color:var(--on-accent);font-weight:700">Bingo! (${p.extra.completedBingoLines})</span>`;
+                }
+                bodyHtml = `
+                  <div class="bingo-grid-3x3">
+                    ${p.extra.bingoSlots.map(s => {
+                      const inWin = p.extra.winningIndices.has(s.idx);
+                      return `
+                        <button type="button"
+                                class="bingo-cell ${s.book ? 'stamped' : ''} ${inWin ? 'winning-line' : ''}"
+                                data-slot-key="${s.key}"
+                                data-slot-challenge="Bingo Literário"
+                                data-slot-label="${M.escapeHtml(s.label)}"
+                                data-slot-hint="Carimbe esta casa vinculando um livro que cumpra: ${M.escapeHtml(s.label)}"
+                                data-slot-book-id="${s.book ? s.book.id : ''}"
+                                data-slot-raffle="${M.escapeHtml(JSON.stringify(s.raffleFilters || {}))}"
+                                title="${s.book ? `${s.label}: ${M.escapeHtml(s.book.title)}` : `${s.label} — clique para carimbar`}">
+                          <span class="bingo-cell-label">${M.escapeHtml(s.label)}</span>
+                          ${s.book ? `<span class="bingo-cell-book">${icon('check', 10)} ${M.escapeHtml(s.book.title)}</span>` : `<span class="bingo-cell-empty">Carimbar</span>`}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              } else if (p.id === 'tijolao') {
+                rightBadge = `<span class="vch-counter tabular"><strong>${p.current}</strong> lido${p.current === 1 ? '' : 's'}</span>`;
+                bodyHtml = `
+                  <div class="tijolao-mini-shelf">
+                    <div class="tijolao-spines-row">
+                      ${p.books.slice(0, 8).map(b => {
+                        const bg = b.spineColor || '#5c4938';
+                        const fg = M.getContrastText(bg);
+                        const w = Math.max(30, Math.min(48, Math.round(24 + (Number(b.pages) || 500) * 0.025)));
+                        return `
+                          <button type="button"
+                                  class="tijolao-spine-item"
+                                  style="background:${bg};color:${fg};width:${w}px"
+                                  data-tijolao-book="${b.id}"
+                                  title="${M.escapeHtml(b.title)} (${b.pages || '?'} págs.)">
+                            <span class="tijolao-spine-title">${M.escapeHtml(b.title)}</span>
+                            <span class="tijolao-spine-pages">${b.pages || '500+'}p</span>
+                          </button>
+                        `;
+                      }).join('')}
+                      <button type="button"
+                              class="tijolao-add-spine"
+                              data-slot-key="tijolao:add"
+                              data-slot-challenge="Estante dos Tijolões"
+                              data-slot-label="Adicionar Tijolão (+${p.extra.tijolaoPages} págs.)"
+                              data-slot-hint="Vincule um livro longo do acervo ou sorteie um tijolão no Pote"
+                              data-slot-raffle="${M.escapeHtml(JSON.stringify({ onlyTijolao: true }))}"
+                              title="Vincular tijolão ou sortear no Pote">
+                        ${icon('plus', 15)}
+                      </button>
+                    </div>
+                    <div class="tijolao-plank"></div>
                   </div>
                 `;
               } else if (p.id === 'world') {
                 const list = p.extra.conqueredCountries || [];
                 const milestones = p.extra.milestones || [];
-                previewHtml = `
-                  <div class="world-milestones-row" aria-label="Marcos de países">
+                bodyHtml = `
+                  <div class="progress-track" style="height:7px">
+                    <div class="progress-fill ${p.pct >= 100 ? 'green' : ''}" style="width:${p.pct}%"></div>
+                  </div>
+                  <div class="passport-stamps-row" aria-label="Selos de viagem">
                     ${milestones.map(ms => `
-                      <span class="world-milestone-pill ${p.current >= ms.count ? 'reached' : ''}">
-                        ${p.current >= ms.count ? icon('check', 10) : ''} ${M.escapeHtml(ms.label)}
-                      </span>
+                      <div class="passport-stamp ${p.current >= ms.count ? 'reached' : ''}" title="${ms.tag}: ${ms.count} países">
+                        <span class="stamp-num">${M.escapeHtml(ms.label)}</span>
+                        <span class="stamp-tag">${M.escapeHtml(ms.tag)}</span>
+                      </div>
                     `).join('')}
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -650,51 +892,23 @@ window.LibApp.ViewChallenges = (function () {
                     </button>
                   </div>
                 `;
-              } else if (p.id === 'rainbow') {
-                previewHtml = `
-                  <div class="da-rainbow-dots">
-                    ${p.extra.rainbowFamilies.map(f => `
-                      <span class="da-color-dot ${f.books.length > 0 ? 'done' : ''}" style="background:${f.swatch}" title="${f.label}: ${f.books.length} lido(s)"></span>
-                    `).join('')}
-                  </div>
-                `;
-              } else if (p.id === 'variedade') {
-                previewHtml = `
-                  <div class="da-mini-chips">
-                    ${p.extra.formatGroupsRead.map(fg => `<span class="da-mini-chip ${fg.done ? 'done' : ''}">${fg.label}</span>`).join('')}
-                    <span class="da-mini-chip ${p.extra.classicsCount > 0 ? 'done' : ''}">Clássicos (${p.extra.classicsCount})</span>
-                  </div>
-                `;
               }
 
               return `
-                <article class="da-challenge-card" data-open-preset="${p.id}">
-                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
-                    <div style="display:flex;align-items:center;gap:10px">
+                <article class="da-challenge-card vch-card vch-${p.id}" data-open-preset="${p.id}">
+                  <div class="vch-card-head">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0">
                       <span class="kpi-icon">${icon(p.iconName, 17)}</span>
-                      <div>
-                        <h3 class="ch-card-title" style="font-size:1.05rem;line-height:1.2">${M.escapeHtml(p.title)}</h3>
-                        <div class="ch-card-sub" style="font-size:0.76rem;margin-top:2px">${M.escapeHtml(p.subtitle)}</div>
+                      <div style="min-width:0">
+                        <h3 class="ch-card-title" style="font-size:1.08rem;line-height:1.2">${M.escapeHtml(p.title)}</h3>
+                        <div class="ch-card-sub" style="font-size:0.75rem;margin-top:2px">${M.escapeHtml(p.subtitle)}</div>
                       </div>
                     </div>
-                    <span class="tabular" style="font-family:var(--font-serif);font-size:1.15rem;font-weight:700;color:${p.pct >= 100 ? 'var(--success)' : 'var(--accent)'}">${p.pct}%</span>
+                    ${rightBadge}
                   </div>
 
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px">
-                      <span>Progresso</span>
-                      <span class="tabular"><strong>${p.current}</strong> / ${p.target} ${p.unit}</span>
-                    </div>
-                    <div class="progress-track">
-                      <div class="progress-fill ${p.pct >= 100 ? 'green' : ''}" style="width:${p.pct}%"></div>
-                    </div>
-                  </div>
-
-                  ${previewHtml}
-
-                  <div class="da-card-footer">
-                    <span class="ch-card-sub" style="font-size:0.75rem">${p.books.length} livro(s) contabilizado(s)</span>
-                    <span style="color:var(--accent);font-size:0.76rem;font-weight:700">Detalhes →</span>
+                  <div class="vch-card-body">
+                    ${bodyHtml}
                   </div>
                 </article>
               `;
@@ -903,9 +1117,39 @@ window.LibApp.ViewChallenges = (function () {
       });
     });
 
+    container.querySelectorAll('[data-slot-key]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        let raffleFilters = {};
+        if (btn.dataset.slotRaffle) {
+          try { raffleFilters = JSON.parse(btn.dataset.slotRaffle); } catch { /* ignore */ }
+        }
+        actions.openChallengeSlotPicker({
+          slotKey: btn.dataset.slotKey,
+          challengeTitle: btn.dataset.slotChallenge,
+          slotLabel: btn.dataset.slotLabel,
+          slotHint: btn.dataset.slotHint,
+          currentBookId: btn.dataset.slotBookId || '',
+          raffleFilters
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-tijolao-book]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        actions.openBookDetail(btn.dataset.tijolaoBook);
+      });
+    });
+
     container.querySelectorAll('[data-open-preset]').forEach(card => {
       card.addEventListener('click', e => {
-        if (e.target.closest('[data-az-mode]') || e.target.closest('[data-go-world-map]')) return;
+        if (
+          e.target.closest('[data-az-mode]') ||
+          e.target.closest('[data-go-world-map]') ||
+          e.target.closest('[data-slot-key]') ||
+          e.target.closest('[data-tijolao-book]')
+        ) return;
         actions.openPresetChallengeDetail(card.dataset.openPreset);
       });
     });

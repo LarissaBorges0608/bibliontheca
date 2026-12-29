@@ -777,6 +777,34 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    openChallengeSlotPicker(slotSpec) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalChallengeBank.renderSlotPicker(dialog, slotSpec, state, actions);
+      openModal();
+    },
+
+    setChallengeSlotBook(slotKey, bookId) {
+      const curSlotLinks = { ...((state.challenges && state.challenges.slotLinks) || {}) };
+      if (slotKey === 'tijolao:add') {
+        if (bookId) {
+          const curLinks = (state.challenges.presetLinks && state.challenges.presetLinks.tijolao) || [];
+          state.challenges = {
+            ...state.challenges,
+            presetLinks: { ...(state.challenges.presetLinks || {}), tijolao: [...new Set([...curLinks, bookId])] }
+          };
+        }
+      } else if (bookId) {
+        curSlotLinks[slotKey] = bookId;
+        state.challenges = { ...state.challenges, slotLinks: curSlotLinks };
+      } else {
+        delete curSlotLinks[slotKey];
+        state.challenges = { ...state.challenges, slotLinks: curSlotLinks };
+      }
+      Storage.saveChallenges(state.challenges);
+      renderActiveView();
+      showToast(bookId ? 'Livro vinculado ao desafio!' : 'Vínculo removido do slot.');
+    },
+
     openWorldMap() {
       state.activeTab = 'authors';
       renderActiveView();

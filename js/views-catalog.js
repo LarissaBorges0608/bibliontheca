@@ -135,8 +135,8 @@ window.LibApp.ViewCatalog = (function () {
             ${icon('upload', 15)} Importar
             <input type="file" id="inp-import-file" accept=".json,.csv" class="hidden" />
           </label>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-demo" title="Restaurar livros de demonstração">
-            ${icon('rotateCcw', 14)} Restaurar Demo
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-demo" title="Limpar todos os dados salvos neste navegador">
+            ${icon('trash', 14)} Limpar Acervo
           </button>
         </div>
       </div>
@@ -363,7 +363,7 @@ window.LibApp.ViewCatalog = (function () {
     });
 
     container.querySelector('#btn-reset-demo').addEventListener('click', () => {
-      if (window.confirm('Restaurar os 16 livros fictícios de demonstração? Isso substituirá os dados atuais salvos localmente.')) {
+      if (window.confirm('Deseja apagar todos os livros, autores, metas e clubes salvos neste navegador e começar do zero?')) {
         actions.resetDemoData();
       }
     });

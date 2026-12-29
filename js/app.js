@@ -822,7 +822,7 @@ window.LibApp.App = (function () {
     },
 
     resetDemoData() {
-      const reset = Storage.resetToMockData();
+      const reset = Storage.clearAllData();
       state.books = reset.books;
       state.seriesMeta = reset.seriesMeta;
       state.collections = reset.collections;
@@ -832,7 +832,7 @@ window.LibApp.App = (function () {
       state.challenges = reset.challenges;
       state.readingPartners = reset.readingPartners;
       renderActiveView();
-      showToast('Dados de demonstração restaurados!');
+      showToast('Acervo limpo! Sua biblioteca está pronta para começar.');
     },
 
     showToast

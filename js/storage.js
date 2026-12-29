@@ -1,5 +1,5 @@
 /* ============================================================
-   BIBLIOTHECA — Camada de Persistência (LocalStorage Repository v2)
+   BIBLIOTHECA — Camada de Persistência (LocalStorage Repository — Início Limpo)
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
@@ -14,7 +14,7 @@ window.LibApp.Storage = (function () {
     GOALS: 'bibliotheca_v4_goals',
     CHALLENGES: 'bibliotheca_v4_challenges',
     PARTNERS: 'bibliotheca_v5_reading_partners',
-    MIGRATED_V2: 'bibliotheca_v2_seeded'
+    CLEAN_SLATE_DONE: 'bibliotheca_clean_slate_v1'
   };
 
   const DEFAULT_PREFS = {
@@ -23,68 +23,64 @@ window.LibApp.Storage = (function () {
     realSpineProportion: true, // Proporção real por quantidade de páginas
     shelfSort: 'rainbow',      // 'rainbow' | 'author' | 'title' | 'genre' | 'series' | 'pages' | 'manual'
     shelfFormatFilter: 'all',  // 'all' | 'physical' | 'digital' | 'audio'
-    shelfOnlyFavorites: false, // Filtro independente de Favoritados na estante
+    shelfOnlyFavorites: false,
     catalogViewMode: 'table',  // 'table' | 'grid'
     staleMonths: 12,           // 6 | 12 | 24
-    mapColors: {}              // { read, unread, neutral }
+    mapColors: {}
   };
 
-  function seedFreshBooks() {
-    const seeded = window.LibApp.MockData.map((b, idx) =>
-      window.LibApp.Models.normalizeBook({ ...b, manualOrder: idx })
-    );
-    saveBooks(seeded);
-    localStorage.setItem(KEYS.MIGRATED_V2, '1');
-    return seeded;
+  // Migração única: remove automaticamente os dados de demonstração antigos que ficaram salvos no navegador
+  function ensureCleanSlateOnce() {
+    try {
+      if (localStorage.getItem(KEYS.CLEAN_SLATE_DONE)) return;
+      [
+        KEYS.BOOKS,
+        KEYS.SERIES_META,
+        KEYS.COLLECTIONS,
+        KEYS.UPCOMING,
+        KEYS.AUTHORS_META,
+        KEYS.GOALS,
+        KEYS.CHALLENGES,
+        KEYS.PARTNERS,
+        'bibliotheca_v2_seeded'
+      ].forEach(k => localStorage.removeItem(k));
+      localStorage.setItem(KEYS.CLEAN_SLATE_DONE, '1');
+    } catch (err) {
+      console.warn('Aviso ao limpar dados de teste:', err);
+    }
+  }
+
+  function defaultChallengesState() {
+    return JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || {
+      presetLinks: {},
+      presetConfig: {
+        azMode: 'title',
+        worldTarget: 10,
+        desencalhaTarget: 5,
+        sagasTarget: 3,
+        tijolaoPages: 500,
+        tijolaoTarget: 3,
+        nacionaisTarget: 5
+      },
+      custom: []
+    }));
   }
 
   function loadBooks() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.BOOKS);
-      if (!raw) return seedFreshBooks();
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) throw new Error('Invalid books array');
-
-      // Gentle v2 enrichment for existing mock books if user hasn't migrated yet
-      let books = parsed.map((b, idx) =>
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map((b, idx) =>
         window.LibApp.Models.normalizeBook({
           ...b,
           manualOrder: typeof b.manualOrder === 'number' ? b.manualOrder : idx
         })
       );
-
-      if (!localStorage.getItem(KEYS.MIGRATED_V2)) {
-        const mockById = new Map(window.LibApp.MockData.map(m => [m.id, m]));
-        books = books.map(b => {
-          const mock = mockById.get(b.id);
-          if (!mock) return b;
-          return window.LibApp.Models.normalizeBook({
-            ...mock,
-            ...b,
-            acquisitionSource: b.acquisitionSource || mock.acquisitionSource,
-            giftFrom: b.giftFrom || mock.giftFrom || '',
-            universe: b.universe || mock.universe || '',
-            collections: (b.collections && b.collections.length > 0) ? b.collections : (mock.collections || []),
-            forDeclutter: b.forDeclutter || mock.forDeclutter || false,
-            declutterType: b.declutterType || mock.declutterType || 'sale',
-            declutterPrice: b.declutterPrice ?? mock.declutterPrice ?? null,
-            declutterReservedTrade: b.declutterReservedTrade || mock.declutterReservedTrade || false
-          });
-        });
-        // Add new showcase mock entries (novela 0.5 and former books) if absent
-        ['bk_07b', 'bk_17', 'bk_18'].forEach(id => {
-          if (!books.some(b => b.id === id) && mockById.has(id)) {
-            books.push(window.LibApp.Models.normalizeBook({ ...mockById.get(id), manualOrder: books.length }));
-          }
-        });
-        saveBooks(books);
-        localStorage.setItem(KEYS.MIGRATED_V2, '1');
-      }
-
-      return books;
-    } catch (err) {
-      console.warn('Erro ao ler acervo do localStorage, carregando dados iniciais:', err);
-      return seedFreshBooks();
+    } catch {
+      return [];
     }
   }
 
@@ -118,16 +114,12 @@ window.LibApp.Storage = (function () {
   }
 
   function loadSeriesMeta() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.SERIES_META);
-      if (!raw) {
-        const seeded = { ...(window.LibApp.MockSeriesMeta || {}) };
-        saveSeriesMeta(seeded);
-        return seeded;
-      }
-      return JSON.parse(raw) || {};
+      return raw ? (JSON.parse(raw) || {}) : {};
     } catch {
-      return { ...(window.LibApp.MockSeriesMeta || {}) };
+      return {};
     }
   }
 
@@ -141,17 +133,13 @@ window.LibApp.Storage = (function () {
   }
 
   function loadCollections() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.COLLECTIONS);
-      if (!raw) {
-        const seeded = [...(window.LibApp.MockCollections || [])];
-        saveCollections(seeded);
-        return seeded;
-      }
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [...(window.LibApp.MockCollections || [])];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [...(window.LibApp.MockCollections || [])];
+      return [];
     }
   }
 
@@ -165,17 +153,13 @@ window.LibApp.Storage = (function () {
   }
 
   function loadUpcoming() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.UPCOMING);
-      if (!raw) {
-        const seeded = [...(window.LibApp.MockUpcomingReleases || [])];
-        saveUpcoming(seeded);
-        return seeded;
-      }
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [...(window.LibApp.MockUpcomingReleases || [])];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [...(window.LibApp.MockUpcomingReleases || [])];
+      return [];
     }
   }
 
@@ -189,16 +173,12 @@ window.LibApp.Storage = (function () {
   }
 
   function loadAuthorsMeta() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.AUTHORS_META);
-      if (!raw) {
-        const seeded = { ...(window.LibApp.MockAuthorsMeta || {}) };
-        saveAuthorsMeta(seeded);
-        return seeded;
-      }
-      return JSON.parse(raw) || {};
+      return raw ? (JSON.parse(raw) || {}) : {};
     } catch {
-      return { ...(window.LibApp.MockAuthorsMeta || {}) };
+      return {};
     }
   }
 
@@ -212,17 +192,13 @@ window.LibApp.Storage = (function () {
   }
 
   function loadGoals() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.GOALS);
-      if (!raw) {
-        const seeded = [...(window.LibApp.MockGoals || [])];
-        saveGoals(seeded);
-        return seeded;
-      }
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [...(window.LibApp.MockGoals || [])];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [...(window.LibApp.MockGoals || [])];
+      return [];
     }
   }
 
@@ -236,21 +212,18 @@ window.LibApp.Storage = (function () {
   }
 
   function loadChallenges() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.CHALLENGES);
-      if (!raw) {
-        const seeded = JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || { presetLinks: {}, custom: [] }));
-        saveChallenges(seeded);
-        return seeded;
-      }
+      if (!raw) return defaultChallengesState();
       const parsed = JSON.parse(raw);
       return {
         presetLinks: (parsed && parsed.presetLinks) || {},
-        presetConfig: (parsed && parsed.presetConfig) || {},
+        presetConfig: { ...defaultChallengesState().presetConfig, ...((parsed && parsed.presetConfig) || {}) },
         custom: Array.isArray(parsed && parsed.custom) ? parsed.custom : []
       };
     } catch {
-      return JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || { presetLinks: {}, presetConfig: {}, custom: [] }));
+      return defaultChallengesState();
     }
   }
 
@@ -264,18 +237,15 @@ window.LibApp.Storage = (function () {
   }
 
   function loadReadingPartners() {
+    ensureCleanSlateOnce();
     try {
       const raw = localStorage.getItem(KEYS.PARTNERS);
-      if (!raw) {
-        const seeded = (window.LibApp.MockReadingPartners || []).map(window.LibApp.Models.normalizePartnerEntry);
-        saveReadingPartners(seeded);
-        return seeded;
-      }
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) throw new Error('Invalid partners');
+      if (!Array.isArray(parsed)) return [];
       return parsed.map(window.LibApp.Models.normalizePartnerEntry).filter(p => p.name);
     } catch {
-      return (window.LibApp.MockReadingPartners || []).map(window.LibApp.Models.normalizePartnerEntry);
+      return [];
     }
   }
 
@@ -288,23 +258,26 @@ window.LibApp.Storage = (function () {
     }
   }
 
-  function resetToMockData() {
-    const books = seedFreshBooks();
-    const seriesMeta = { ...(window.LibApp.MockSeriesMeta || {}) };
-    const collections = [...(window.LibApp.MockCollections || [])];
-    const upcoming = [...(window.LibApp.MockUpcomingReleases || [])];
-    const authorsMeta = { ...(window.LibApp.MockAuthorsMeta || {}) };
-    const goals = [...(window.LibApp.MockGoals || [])];
-    const challenges = JSON.parse(JSON.stringify(window.LibApp.MockChallengesState || { presetLinks: {}, presetConfig: {}, custom: [] }));
-    const readingPartners = [...(window.LibApp.MockReadingPartners || [])];
-    saveSeriesMeta(seriesMeta);
-    saveCollections(collections);
-    saveUpcoming(upcoming);
-    saveAuthorsMeta(authorsMeta);
-    saveGoals(goals);
-    saveChallenges(challenges);
-    saveReadingPartners(readingPartners);
-    return { books, seriesMeta, collections, upcoming, authorsMeta, goals, challenges, readingPartners };
+  function clearAllData() {
+    const empty = {
+      books: [],
+      seriesMeta: {},
+      collections: [],
+      upcoming: [],
+      authorsMeta: {},
+      goals: [],
+      challenges: defaultChallengesState(),
+      readingPartners: []
+    };
+    saveBooks(empty.books);
+    saveSeriesMeta(empty.seriesMeta);
+    saveCollections(empty.collections);
+    saveUpcoming(empty.upcoming);
+    saveAuthorsMeta(empty.authorsMeta);
+    saveGoals(empty.goals);
+    saveChallenges(empty.challenges);
+    saveReadingPartners(empty.readingPartners);
+    return empty;
   }
 
   return {
@@ -328,6 +301,7 @@ window.LibApp.Storage = (function () {
     saveChallenges,
     loadReadingPartners,
     saveReadingPartners,
-    resetToMockData
+    clearAllData,
+    resetToMockData: clearAllData
   };
 })();

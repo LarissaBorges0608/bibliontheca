@@ -79,6 +79,29 @@
 
 ---
 
+## Como Conectar o App Estante ao Bibliontheca
+
+Você pode sincronizar suas leituras concluídas do [**Estante**](https://github.com/LarissaBorges0608/Estante) com o **Bibliontheca** de forma **100% automática** (enviando nota, data de conclusão, formato, capa, narrador e resenha assim que um livro é marcado como **Lido**):
+
+### Passo a passo (Sincronização Automática)
+1. **Entre na sua conta no Bibliontheca:** abra o menu lateral → **Conta & Backup** → faça login com e-mail e senha na seção **Conta na Nuvem (Supabase)**.
+2. **Gere seu Token Pessoal:** ainda em **Conta & Backup**, role até o card **Sincronização com o App Estante** e clique em **Gerar Token Pessoal**.
+3. **Copie o Token:** clique em **Copiar Token** (o código começa com `est_...` e é exibido completo apenas uma vez por segurança).
+4. **Instale ou abra o seu Estante conectado:**
+   - **Android:** baixe [`Estante.apk`](https://github.com/LarissaBorges0608/Estante/releases/latest/download/Estante.apk) *(se já tinha o Estante oficial instalado, faça antes **Configurações → Backup JSON → Exportar**, desinstale o antigo, instale este APK e restaure o JSON)*.
+   - **Web / iPhone:** acesse [larissaborges0608.github.io/Estante](https://larissaborges0608.github.io/Estante/).
+5. **Cole o Token no Estante:** abra **Configurações** → card **Sincronizar com Bibliontheca** → cole o token (`est_...`) no campo indicado *(a URL do webhook já vem preenchida automaticamente)* e toque em **Salvar conexão**.
+6. **Envie seus livros já lidos (opcional):** toque em **Sincronizar lidos agora** para enviar imediatamente os livros concluídos anteriormente.
+
+> **Pronto!** A partir daí, sempre que você marcar um livro como **Lido** (ou atualizar nota, data, capa ou resenha) no Estante, ele aparecerá automaticamente no **Bibliontheca**.
+
+### Alternativa (Importação Manual via JSON)
+Se estiver usando o Estante oficial sem o fork:
+1. No **Estante**, vá em **Configurações → Backup JSON → Exportar**.
+2. No **Bibliontheca**, abra **Conta & Backup → Importar Backup (.json) do Estante**, selecione o arquivo e escolha **Mesclar nota, status e capa** para atualizar sem duplicar.
+
+---
+
 ## Integração & Créditos
 
 - **Estante** — Organizador de biblioteca pessoal criado por **José Carlos** ([`jCarlos-netdev/Estante`](https://github.com/jCarlos-netdev/Estante)), distribuído sob a **Licença MIT** (`Copyright (c) 2026 José Carlos`). O Bibliontheca oferece suporte ao formato de backup JSON do Estante e sincronização automática de livros concluídos. Veja a licença completa em [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

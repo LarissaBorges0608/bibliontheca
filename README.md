@@ -28,7 +28,18 @@
 
 ---
 
-## Prévias do Aplicativo
+## Demonstração & Prévias do Aplicativo
+
+<p align="center">
+  <img src="docs/screenshots/demo.gif" alt="Demonstração animada do Bibliontheca — Estante Física, Modo Kindle, O Pote das Leituras, Sorteio de Desafios, Bingo 5x5, Mapa-Múndi e Estatísticas" width="100%" />
+  <br />
+  <sub><strong>Tour animado:</strong> Estante Física • Acervo Digital (Kindle & Vinil) • Livros Lidos • <strong>O Pote das Leituras</strong> (animação completa) • <strong>Desafios & Metas</strong> • <strong>Sorteador de Desafios</strong> • <strong>Bingo Literário 5×5</strong> • Mapa-Múndi • Estatísticas.</sub>
+</p>
+
+<details>
+<summary><strong>Ver todas as capturas em alta resolução</strong></summary>
+
+<br />
 
 <p align="center">
   <img src="docs/screenshots/estante-fisica.png" alt="Estante Física Visual — Bibliontheca" width="100%" />
@@ -51,6 +62,8 @@
   <br />
   <sub><strong>Estatísticas & Paleta da Estante</strong> — análise separada ou combinada entre Físicos e Digitais, distribuição de gêneros, formatos e cores.</sub>
 </p>
+
+</details>
 
 ---
 

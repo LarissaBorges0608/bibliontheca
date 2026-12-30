@@ -653,7 +653,7 @@ window.LibApp.Models = (function () {
         const siblings = seriesMap.get(key) || [];
         const missingOrUnreadVols = [];
 
-        const maxPrev = isMainIntegerVol ? vol - 1 : Math.floor(vol);
+        const maxPrev = Math.min(200, isMainIntegerVol ? vol - 1 : Math.floor(vol));
         for (let prevVol = 1; prevVol <= maxPrev; prevVol++) {
           const prevBook = siblings.find(s => Number(s.volumeNumber) === prevVol);
           if (!prevBook || prevBook.status !== 'read') {
@@ -753,27 +753,48 @@ window.LibApp.Models = (function () {
       return Number(book.volumeNumber) || 999;
     }
 
+    // Pré-indexa seriesMeta por chave canônica em O(M) em vez de varrer para cada saga
+    const metaByCanon = new Map();
+    Object.entries(metaMap).forEach(([rawKey, rawMeta]) => {
+      if (!rawMeta || typeof rawMeta !== 'object') return;
+      const ck = normalizeSeriesKey(rawKey);
+      if (!ck) return;
+      if (!metaByCanon.has(ck)) metaByCanon.set(ck, { ...rawMeta });
+      else metaByCanon.set(ck, { ...metaByCanon.get(ck), ...rawMeta });
+    });
+
     const result = [];
     map.forEach(entry => {
-      const meta = { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false, ...getSeriesMetaForKey(metaMap, entry.key) };
+      const meta = { releaseStatus: 'completed', nextVolumeYear: '', abandoned: false, ...(metaByCanon.get(entry.key) || {}) };
       if (meta.displayName) entry.name = cleanSeriesDisplayName(meta.displayName);
       if (meta.type && meta.type !== 'standalone') entry.type = meta.type;
       if (meta.universe !== undefined && meta.universe !== '') entry.universe = meta.universe;
 
-      const mainVols = entry.books.filter(b => Number.isInteger(Number(b.volumeNumber)) && Number(b.volumeNumber) >= 1);
+      const mainVols = entry.books.filter(b => {
+        const v = Number(b.volumeNumber);
+        return Number.isInteger(v) && v >= 1 && v <= 200;
+      });
       const maxMainVol = mainVols.reduce((acc, b) => Math.max(acc, Number(b.volumeNumber) || 0), 0);
       const typeDefault = (SERIES_TYPES.find(t => t.id === entry.type) || {}).defaultTotal || 0;
-      const metaTotal = meta.totalVolumes !== undefined && meta.totalVolumes !== null && Number(meta.totalVolumes) > 0
+      const metaTotalRaw = meta.totalVolumes !== undefined && meta.totalVolumes !== null && Number(meta.totalVolumes) > 0
         ? Number(meta.totalVolumes)
         : 0;
-      const expectedTotal = metaTotal > 0
-        ? Math.max(metaTotal, maxMainVol)
-        : Math.max(entry.totalVolumes || 0, typeDefault, maxMainVol);
+      const metaTotal = metaTotalRaw <= 200 ? metaTotalRaw : 0;
+      const entryTotalRaw = Number(entry.totalVolumes) || 0;
+      const entryTotal = entryTotalRaw <= 200 ? entryTotalRaw : 0;
+      const expectedTotal = Math.min(
+        200,
+        metaTotal > 0
+          ? Math.max(metaTotal, maxMainVol)
+          : Math.max(entryTotal, typeDefault, maxMainVol, entry.books.length)
+      );
 
       // Build combined slots: existing books (including decimal extras like 0.5 / 1.5) + missing integer main volumes
       const slots = [];
+      const existingMainVolSet = new Set();
       entry.books.forEach(b => {
         const vol = b.volumeNumber !== null && b.volumeNumber !== undefined ? Number(b.volumeNumber) : null;
+        if (vol !== null && Number.isInteger(vol) && vol >= 1) existingMainVolSet.add(vol);
         const isExtra = Boolean(b.isSeriesExtra) || (vol !== null && !Number.isInteger(vol));
         slots.push({
           volume: vol,
@@ -786,8 +807,7 @@ window.LibApp.Models = (function () {
       });
 
       for (let v = 1; v <= expectedTotal; v++) {
-        const hasMain = entry.books.some(b => Number(b.volumeNumber) === v);
-        if (!hasMain) {
+        if (!existingMainVolSet.has(v)) {
           slots.push({
             volume: v,
             orderVal: v,

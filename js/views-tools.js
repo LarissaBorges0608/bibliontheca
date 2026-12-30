@@ -42,6 +42,7 @@ window.LibApp.ViewTools = (function () {
   let seriesReadingModeFilter = 'all'; // 'all' | 'individual' | 'shared'
   let seriesPartnerFilter = 'all';
   let seriesStatusFilter = 'all'; // 'all' | 'active' | 'abandoned'
+  let seriesVisibleLimit = 24;
 
   function setSeriesSubTab(tab) {
     seriesSubTab = (tab && tab !== 'universes') ? tab : 'series';
@@ -1122,6 +1123,7 @@ window.LibApp.ViewTools = (function () {
     if (serSearchInp) {
       serSearchInp.addEventListener('input', () => {
         seriesQuery = serSearchInp.value;
+        seriesVisibleLimit = 24;
         const pos = serSearchInp.selectionStart || seriesQuery.length;
         renderSeries(container, state, actions);
         const ref = container.querySelector('#series-search-input');
@@ -1130,7 +1132,7 @@ window.LibApp.ViewTools = (function () {
     }
     const serBindSel = (id, setter) => {
       const el = container.querySelector(id);
-      if (el) el.addEventListener('change', () => { setter(el.value); renderSeries(container, state, actions); });
+      if (el) el.addEventListener('change', () => { seriesVisibleLimit = 24; setter(el.value); renderSeries(container, state, actions); });
     };
     serBindSel('#series-sort-select', v => { seriesSort = v; });
     serBindSel('#flt-series-author', v => { seriesAuthorFilter = v; });
@@ -1152,6 +1154,22 @@ window.LibApp.ViewTools = (function () {
         seriesReleaseFilter = 'all';
         seriesProgressFilter = 'all';
         seriesSort = 'name';
+        seriesVisibleLimit = 24;
+        renderSeries(container, state, actions);
+      });
+    }
+
+    const loadMoreBtn = container.querySelector('#btn-series-load-more');
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener('click', () => {
+        seriesVisibleLimit += 24;
+        renderSeries(container, state, actions);
+      });
+    }
+    const showAllBtn = container.querySelector('#btn-series-show-all');
+    if (showAllBtn) {
+      showAllBtn.addEventListener('click', () => {
+        seriesVisibleLimit = Math.max(groups.length, 9999);
         renderSeries(container, state, actions);
       });
     }
@@ -1563,13 +1581,58 @@ window.LibApp.ViewTools = (function () {
       });
     });
 
+    function populateSlotLinkSelect(sel) {
+      if (!sel || sel.dataset.populated === '1') return;
+      sel.dataset.populated = '1';
+      const [sKey] = (sel.dataset.linkBookToSlot || '').split('||');
+      const sagaAuthorNorm = (sel.dataset.sagaAuthor || '').trim().toLowerCase();
+      const linkableBooks = state.books
+        .filter(b => !M.isFormer(b) && M.normalizeSeriesKey(b.seriesName) !== sKey)
+        .sort((a, b) => {
+          const aSame = sagaAuthorNorm && (a.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
+          const bSame = sagaAuthorNorm && (b.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
+          if (aSame !== bSame) return aSame - bSame;
+          const aFree = !a.seriesName ? 0 : 1;
+          const bFree = !b.seriesName ? 0 : 1;
+          if (aFree !== bFree) return aFree - bFree;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
+      const frag = document.createDocumentFragment();
+      linkableBooks.forEach(lb => {
+        const opt = document.createElement('option');
+        opt.value = lb.id;
+        opt.textContent = `${lb.title}${lb.author ? ` — ${lb.author}` : ''}`;
+        frag.appendChild(opt);
+      });
+      sel.appendChild(frag);
+    }
+
     container.querySelectorAll('[data-link-book-to-slot]').forEach(sel => {
       sel.addEventListener('click', e => e.stopPropagation());
+      sel.addEventListener('mousedown', () => populateSlotLinkSelect(sel));
+      sel.addEventListener('focus', () => populateSlotLinkSelect(sel));
       sel.addEventListener('change', () => {
         if (!sel.value) return;
         const [sKey, volRaw] = sel.dataset.linkBookToSlot.split('||');
         actions.linkExistingBookToSeries(sel.value, sKey, Number(volRaw));
       });
+    });
+  }
+
+  function getSlotsForOrderMode(group, orderMode) {
+    if (orderMode !== 'publication') return group.slots;
+    return [...group.slots].sort((a, b) => {
+      const valA = a.book
+        ? ((a.book.publicationOrder !== null && a.book.publicationOrder !== undefined && a.book.publicationOrder !== '')
+            ? Number(a.book.publicationOrder)
+            : (Number(a.book.year) || Number(a.book.volumeNumber) || 999))
+        : (a.volume || 999);
+      const valB = b.book
+        ? ((b.book.publicationOrder !== null && b.book.publicationOrder !== undefined && b.book.publicationOrder !== '')
+            ? Number(b.book.publicationOrder)
+            : (Number(b.book.year) || Number(b.book.volumeNumber) || 999))
+        : (b.volume || 999);
+      return valA - valB || (a.volume || 999) - (b.volume || 999);
     });
   }
 
@@ -1584,33 +1647,27 @@ window.LibApp.ViewTools = (function () {
       `;
     }
 
+    const visibleGroups = baseGroups.slice(0, seriesVisibleLimit);
+    const hasMore = baseGroups.length > visibleGroups.length;
+    const totalNonFormerBooks = state.books.filter(b => !M.isFormer(b)).length;
+
     return `
       <div class="series-list">
-        ${baseGroups.map(base => {
+        ${visibleGroups.map(base => {
           const orderMode = seriesOrderMap[base.key] || 'reading';
-          const g = M.groupSeries(state.books, state.seriesMeta, orderMode).find(x => x.key === base.key) || base;
+          const slots = getSlotsForOrderMode(base, orderMode);
+          const g = slots === base.slots ? base : { ...base, slots };
           const typeLabel = (M.SERIES_TYPES.find(t => t.id === g.type) || { label: 'Série' }).label;
           const relMeta = M.getSeriesReleaseMeta(g.releaseStatus);
           const smeta = M.getSeriesMetaForKey(state.seriesMeta, g.key);
-          const otherSagas = (allRawGroups || baseGroups).filter(o => o.key !== g.key);
+          const isEditingMeta = editingSeriesMetaKey === g.key;
+          const otherSagas = isEditingMeta ? (allRawGroups || baseGroups).filter(o => o.key !== g.key) : [];
           const seriesReadingMode = smeta.readingMode || (g.books.some(b => b.readingMode === 'shared') ? 'shared' : 'individual');
           const seriesPartners = smeta.readingPartners && smeta.readingPartners.length > 0
             ? smeta.readingPartners
             : [...new Set(g.books.flatMap(b => b.readingPartners || []))];
           const seriesSharedBadge = M.formatReadingBadgeText(seriesReadingMode, seriesPartners, g.readCount > 0);
-          const isEditingMeta = editingSeriesMetaKey === g.key;
-          const sagaAuthorNorm = (g.author || '').trim().toLowerCase();
-          const linkableBooks = state.books
-            .filter(b => !M.isFormer(b) && M.normalizeSeriesKey(b.seriesName) !== g.key)
-            .sort((a, b) => {
-              const aSame = sagaAuthorNorm && (a.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
-              const bSame = sagaAuthorNorm && (b.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
-              if (aSame !== bSame) return aSame - bSame;
-              const aFree = !a.seriesName ? 0 : 1;
-              const bFree = !b.seriesName ? 0 : 1;
-              if (aFree !== bFree) return aFree - bFree;
-              return (a.title || '').localeCompare(b.title || '', 'pt-BR');
-            });
+          const hasAnyLinkable = totalNonFormerBooks > g.books.length;
 
           return `
             <article class="series-card ${g.abandoned ? 'series-card-abandoned' : ''}">
@@ -1816,10 +1873,9 @@ window.LibApp.ViewTools = (function () {
                           <button type="button" class="btn btn-secondary btn-xs">
                             ${icon('plus', 12)} Cadastrar Vol. ${slot.volume}
                           </button>
-                          ${linkableBooks.length > 0 ? `
-                            <select class="form-select series-slot-link-select" data-link-book-to-slot="${M.escapeHtml(g.key)}||${slot.volume}" aria-label="Vincular livro já cadastrado como Vol. ${slot.volume}">
+                          ${hasAnyLinkable ? `
+                            <select class="form-select series-slot-link-select" data-link-book-to-slot="${M.escapeHtml(g.key)}||${slot.volume}" data-saga-author="${M.escapeHtml(g.author || '')}" aria-label="Vincular livro já cadastrado como Vol. ${slot.volume}">
                               <option value="">Vincular livro existente...</option>
-                              ${linkableBooks.map(lb => `<option value="${lb.id}">${M.escapeHtml(lb.title)}${lb.author ? ` — ${M.escapeHtml(lb.author)}` : ''}</option>`).join('')}
                             </select>
                           ` : ''}
                         </div>
@@ -1884,6 +1940,16 @@ window.LibApp.ViewTools = (function () {
           `;
         }).join('')}
       </div>
+      ${hasMore ? `
+        <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" id="btn-series-load-more">
+            Mostrar mais sagas (exibindo ${visibleGroups.length} de ${baseGroups.length})
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-series-show-all">
+            Mostrar todas (${baseGroups.length})
+          </button>
+        </div>
+      ` : ''}
     `;
   }
 

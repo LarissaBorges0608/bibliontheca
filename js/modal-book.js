@@ -835,6 +835,7 @@ window.LibApp.ModalBook = (function () {
     // ---- Duplicate Check (Live) ----
     const titleInp = dialogEl.querySelector('#f-title');
     const dupBox = dialogEl.querySelector('#duplicate-alert-box');
+    const dismissedDuplicateIds = new Set();
 
     function updateDuplicateAlert() {
       const matches = M.findPotentialDuplicates(titleInp.value, allBooks, isEdit ? data.id : null);
@@ -843,11 +844,38 @@ window.LibApp.ModalBook = (function () {
         dupBox.innerHTML = '';
         return;
       }
-      const match = matches[0];
+
+      const activeMatches = matches.filter(m => !dismissedDuplicateIds.has(m.id));
+      if (activeMatches.length === 0) {
+        const firstDismissed = matches[0];
+        dupBox.classList.remove('hidden');
+        dupBox.innerHTML = `
+          <div id="duplicate-confirmed-different" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 11px;border-radius:8px;background:var(--accent-soft);border:1px solid rgba(197,160,89,0.35);font-size:0.78rem;color:var(--text-secondary)">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span style="color:var(--accent);display:inline-flex">${icon('checkCircle', 14)}</span>
+              Confirmado como livro diferente de <strong>"${M.escapeHtml(firstDismissed.title)}"</strong>${firstDismissed.seriesName ? ` (${M.escapeHtml(firstDismissed.seriesName)})` : ''}.
+            </span>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-restore-duplicate-alert" style="font-size:0.74rem">
+              Desfazer
+            </button>
+          </div>
+        `;
+        const restoreBtn = dupBox.querySelector('#btn-restore-duplicate-alert');
+        if (restoreBtn) {
+          restoreBtn.addEventListener('click', () => {
+            matches.forEach(m => dismissedDuplicateIds.delete(m.id));
+            updateDuplicateAlert();
+          });
+        }
+        return;
+      }
+
+      const match = activeMatches[0];
       const existingFormatsText = (match.formats || []).map(f => M.getFormatMeta(f).label).join(', ');
       const spaceLabel = M.isPhysicalBook(match) && M.isDigitalAudioBook(match)
         ? 'na Estante Física e no Acervo Digital'
         : (M.isPhysicalBook(match) ? 'na Estante Física' : (M.isDigitalAudioBook(match) ? 'no Acervo Digital' : 'na biblioteca'));
+      const sagaText = match.seriesName ? ` • Saga: <strong>${M.escapeHtml(match.seriesName)}</strong>` : '';
       const locText = match.location ? ` (${M.escapeHtml(match.location)})` : '';
       const checkedNow = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
       const newOnes = checkedNow.filter(f => !(match.formats || []).includes(f));
@@ -863,7 +891,7 @@ window.LibApp.ModalBook = (function () {
             <div style="flex:1">
               <div style="font-weight:700;font-size:0.86rem">Livro já cadastrado</div>
               <p style="margin:3px 0 8px;font-size:0.82rem;color:var(--text-secondary)">
-                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong> (${M.escapeHtml(match.author)}) ${spaceLabel} em
+                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong> (${M.escapeHtml(match.author)}${sagaText}) ${spaceLabel} em
                 <strong>${M.escapeHtml(existingFormatsText)}</strong>${locText}.
                 Deseja vincular <strong>${M.escapeHtml(newLabel)}</strong> ao mesmo registro?
               </p>
@@ -873,6 +901,9 @@ window.LibApp.ModalBook = (function () {
                 </button>
                 <button type="button" class="btn btn-secondary btn-xs" id="btn-open-duplicate" data-match-id="${match.id}">
                   Abrir ficha existente
+                </button>
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-dismiss-duplicate" data-match-id="${match.id}" title="Confirmar que são livros diferentes e continuar cadastro">
+                  ${icon('check', 13)} São livros diferentes
                 </button>
               </div>
             </div>
@@ -891,6 +922,11 @@ window.LibApp.ModalBook = (function () {
 
       dupBox.querySelector('#btn-open-duplicate').addEventListener('click', () => {
         actions.openBookDetail(match.id);
+      });
+
+      dupBox.querySelector('#btn-dismiss-duplicate').addEventListener('click', () => {
+        dismissedDuplicateIds.add(match.id);
+        updateDuplicateAlert();
       });
     }
 

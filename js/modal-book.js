@@ -671,7 +671,7 @@ window.LibApp.ModalBook = (function () {
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-name">
                 <label class="form-label" for="f-seriesName">Nome da saga</label>
-                <input class="form-input" id="f-seriesName" name="seriesName" list="dl-series" placeholder="Ex.: As Crônicas de Nárnia" value="${M.escapeHtml(data.seriesName)}" />
+                <input class="form-input" id="f-seriesName" name="seriesName" list="dl-series" placeholder="Ex.: As Crônicas de Nárnia" value="${M.escapeHtml(data.seriesName)}" autocomplete="off" />
                 <datalist id="dl-series">${existingSeries.map(s => `<option value="${M.escapeHtml(s)}"></option>`).join('')}</datalist>
               </div>
               <div class="form-group ${data.seriesType === 'standalone' ? 'hidden' : ''}" id="group-series-vol">
@@ -682,6 +682,7 @@ window.LibApp.ModalBook = (function () {
                 </div>
               </div>
             </div>
+            <div id="series-autofill-note" class="table-meta hidden" style="margin-top:8px;color:var(--accent)"></div>
           </div>
 
           <!-- 3. Capa, Lombada & Avaliação -->
@@ -926,9 +927,13 @@ window.LibApp.ModalBook = (function () {
       if (!dupBox.classList.contains('hidden')) updateDuplicateAlert();
     }
 
+    let userTouchedFormats = false;
     titleInp.addEventListener('input', updateDuplicateAlert);
     dialogEl.querySelectorAll('input[name="formats"]').forEach(cb => {
-      cb.addEventListener('change', syncFormatDependentFields);
+      cb.addEventListener('change', () => {
+        userTouchedFormats = true;
+        syncFormatDependentFields();
+      });
     });
 
     // ---- Dynamic Author Combobox (busca + lista de autores cadastrados + cadastrar novo na hora) ----
@@ -1194,22 +1199,210 @@ window.LibApp.ModalBook = (function () {
     // ---- Acquisition Source -> Gift ----
     acqSel.addEventListener('change', syncAcqConditionalFields);
 
-    // ---- Conditional series fields ----
+    // ---- Conditional series fields + Auto-preenchimento a partir do 1º livro da saga ----
     const seriesTypeSel = dialogEl.querySelector('#f-seriesType');
+    const seriesNameInp = dialogEl.querySelector('#f-seriesName');
+    const seriesVolInp = dialogEl.querySelector('#f-volumeNumber');
+    const seriesTotalInp = dialogEl.querySelector('#f-seriesTotalVolumes');
+    const seriesAutofillNote = dialogEl.querySelector('#series-autofill-note');
+    const publisherInp = dialogEl.querySelector('#f-publisher');
+    const languageInp = dialogEl.querySelector('#f-language');
+    const countryInp = dialogEl.querySelector('#f-country');
+    const audioNarratorInp = dialogEl.querySelector('#f-audioNarrator');
+    const audioPlatformInp = dialogEl.querySelector('#f-audioPlatform');
+    const borrowedFromInp = dialogEl.querySelector('#f-borrowedFrom');
     const seriesGroupIds = ['#group-series-name', '#group-series-vol'];
+
+    let lastAutofilledSeriesKey = '';
+    const autoFilledValues = {};
+
+    function findSeriesSeed(seriesNameRaw) {
+      const canonKey = M.normalizeSeriesKey(seriesNameRaw);
+      if (!canonKey) return null;
+      const members = allBooks.filter(b =>
+        !M.isFormer(b) &&
+        b.id !== data.id &&
+        b.seriesName &&
+        M.normalizeSeriesKey(b.seriesName) === canonKey
+      );
+      if (members.length === 0) return null;
+
+      // Prioriza o primeiro livro adicionado à saga (createdAt mais antigo; desempate pelo menor volume)
+      const sorted = [...members].sort((a, b) => {
+        const ca = a.createdAt || '';
+        const cb = b.createdAt || '';
+        if (ca && cb && ca !== cb) return ca.localeCompare(cb);
+        return (Number(a.volumeNumber) || 999) - (Number(b.volumeNumber) || 999);
+      });
+      const firstBook = sorted[0];
+
+      const pick = field => {
+        const v0 = firstBook[field];
+        if (v0 !== undefined && v0 !== null && String(v0).trim() !== '') return v0;
+        const alt = sorted.find(b => b[field] !== undefined && b[field] !== null && String(b[field]).trim() !== '');
+        return alt ? alt[field] : '';
+      };
+
+      const usedIntVols = new Set(
+        members.map(b => Number(b.volumeNumber)).filter(v => Number.isInteger(v) && v >= 1 && v <= 200)
+      );
+      let nextVol = 1;
+      while (usedIntVols.has(nextVol) && nextVol <= 200) nextVol++;
+
+      const maxTotal = Math.max(
+        ...members.map(b => Number(b.seriesTotalVolumes) || 0).filter(v => v <= 200),
+        ...members.map(b => Number(b.volumeNumber) || 0).filter(v => Number.isInteger(v) && v <= 200),
+        0
+      );
+
+      return {
+        canonKey,
+        firstBook,
+        seriesType: (firstBook.seriesType && firstBook.seriesType !== 'standalone') ? firstBook.seriesType : 'saga',
+        totalVolumes: maxTotal || null,
+        nextVol,
+        author: pick('author'),
+        genre: pick('genre'),
+        publisher: pick('publisher'),
+        language: pick('language'),
+        country: pick('country'),
+        audioNarrator: pick('audioNarrator'),
+        audioPlatform: pick('audioPlatform'),
+        borrowedFrom: pick('borrowedFrom'),
+        formats: Array.isArray(firstBook.formats) && firstBook.formats.length > 0 ? [...firstBook.formats] : []
+      };
+    }
+
+    function canAutofill(fieldKey, currentVal) {
+      const cur = String(currentVal === null || currentVal === undefined ? '' : currentVal).trim();
+      if (!cur) return true;
+      return autoFilledValues[fieldKey] !== undefined && cur === String(autoFilledValues[fieldKey]).trim();
+    }
+
+    function applySeriesAutofill(seriesNameRaw, isInitialOpen) {
+      const seed = findSeriesSeed(seriesNameRaw);
+      if (!seed) {
+        if (seriesAutofillNote) seriesAutofillNote.classList.add('hidden');
+        return;
+      }
+      if (!isInitialOpen && lastAutofilledSeriesKey === seed.canonKey) return;
+      lastAutofilledSeriesKey = seed.canonKey;
+
+      const filledLabels = [];
+
+      if (seed.seriesType && seriesTypeSel && seriesTypeSel.value !== seed.seriesType) {
+        seriesTypeSel.value = seed.seriesType;
+      }
+
+      if (seed.author && canAutofill('author', authorSearch.value)) {
+        const matchAuth = registeredAuthors.find(a => a.name.toLowerCase() === seed.author.trim().toLowerCase());
+        authorHidden.value = matchAuth ? matchAuth.name : seed.author;
+        authorSearch.value = matchAuth ? matchAuth.name : seed.author;
+        autoFilledValues.author = authorSearch.value;
+        filledLabels.push('autor');
+      }
+
+      if (seed.genre && genreInp && canAutofill('genre', genreInp.value)) {
+        genreInp.value = seed.genre;
+        autoFilledValues.genre = seed.genre;
+        filledLabels.push('gênero');
+      }
+
+      if (seed.publisher && publisherInp && canAutofill('publisher', publisherInp.value)) {
+        publisherInp.value = seed.publisher;
+        autoFilledValues.publisher = seed.publisher;
+        filledLabels.push('editora');
+      }
+
+      if (seed.language && languageInp && canAutofill('language', languageInp.value)) {
+        languageInp.value = seed.language;
+        autoFilledValues.language = seed.language;
+        filledLabels.push('idioma');
+      }
+
+      if (seed.country && countryInp && canAutofill('country', countryInp.value)) {
+        countryInp.value = seed.country;
+        autoFilledValues.country = seed.country;
+        filledLabels.push('país');
+      }
+
+      if (seed.totalVolumes && seriesTotalInp && canAutofill('totalVolumes', seriesTotalInp.value)) {
+        seriesTotalInp.value = String(seed.totalVolumes);
+        autoFilledValues.totalVolumes = String(seed.totalVolumes);
+      }
+
+      if (seed.nextVol && seriesVolInp && canAutofill('volumeNumber', seriesVolInp.value)) {
+        seriesVolInp.value = String(seed.nextVol);
+        autoFilledValues.volumeNumber = String(seed.nextVol);
+      }
+
+      const explicitDefaultFormats = Boolean(initialData && Array.isArray(initialData.formats) && initialData.formats.length > 0);
+      if (!isEdit && !userTouchedFormats && !explicitDefaultFormats && seed.formats.length > 0) {
+        const stVal = statusSel ? statusSel.value : data.status;
+        if (stVal !== 'wishlist' && stVal !== 'someday') {
+          dialogEl.querySelectorAll('input[name="formats"]').forEach(cb => {
+            cb.checked = seed.formats.includes(cb.value);
+          });
+          syncFormatDependentFields();
+          filledLabels.push('formato');
+        }
+      }
+
+      if (seed.audioNarrator && audioNarratorInp && canAutofill('audioNarrator', audioNarratorInp.value)) {
+        audioNarratorInp.value = seed.audioNarrator;
+        autoFilledValues.audioNarrator = seed.audioNarrator;
+        filledLabels.push('narrador');
+      }
+
+      if (seed.audioPlatform && audioPlatformInp && canAutofill('audioPlatform', audioPlatformInp.value)) {
+        audioPlatformInp.value = seed.audioPlatform;
+        autoFilledValues.audioPlatform = seed.audioPlatform;
+      }
+
+      if (seed.borrowedFrom && borrowedFromInp && canAutofill('borrowedFrom', borrowedFromInp.value)) {
+        borrowedFromInp.value = seed.borrowedFrom;
+        autoFilledValues.borrowedFrom = seed.borrowedFrom;
+      }
+
+      if (seriesAutofillNote && filledLabels.length > 0) {
+        seriesAutofillNote.textContent = `Dados preenchidos automaticamente com base em "${seed.firstBook.title}" (${filledLabels.join(', ')}).`;
+        seriesAutofillNote.classList.remove('hidden');
+      }
+    }
+
     seriesTypeSel.addEventListener('change', () => {
       const isSingle = seriesTypeSel.value === 'standalone';
       seriesGroupIds.forEach(id => {
         const el = dialogEl.querySelector(id);
         if (el) el.classList.toggle('hidden', isSingle);
       });
-      const totalInp = dialogEl.querySelector('#f-seriesTotalVolumes');
-      if (seriesTypeSel.value === 'duology' && !totalInp.value) totalInp.value = 2;
-      if (seriesTypeSel.value === 'trilogy' && !totalInp.value) totalInp.value = 3;
+      if (isSingle && seriesAutofillNote) seriesAutofillNote.classList.add('hidden');
+      if (seriesTypeSel.value === 'duology' && !seriesTotalInp.value) seriesTotalInp.value = 2;
+      if (seriesTypeSel.value === 'trilogy' && !seriesTotalInp.value) seriesTotalInp.value = 3;
+      if (!isSingle && seriesNameInp && seriesNameInp.value.trim()) {
+        applySeriesAutofill(seriesNameInp.value, false);
+      }
     });
 
+    if (seriesNameInp) {
+      seriesNameInp.addEventListener('input', () => {
+        if (seriesTypeSel.value !== 'standalone') {
+          applySeriesAutofill(seriesNameInp.value, false);
+        }
+      });
+      seriesNameInp.addEventListener('change', () => {
+        if (seriesTypeSel.value !== 'standalone') {
+          applySeriesAutofill(seriesNameInp.value, false);
+        }
+      });
+    }
+
+    // Ao abrir o formulário já vinculado a uma saga (ex.: clicando "+ Cadastrar Vol. X"), herda automaticamente os demais campos do 1º livro
+    if (!isEdit && data.seriesName && data.seriesType !== 'standalone') {
+      applySeriesAutofill(data.seriesName, true);
+    }
+
     // ---- Country Combobox ----
-    const countryInp = dialogEl.querySelector('#f-country');
     const countryDd = dialogEl.querySelector('#f-country-dropdown');
     const countryToggle = dialogEl.querySelector('#btn-toggle-f-country');
     if (window.LibApp.WorldMap && window.LibApp.WorldMap.bindCountryCombobox) {

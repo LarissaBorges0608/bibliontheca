@@ -1003,12 +1003,27 @@ window.LibApp.App = (function () {
       }
 
       const smeta = M.getSeriesMetaForKey(state.seriesMeta, canonKey);
+      const firstSagaBook = [...g.books].sort((a, b) => {
+        const ca = a.createdAt || '';
+        const cb = b.createdAt || '';
+        if (ca && cb && ca !== cb) return ca.localeCompare(cb);
+        return (Number(a.volumeNumber) || 999) - (Number(b.volumeNumber) || 999);
+      })[0] || null;
       let linkedTitle = '';
       state.books = state.books.map(b => {
         if (b.id !== bookId) return b;
         linkedTitle = b.title;
         return {
           ...b,
+          author: b.author || (firstSagaBook && firstSagaBook.author) || g.author || '',
+          genre: b.genre || (firstSagaBook && firstSagaBook.genre) || g.genre || '',
+          publisher: b.publisher || (firstSagaBook && firstSagaBook.publisher) || '',
+          language: b.language || (firstSagaBook && firstSagaBook.language) || '',
+          country: b.country || (firstSagaBook && firstSagaBook.country) || '',
+          origin: b.origin || (firstSagaBook && firstSagaBook.origin) || '',
+          audioNarrator: b.audioNarrator || (firstSagaBook && firstSagaBook.audioNarrator) || '',
+          audioPlatform: b.audioPlatform || (firstSagaBook && firstSagaBook.audioPlatform) || '',
+          borrowedFrom: b.borrowedFrom || (firstSagaBook && firstSagaBook.borrowedFrom) || '',
           seriesType: g.type && g.type !== 'standalone' ? g.type : 'saga',
           seriesName: g.name,
           volumeNumber: vol,

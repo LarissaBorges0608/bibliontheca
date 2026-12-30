@@ -875,7 +875,10 @@ window.LibApp.ModalBook = (function () {
       const spaceLabel = M.isPhysicalBook(match) && M.isDigitalAudioBook(match)
         ? 'na Estante Física e no Acervo Digital'
         : (M.isPhysicalBook(match) ? 'na Estante Física' : (M.isDigitalAudioBook(match) ? 'no Acervo Digital' : 'na biblioteca'));
-      const sagaText = match.seriesName ? ` • Saga: <strong>${M.escapeHtml(match.seriesName)}</strong>` : '';
+      const metaParts = [];
+      if (match.author && String(match.author).trim()) metaParts.push(M.escapeHtml(match.author));
+      if (match.seriesName && String(match.seriesName).trim()) metaParts.push(`Saga: <strong>${M.escapeHtml(match.seriesName)}</strong>`);
+      const metaParen = metaParts.length > 0 ? ` (${metaParts.join(' • ')})` : '';
       const locText = match.location ? ` (${M.escapeHtml(match.location)})` : '';
       const checkedNow = Array.from(dialogEl.querySelectorAll('input[name="formats"]:checked')).map(c => c.value);
       const newOnes = checkedNow.filter(f => !(match.formats || []).includes(f));
@@ -891,7 +894,7 @@ window.LibApp.ModalBook = (function () {
             <div style="flex:1">
               <div style="font-weight:700;font-size:0.86rem">Livro já cadastrado</div>
               <p style="margin:3px 0 8px;font-size:0.82rem;color:var(--text-secondary)">
-                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong> (${M.escapeHtml(match.author)}${sagaText}) ${spaceLabel} em
+                Você já tem <strong>"${M.escapeHtml(match.title)}"</strong>${metaParen} ${spaceLabel} em
                 <strong>${M.escapeHtml(existingFormatsText)}</strong>${locText}.
                 Deseja vincular <strong>${M.escapeHtml(newLabel)}</strong> ao mesmo registro?
               </p>
@@ -902,7 +905,7 @@ window.LibApp.ModalBook = (function () {
                 <button type="button" class="btn btn-secondary btn-xs" id="btn-open-duplicate" data-match-id="${match.id}">
                   Abrir ficha existente
                 </button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-dismiss-duplicate" data-match-id="${match.id}" title="Confirmar que são livros diferentes e continuar cadastro">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-dismiss-duplicate" data-match-id="${match.id}" title="Confirmar que são livros diferentes e continuar cadastro">
                   ${icon('check', 13)} São livros diferentes
                 </button>
               </div>

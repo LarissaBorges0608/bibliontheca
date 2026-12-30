@@ -157,7 +157,7 @@ test('GoodreadsSkoobImport lê CSV multilinha do Goodreads, JSON do Skoob e dete
   assert.equal(parsedEst.books.length, 3);
   assert.equal(parsedEst.books[0].readDate, '2026-05-27');
   assert.equal(parsedEst.books[0].rating, 4.5);
-  assert.deepEqual(parsedEst.books[1].formats, ['borrowed']);
+  assert.deepEqual(Array.from(parsedEst.books[1].formats), ['borrowed']);
   assert.equal(parsedEst.books[2].audioNarrator, 'Ray Porter');
   assert.equal(parsedEst.books[2].audioDuration, '16h 10m');
 });

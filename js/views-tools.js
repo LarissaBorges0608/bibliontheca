@@ -1391,6 +1391,12 @@ window.LibApp.ViewTools = (function () {
         });
       });
 
+      scopeEl.querySelectorAll('[data-saga-propagate-info]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          actions.propagateSagaInfoFromFirstBook(btn.dataset.sagaPropagateInfo);
+        });
+      });
+
       scopeEl.querySelectorAll('[data-saga-bulk-status]').forEach(btn => {
         btn.addEventListener('click', () => {
           const [sKey, nextStatus] = btn.dataset.sagaBulkStatus.split('||');
@@ -1866,6 +1872,7 @@ window.LibApp.ViewTools = (function () {
                     <div class="form-group span-2">
                       <label class="form-label">Ações em massa nos ${g.books.length} livros desta saga</label>
                       <div style="display:flex;flex-wrap:wrap;gap:6px">
+                        <button type="button" class="btn btn-secondary btn-xs" data-saga-propagate-info="${M.escapeHtml(g.key)}" title="Copia autor, editora, gênero, narrador, idioma e país do 1º livro para os outros volumes">${icon('rotateCcw', 12)} Puxar dados do 1º livro p/ todos</button>
                         <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-status="${M.escapeHtml(g.key)}||someday">${icon('bookmark', 12)} Todos p/ Quero Ler</button>
                         <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-status="${M.escapeHtml(g.key)}||wishlist">${icon('heart', 12)} Todos p/ Wishlist</button>
                         <button type="button" class="btn btn-secondary btn-xs" data-saga-bulk-format="${M.escapeHtml(g.key)}||ebook">${icon('tablet', 12)} Todos p/ eBook</button>

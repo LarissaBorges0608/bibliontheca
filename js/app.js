@@ -1057,6 +1057,63 @@ window.LibApp.App = (function () {
       showToast(nextAbandoned ? 'Saga marcada como abandonada.' : 'Saga retomada!');
     },
 
+    propagateSagaInfoFromFirstBook(seriesKey) {
+      const canonKey = M.normalizeSeriesKey(seriesKey);
+      if (!canonKey) return 0;
+      const members = state.books.filter(b => !M.isFormer(b) && b.seriesName && M.normalizeSeriesKey(b.seriesName) === canonKey);
+      if (members.length < 2) {
+        showToast('É preciso ter pelo menos 2 livros na saga para sincronizar os dados.');
+        return 0;
+      }
+      const sorted = [...members].sort((a, b) => {
+        const ca = a.createdAt || '';
+        const cb = b.createdAt || '';
+        if (ca && cb && ca !== cb) return ca.localeCompare(cb);
+        return (Number(a.volumeNumber) || 999) - (Number(b.volumeNumber) || 999);
+      });
+      const pick = field => {
+        const firstVal = sorted[0][field];
+        if (firstVal !== undefined && firstVal !== null && String(firstVal).trim() !== '') return firstVal;
+        const alt = sorted.find(b => b[field] !== undefined && b[field] !== null && String(b[field]).trim() !== '');
+        return alt ? alt[field] : '';
+      };
+      const seedAuthor = pick('author');
+      const seedPublisher = pick('publisher');
+      const seedGenre = pick('genre');
+      const seedLanguage = pick('language');
+      const seedCountry = pick('country');
+      const seedOrigin = pick('origin');
+      const seedNarrator = pick('audioNarrator');
+      const seedPlatform = pick('audioPlatform');
+      const seedBorrowedFrom = pick('borrowedFrom');
+
+      let updatedCount = 0;
+      state.books = state.books.map(b => {
+        if (M.isFormer(b) || !b.seriesName || M.normalizeSeriesKey(b.seriesName) !== canonKey) return b;
+        const patch = {};
+        if (!b.author && seedAuthor) patch.author = seedAuthor;
+        if (!b.publisher && seedPublisher) patch.publisher = seedPublisher;
+        if (!b.genre && seedGenre) patch.genre = seedGenre;
+        if (!b.language && seedLanguage) patch.language = seedLanguage;
+        if (!b.country && seedCountry) patch.country = seedCountry;
+        if (!b.origin && seedOrigin) patch.origin = seedOrigin;
+        if (!b.audioNarrator && seedNarrator) patch.audioNarrator = seedNarrator;
+        if (!b.audioPlatform && seedPlatform) patch.audioPlatform = seedPlatform;
+        if (!b.borrowedFrom && seedBorrowedFrom) patch.borrowedFrom = seedBorrowedFrom;
+        if (Object.keys(patch).length === 0) return b;
+        updatedCount += 1;
+        return { ...b, ...patch };
+      });
+      if (updatedCount > 0) {
+        Storage.saveBooks(state.books);
+        renderActiveView();
+        showToast(`Dados gerais aplicados a ${updatedCount} livro${updatedCount === 1 ? '' : 's'} da saga!`);
+      } else {
+        showToast('Todos os livros desta saga já possuem os dados gerais preenchidos.');
+      }
+      return updatedCount;
+    },
+
     mergeSeries(fromKey, intoKey) {
       const srcKey = M.normalizeSeriesKey(fromKey);
       const dstKey = M.normalizeSeriesKey(intoKey);

@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20261229ai';
+const CACHE_NAME = 'bibliontheca-pwa-v20261229aj';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -33,17 +33,17 @@ const CORE_ASSETS = [
   './js/views-home.js?v=20261229ae',
   './js/views-catalog.js?v=20261229ad',
   './js/saga-import.js?v=20261229ad',
-  './js/views-tools.js?v=20261229ah',
+  './js/views-tools.js?v=20261229aj',
   './js/views-authors.js?v=20261229aa',
   './js/views-challenges.js?v=20261229v',
   './js/views-stats.js?v=20261229v',
-  './js/modal-book.js?v=20261229ai',
+  './js/modal-book.js?v=20261229aj',
   './js/modal-author.js?v=20261229z',
   './js/modal-challenge.js?v=20261229',
   './js/modal-challenge-bank.js?v=20261229',
   './js/modal-backup.js?v=20261229e',
   './js/modal-import-external.js?v=20261229h',
-  './js/app.js?v=20261229ai'
+  './js/app.js?v=20261229aj'
 ];
 
 self.addEventListener('install', event => {

@@ -6,6 +6,10 @@
 
 **Gerenciador de Biblioteca Pessoal, Estante Visual Interativa, Desafios Literários & Estatísticas**
 
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-C5A059?style=flat-square&labelColor=12100E)](LICENSE)
+[![Testes CI](https://img.shields.io/github/actions/workflow/status/LarissaBorges0608/bibliontheca/ci-tests.yml?branch=main&label=Testes&style=flat-square&labelColor=12100E)](https://github.com/LarissaBorges0608/bibliontheca/actions/workflows/ci-tests.yml)
+[![Web PWA](https://img.shields.io/badge/Web_PWA-Online-2A211B?style=flat-square&labelColor=12100E)](https://larissaborges0608.github.io/bibliontheca/)
+
 <br />
 
 <a href="https://github.com/LarissaBorges0608/bibliontheca/releases/download/windows-latest/bibliontheca-windows-setup.exe">
@@ -21,6 +25,32 @@
 </a>
 
 </div>
+
+---
+
+## Prévias do Aplicativo
+
+<p align="center">
+  <img src="docs/screenshots/estante-fisica.png" alt="Estante Física Visual — Bibliontheca" width="100%" />
+  <br />
+  <sub><strong>Estante Física Visual</strong> — lombadas proporcionais ao número de páginas, ordenação por arco-íris, drag-and-drop manual e estética <em>Dark Academia</em>.</sub>
+</p>
+
+| Acervo Digital (Modo Kindle & Vinil) | Livros Lidos (Galeria Limpa) |
+| :---: | :---: |
+| <img src="docs/screenshots/acervo-digital.png" alt="Acervo Digital em Modo Kindle E-ink Dark e Audiolivros Player Clássico e Vinil" width="100%" /> | <img src="docs/screenshots/livros-lidos.png" alt="Galeria Limpa de Livros Lidos sem textos sobre as capas" width="100%" /> |
+| <sub>eBooks em moldura <strong>Kindle E-ink Dark</strong> e audiolivros em estilo <strong>Player Clássico & Vinil</strong>.</sub> | <sub>Capas 100% limpas com título, autor, avaliação em estrelas douradas e data abaixo.</sub> |
+
+| Desafios & Metas (Renovação Anual) | Autores & Mapa-Múndi Literário |
+| :---: | :---: |
+| <img src="docs/screenshots/desafios-metas.png" alt="Desafios Literários visuais, A a Z, Arco-íris Literário e Metas Anuais" width="100%" /> | <img src="docs/screenshots/mapa-autores.png" alt="Autores e Mapa-Múndi Literário Interativo" width="100%" /> |
+| <sub>Cards visuais interativos (<em>A a Z</em>, <em>Arco-íris</em>, <em>12 Meses</em>, <em>Décadas</em>, <em>Estações</em>, <em>Bingo 5×5</em>) com histórico anual.</sub> | <sub>Mapa-múndi cartográfico real com zoom, pan e países coloridos automaticamente pelas leituras.</sub> |
+
+<p align="center">
+  <img src="docs/screenshots/estatisticas.png" alt="Estatísticas completas e Paleta da Estante — Bibliontheca" width="82%" />
+  <br />
+  <sub><strong>Estatísticas & Paleta da Estante</strong> — análise separada ou combinada entre Físicos e Digitais, distribuição de gêneros, formatos e cores.</sub>
+</p>
 
 ---
 
@@ -42,7 +72,7 @@
 - **Estante Visual Interativa:** ordenação por **Arco-íris (Cor)**, Autor, Título, Gênero, Saga/Volume, Páginas e **Manual (arrastar e soltar)**, além de extração automática da cor da lombada pela capa.
 - **Cadastro Inteligente & Importação:** importação de livros por **link da Amazon** e **Skoob**, importação em massa do **Goodreads (`.csv`)**, **Skoob (`.csv` / `.json`)** e **Estante (`.json`)**, alerta de duplicidade, origem detalhada da aquisição, selo independente de **Favoritado** e avaliação com meia estrela (`0,5`).
 - **O Pote das Leituras (Sorteio):** sorteio animado que ignora automaticamente continuações de séries cujos volumes anteriores ainda não foram lidos.
-- **Sagas & Leitura Conjunta:** ordem de leitura/publicação, volumes decimais (`0.5`, `1.5`), importação em lote de sagas via Texto/CSV, coleções personalizadas e registro de parceiros/clubes de leitura.
+- **Sagas & Leitura Conjunta:** ordem de leitura/publicação, volumes decimais (`0.5`, `1.5`), importação em lote de sagas via Texto/CSV, preenchimento automático de dados da saga, coleções personalizadas e registro de parceiros/clubes de leitura.
 - **Autores & Mapa-Múndi Cartográfico Real:** perfis com foto, bio e busca automática via Wikipedia/Open Library, integrados a um mapa-múndi interativo real (`d3-geo` + `world-atlas`).
 - **Desafios & Metas (com Renovação Anual):** 10 cards visuais (*A a Z*, *Arco-íris*, *12 Meses*, *Onda das Décadas*, *4 Elementos*, *Roda das Estações*, *Escala de Páginas*, *Passaporte de Gêneros*, *Estante dos Tijolões*, *Volta ao Mundo*), **Bingo Literário 5×5**, banco sorteável de 190+ desafios e histórico navegável por ano (`◄ 2026 ►`).
 - **Backup, Nuvem Supabase & Sincronização com o Estante:** salvamento automático local (`localStorage` + `IndexedDB`), sincronização gratuita por e-mail no **Supabase**, integração automática via webhook + importação `.json` com o app **Estante**, exportação/importação em `.json` e opção de **Resetar Conta** com confirmação.
@@ -52,3 +82,9 @@
 ## Integração & Créditos
 
 - **Estante** — Organizador de biblioteca pessoal criado por **José Carlos** ([`jCarlos-netdev/Estante`](https://github.com/jCarlos-netdev/Estante)), distribuído sob a **Licença MIT** (`Copyright (c) 2026 José Carlos`). O Bibliontheca oferece suporte ao formato de backup JSON do Estante e sincronização automática de livros concluídos. Veja a licença completa em [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
+---
+
+## Licença
+
+Este projeto é distribuído sob a **Licença MIT** (`Copyright (c) 2026 Larissa Borges`). Você pode usar, copiar, modificar e distribuir livremente, desde que mantenha o aviso de direitos autorais e a licença. Consulte o arquivo [LICENSE](LICENSE) para o texto completo.

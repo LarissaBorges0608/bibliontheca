@@ -112,14 +112,183 @@ window.LibApp.ViewTools = (function () {
       return res;
     }
 
-    const filteredWish = filterAndSortWishlistPool(wishlistBooks, 'wishlist');
-    const filteredStale = filterAndSortWishlistPool(staleBooks, 'stale');
-    const filteredDeclutter = filterAndSortWishlistPool(declutterBooks, 'declutter');
-    const activeFilteredCount = wishlistSubTab === 'wishlist'
-      ? filteredWish.length
-      : (wishlistSubTab === 'stale' ? filteredStale.length : filteredDeclutter.length);
+    function renderWishlistResultsHtml() {
+      const fWish = filterAndSortWishlistPool(wishlistBooks, 'wishlist');
+      const fStale = filterAndSortWishlistPool(staleBooks, 'stale');
+      const fDeclutter = filterAndSortWishlistPool(declutterBooks, 'declutter');
+      if (wishlistSubTab === 'wishlist') {
+        if (fWish.length === 0) {
+          return `
+            <div class="empty-state">
+              ${icon('heart', 36)}
+              <h3>${wishlistBooks.length === 0 ? 'Nenhum livro nesta lista de desejos' : 'Nenhum livro encontrado nesse filtro'}</h3>
+              <p>${wishlistBooks.length === 0
+                ? 'Adicione livros que você planeja comprar para acompanhar prioridade, formato desejado e orçamento.'
+                : 'Tente limpar a busca ou ajustar os filtros acima.'}</p>
+              <button type="button" class="btn btn-primary" id="wl-empty-add">${icon('plus', 15)} Novo Livro Desejado</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="wishlist-grid">
+            ${fWish.map(b => {
+              const prio = M.getPriorityMeta(b.wishlistPriority);
+              const fmt = M.getFormatMeta(b.wishlistDesiredFormat);
+              const fg = M.getContrastText(b.spineColor);
+              return `
+                <article class="wish-card">
+                  <div class="wish-card-top">
+                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                      <span class="badge" style="background:${prio.color}1a;color:${prio.color};margin-bottom:6px">${prio.label}</span>
+                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                      <div class="card-author">${M.escapeHtml(b.author)}</div>
+                      <div class="table-meta" style="margin-top:5px">Desejado em: <strong>${fmt.label}</strong></div>
+                      ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
+                      ${b.price ? `<div class="table-meta">Ref.: ${M.formatCurrencyBRL(b.price)} ${b.purchaseLocation ? `(${M.escapeHtml(b.purchaseLocation)})` : ''}</div>` : ''}
+                    </div>
+                  </div>
+                  ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
+                  <div class="wish-card-footer">
+                    <button type="button" class="btn btn-ghost btn-sm" data-open-book="${b.id}">Ver ficha</button>
+                    <button type="button" class="btn btn-success btn-sm" data-acquire-id="${b.id}">
+                      ${icon('check', 15)} Já adquiri!
+                    </button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+      if (wishlistSubTab === 'stale') {
+        return `
+          <div class="shelf-toolbar" style="margin-bottom:18px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+              <span style="font-weight:600;font-size:0.88rem">${icon('clock', 15)} Considerar encalhado se não lido após:</span>
+              <div class="segmented-group">
+                <button type="button" class="seg-btn ${staleMonths === 6 ? 'active' : ''}" data-stale-m="6">6 meses</button>
+                <button type="button" class="seg-btn ${staleMonths === 12 ? 'active' : ''}" data-stale-m="12">1 ano</button>
+                <button type="button" class="seg-btn ${staleMonths === 24 ? 'active' : ''}" data-stale-m="24">2 anos</button>
+              </div>
+            </div>
+            ${staleBooks.length > 0 ? `
+              <button type="button" class="btn btn-primary btn-sm" id="btn-raffle-stale">
+                ${icon('shuffle', 15)} Sortear entre encalhados
+              </button>
+            ` : ''}
+          </div>
+          ${fStale.length === 0 ? `
+            <div class="empty-state">
+              ${icon('checkCircle', 36)}
+              <h3>${staleBooks.length === 0 ? 'Nenhum livro encalhado neste prazo!' : 'Nenhum encalhado encontrado nesse filtro'}</h3>
+              <p>${staleBooks.length === 0
+                ? `Não há livros não lidos no seu acervo adquiridos há mais de ${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`}.`
+                : 'Tente limpar a busca ou os filtros acima.'}</p>
+            </div>
+          ` : `
+            <div class="stale-grid">
+              ${fStale.map(b => {
+                const fg = M.getContrastText(b.spineColor);
+                return `
+                  <article class="stale-card">
+                    <div class="wish-card-top">
+                      <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                        ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
+                      </div>
+                      <div style="flex:1;min-width:0">
+                        <span class="badge badge-stale" style="margin-bottom:6px">${icon('clock', 12)} Parado há ${M.formatTimeStale(b.acquisitionDate)}</span>
+                        <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                        <div class="card-author">${M.escapeHtml(b.author)}</div>
+                        <div class="table-meta" style="margin-top:5px">Adquirido em ${M.formatDateBR(b.acquisitionDate)}</div>
+                        <div class="table-meta">${icon('mapPin', 11)} ${M.escapeHtml(b.location || 'Localização não inf.')}</div>
+                      </div>
+                    </div>
+                    <div class="wish-card-footer">
+                      <div style="display:flex;flex-wrap:wrap;gap:4px">
+                        ${(b.formats || []).map(f => `<span class="format-pill">${M.getFormatMeta(f).badge}</span>`).join('')}
+                      </div>
+                      <button type="button" class="btn btn-secondary btn-sm" data-open-book="${b.id}">Abrir ficha</button>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `;
+      }
+      return `
+        <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:18px">
+          <div class="kpi-card">
+            <span class="kpi-label">Separados p/ Desapego</span>
+            <div class="kpi-value">${declutterBooks.length}</div>
+            <div class="kpi-detail">títulos marcados para venda ou troca</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Valor Estimado de Venda</span>
+            <div class="kpi-value" style="font-size:1.55rem">${totalDeclutterValue > 0 ? M.formatCurrencyBRL(totalDeclutterValue) : '—'}</div>
+            <div class="kpi-detail">soma dos valores desejados</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Reservados p/ Troca</span>
+            <div class="kpi-value">${totalReservedTrade}</div>
+            <div class="kpi-detail">prontos para escambo / sebo</div>
+          </div>
+        </section>
+        ${fDeclutter.length === 0 ? `
+          <div class="empty-state">
+            ${icon('tag', 36)}
+            <h3>${declutterBooks.length === 0 ? 'Nenhum livro na lista de desapego' : 'Nenhum livro encontrado nesse filtro'}</h3>
+            <p>${declutterBooks.length === 0
+              ? 'Abra a ficha de qualquer livro do seu acervo e clique em <strong>Desapegar</strong> (ou edite a ficha) para definir preço de venda ou reserva para troca.'
+              : 'Tente limpar a busca ou os filtros acima.'}</p>
+          </div>
+        ` : `
+          <div class="wishlist-grid">
+            ${fDeclutter.map(b => {
+              const fg = M.getContrastText(b.spineColor);
+              const typeMap = { sale: 'À venda', trade: 'Para troca', both: 'Venda ou troca' };
+              return `
+                <article class="wish-card" style="border-left:4px solid #b45309">
+                  <div class="wish-card-top">
+                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
+                    </div>
+                    <div style="flex:1;min-width:0">
+                      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
+                        <span class="badge badge-declutter">${icon('tag', 11)} ${typeMap[b.declutterType] || 'Desapego'}</span>
+                        ${b.declutterReservedTrade ? `<span class="badge badge-loaned">Reservado p/ Troca</span>` : ''}
+                      </div>
+                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                      <div class="card-author">${M.escapeHtml(b.author)}</div>
+                      <div style="margin-top:6px;font-weight:700;color:var(--accent);font-size:0.95rem">
+                        ${b.declutterPrice ? `Valor desejado: ${M.formatCurrencyBRL(b.declutterPrice)}` : 'Sem valor de venda definido'}
+                      </div>
+                      <div class="table-meta">${(b.formats || []).map(f => M.getFormatMeta(f).shortLabel).join(' • ')}</div>
+                    </div>
+                  </div>
+                  <div class="wish-card-footer">
+                    <div style="display:flex;flex-wrap:wrap;gap:6px">
+                      <button type="button" class="btn btn-secondary btn-xs" data-toggle-trade="${b.id}">
+                        ${b.declutterReservedTrade ? 'Desmarcar reserva' : 'Reservar p/ troca'}
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-xs" data-remove-declutter="${b.id}">Manter na estante</button>
+                    </div>
+                    <div style="display:flex;gap:5px">
+                      <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
+    }
 
-    const wlActiveFilterCount = [
+    const getWlActiveCount = () => [
       wishlistQuery.trim(),
       wishlistSubTab === 'wishlist' && wishlistPriorityFilter !== 'all',
       wishlistAuthorFilter !== 'all',
@@ -128,6 +297,10 @@ window.LibApp.ViewTools = (function () {
       wishlistSeriesFilter !== 'all',
       wishlistSort !== 'default'
     ].filter(Boolean).length;
+
+    const getWlCurrentFilteredCount = () => filterAndSortWishlistPool(activeTabPool, wishlistSubTab).length;
+    const activeFilteredCount = getWlCurrentFilteredCount();
+    const wlActiveFilterCount = getWlActiveCount();
 
     const totalDeclutterValue = declutterBooks.reduce((s, b) => s + (Number(b.declutterPrice) || 0), 0);
     const totalReservedTrade = declutterBooks.filter(b => b.declutterReservedTrade).length;
@@ -207,192 +380,88 @@ window.LibApp.ViewTools = (function () {
                   }).join('')}
                 </div>
               ` : ''}
-              ${wlActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="wl-flt-clear">${icon('x', 13)} Limpar filtros (${wlActiveFilterCount})</button>` : ''}
+              <span id="wl-clear-slot">${wlActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="wl-flt-clear">${icon('x', 13)} Limpar filtros (${wlActiveFilterCount})</button>` : ''}</span>
             </div>
-            <span class="text-muted" style="font-size:0.83rem">
+            <span class="text-muted" id="wl-count-slot" style="font-size:0.83rem">
               Mostrando <strong>${activeFilteredCount}</strong> de ${activeTabPool.length} ${activeTabPool.length === 1 ? 'livro' : 'livros'}
             </span>
           </div>
         </section>
       ` : ''}
 
-      ${wishlistSubTab === 'wishlist' ? `
-        ${filteredWish.length === 0 ? `
-          <div class="empty-state">
-            ${icon('heart', 36)}
-            <h3>${wishlistBooks.length === 0 ? 'Nenhum livro nesta lista de desejos' : 'Nenhum livro encontrado nesse filtro'}</h3>
-            <p>${wishlistBooks.length === 0
-              ? 'Adicione livros que você planeja comprar para acompanhar prioridade, formato desejado e orçamento.'
-              : 'Tente limpar a busca ou ajustar os filtros acima.'}</p>
-            <button type="button" class="btn btn-primary" id="wl-empty-add">${icon('plus', 15)} Novo Livro Desejado</button>
-          </div>
-        ` : `
-          <div class="wishlist-grid">
-            ${filteredWish.map(b => {
-              const prio = M.getPriorityMeta(b.wishlistPriority);
-              const fmt = M.getFormatMeta(b.wishlistDesiredFormat);
-              const fg = M.getContrastText(b.spineColor);
-              return `
-                <article class="wish-card">
-                  <div class="wish-card-top">
-                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
-                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
-                    </div>
-                    <div style="flex:1;min-width:0">
-                      <span class="badge" style="background:${prio.color}1a;color:${prio.color};margin-bottom:6px">${prio.label}</span>
-                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
-                      <div class="card-author">${M.escapeHtml(b.author)}</div>
-                      <div class="table-meta" style="margin-top:5px">Desejado em: <strong>${fmt.label}</strong></div>
-                      ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
-                      ${b.price ? `<div class="table-meta">Ref.: ${M.formatCurrencyBRL(b.price)} ${b.purchaseLocation ? `(${M.escapeHtml(b.purchaseLocation)})` : ''}</div>` : ''}
-                    </div>
-                  </div>
-                  ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
-                  <div class="wish-card-footer">
-                    <button type="button" class="btn btn-ghost btn-sm" data-open-book="${b.id}">Ver ficha</button>
-                    <button type="button" class="btn btn-success btn-sm" data-acquire-id="${b.id}">
-                      ${icon('check', 15)} Já adquiri!
-                    </button>
-                  </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        `}
-      ` : ''}
-
-      ${wishlistSubTab === 'stale' ? `
-        <div class="shelf-toolbar" style="margin-bottom:18px">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
-            <span style="font-weight:600;font-size:0.88rem">${icon('clock', 15)} Considerar encalhado se não lido após:</span>
-            <div class="segmented-group">
-              <button type="button" class="seg-btn ${staleMonths === 6 ? 'active' : ''}" data-stale-m="6">6 meses</button>
-              <button type="button" class="seg-btn ${staleMonths === 12 ? 'active' : ''}" data-stale-m="12">1 ano</button>
-              <button type="button" class="seg-btn ${staleMonths === 24 ? 'active' : ''}" data-stale-m="24">2 anos</button>
-            </div>
-          </div>
-          ${staleBooks.length > 0 ? `
-            <button type="button" class="btn btn-primary btn-sm" id="btn-raffle-stale">
-              ${icon('shuffle', 15)} Sortear entre encalhados
-            </button>
-          ` : ''}
-        </div>
-
-        ${filteredStale.length === 0 ? `
-          <div class="empty-state">
-            ${icon('checkCircle', 36)}
-            <h3>${staleBooks.length === 0 ? 'Nenhum livro encalhado neste prazo!' : 'Nenhum encalhado encontrado nesse filtro'}</h3>
-            <p>${staleBooks.length === 0
-              ? `Não há livros não lidos no seu acervo adquiridos há mais de ${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`}.`
-              : 'Tente limpar a busca ou os filtros acima.'}</p>
-          </div>
-        ` : `
-          <div class="stale-grid">
-            ${filteredStale.map(b => {
-              const fg = M.getContrastText(b.spineColor);
-              return `
-                <article class="stale-card">
-                  <div class="wish-card-top">
-                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
-                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
-                    </div>
-                    <div style="flex:1;min-width:0">
-                      <span class="badge badge-stale" style="margin-bottom:6px">${icon('clock', 12)} Parado há ${M.formatTimeStale(b.acquisitionDate)}</span>
-                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
-                      <div class="card-author">${M.escapeHtml(b.author)}</div>
-                      <div class="table-meta" style="margin-top:5px">Adquirido em ${M.formatDateBR(b.acquisitionDate)}</div>
-                      <div class="table-meta">${icon('mapPin', 11)} ${M.escapeHtml(b.location || 'Localização não inf.')}</div>
-                    </div>
-                  </div>
-                  <div class="wish-card-footer">
-                    <div style="display:flex;flex-wrap:wrap;gap:4px">
-                      ${(b.formats || []).map(f => `<span class="format-pill">${M.getFormatMeta(f).badge}</span>`).join('')}
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" data-open-book="${b.id}">Abrir ficha</button>
-                  </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        `}
-      ` : ''}
-
-      ${wishlistSubTab === 'declutter' ? `
-        <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:18px">
-          <div class="kpi-card">
-            <span class="kpi-label">Separados p/ Desapego</span>
-            <div class="kpi-value">${declutterBooks.length}</div>
-            <div class="kpi-detail">títulos marcados para venda ou troca</div>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Valor Estimado de Venda</span>
-            <div class="kpi-value" style="font-size:1.55rem">${totalDeclutterValue > 0 ? M.formatCurrencyBRL(totalDeclutterValue) : '—'}</div>
-            <div class="kpi-detail">soma dos valores desejados</div>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Reservados p/ Troca</span>
-            <div class="kpi-value">${totalReservedTrade}</div>
-            <div class="kpi-detail">prontos para escambo / sebo</div>
-          </div>
-        </section>
-
-        ${filteredDeclutter.length === 0 ? `
-          <div class="empty-state">
-            ${icon('tag', 36)}
-            <h3>${declutterBooks.length === 0 ? 'Nenhum livro na lista de desapego' : 'Nenhum livro encontrado nesse filtro'}</h3>
-            <p>${declutterBooks.length === 0
-              ? 'Abra a ficha de qualquer livro do seu acervo e clique em <strong>Desapegar</strong> (ou edite a ficha) para definir preço de venda ou reserva para troca.'
-              : 'Tente limpar a busca ou os filtros acima.'}</p>
-          </div>
-        ` : `
-          <div class="wishlist-grid">
-            ${filteredDeclutter.map(b => {
-              const fg = M.getContrastText(b.spineColor);
-              const typeMap = { sale: 'À venda', trade: 'Para troca', both: 'Venda ou troca' };
-              return `
-                <article class="wish-card" style="border-left:4px solid #b45309">
-                  <div class="wish-card-top">
-                    <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
-                      ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" />` : M.escapeHtml(b.title.slice(0, 22))}
-                    </div>
-                    <div style="flex:1;min-width:0">
-                      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
-                        <span class="badge badge-declutter">${icon('tag', 11)} ${typeMap[b.declutterType] || 'Desapego'}</span>
-                        ${b.declutterReservedTrade ? `<span class="badge badge-loaned">Reservado p/ Troca</span>` : ''}
-                      </div>
-                      <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
-                      <div class="card-author">${M.escapeHtml(b.author)}</div>
-                      <div style="margin-top:6px;font-weight:700;color:var(--accent);font-size:0.95rem">
-                        ${b.declutterPrice ? `Valor desejado: ${M.formatCurrencyBRL(b.declutterPrice)}` : 'Sem valor de venda definido'}
-                      </div>
-                      <div class="table-meta">${(b.formats || []).map(f => M.getFormatMeta(f).shortLabel).join(' • ')}</div>
-                    </div>
-                  </div>
-                  <div class="wish-card-footer">
-                    <div style="display:flex;flex-wrap:wrap;gap:6px">
-                      <button type="button" class="btn btn-secondary btn-xs" data-toggle-trade="${b.id}">
-                        ${b.declutterReservedTrade ? 'Desmarcar reserva' : 'Reservar p/ troca'}
-                      </button>
-                      <button type="button" class="btn btn-ghost btn-xs" data-remove-declutter="${b.id}">Manter na estante</button>
-                    </div>
-                    <div style="display:flex;gap:5px">
-                      <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
-                    </div>
-                  </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        `}
-      ` : ''}
+      <div id="wl-results-slot">${renderWishlistResultsHtml()}</div>
     `;
+
+    const bindWlCards = scopeEl => {
+      if (!scopeEl) return;
+      const emptyAdd = scopeEl.querySelector('#wl-empty-add');
+      if (emptyAdd) emptyAdd.addEventListener('click', () => actions.openAddBook({ status: 'wishlist', acquisitionDate: '' }));
+      scopeEl.querySelectorAll('[data-stale-m]').forEach(btn => {
+        btn.addEventListener('click', () => actions.updatePrefs({ staleMonths: Number(btn.dataset.staleM) }));
+      });
+      scopeEl.querySelectorAll('[data-acquire-id]').forEach(btn => {
+        btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
+      });
+      scopeEl.querySelectorAll('[data-toggle-trade]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const b = state.books.find(x => x.id === btn.dataset.toggleTrade);
+          if (b) actions.updateBook(b.id, { declutterReservedTrade: !b.declutterReservedTrade }, false);
+        });
+      });
+      scopeEl.querySelectorAll('[data-remove-declutter]').forEach(btn => {
+        btn.addEventListener('click', () => actions.updateBook(btn.dataset.removeDeclutter, { forDeclutter: false, declutterReservedTrade: false }, false));
+      });
+      scopeEl.querySelectorAll('[data-open-book]').forEach(el => {
+        el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
+      });
+      const raffleStaleBtn = scopeEl.querySelector('#btn-raffle-stale');
+      if (raffleStaleBtn) {
+        raffleStaleBtn.addEventListener('click', () => {
+          raffleFilters.onlyStale = true;
+          raffleFilters.format = 'all';
+          raffleFilters.genre = 'all';
+          raffleFilters.color = 'all';
+          lastWinnerId = null;
+          actions.navigate('raffle');
+        });
+      }
+    };
+
+    const bindWlClear = () => {
+      const wlClearBtn = container.querySelector('#wl-flt-clear');
+      if (wlClearBtn) {
+        wlClearBtn.addEventListener('click', () => {
+          wishlistQuery = '';
+          wishlistPriorityFilter = 'all';
+          wishlistAuthorFilter = 'all';
+          wishlistGenreFilter = 'all';
+          wishlistFormatFilter = 'all';
+          wishlistSeriesFilter = 'all';
+          wishlistSort = 'default';
+          renderWishlistAndStale(container, state, actions);
+        });
+      }
+    };
+
+    const refreshWlOnly = () => {
+      const slot = container.querySelector('#wl-results-slot');
+      if (!slot) return;
+      slot.innerHTML = renderWishlistResultsHtml();
+      bindWlCards(slot);
+      const cntEl = container.querySelector('#wl-count-slot');
+      if (cntEl) cntEl.innerHTML = `Mostrando <strong>${getWlCurrentFilteredCount()}</strong> de ${activeTabPool.length} ${activeTabPool.length === 1 ? 'livro' : 'livros'}`;
+      const clrEl = container.querySelector('#wl-clear-slot');
+      const nextCnt = getWlActiveCount();
+      if (clrEl) {
+        clrEl.innerHTML = nextCnt > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="wl-flt-clear">${icon('x', 13)} Limpar filtros (${nextCnt})</button>` : '';
+        bindWlClear();
+      }
+    };
 
     // Bindings
     container.querySelector('#wl-add-wish').addEventListener('click', () => {
       actions.openAddBook({ status: 'wishlist', acquisitionDate: '' });
     });
-    const emptyAdd = container.querySelector('#wl-empty-add');
-    if (emptyAdd) emptyAdd.addEventListener('click', () => actions.openAddBook({ status: 'wishlist', acquisitionDate: '' }));
 
     container.querySelectorAll('[data-wl-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -412,15 +481,12 @@ window.LibApp.ViewTools = (function () {
     if (wlSearchInp) {
       wlSearchInp.addEventListener('input', () => {
         wishlistQuery = wlSearchInp.value;
-        const pos = wlSearchInp.selectionStart || wishlistQuery.length;
-        renderWishlistAndStale(container, state, actions);
-        const ref = container.querySelector('#wl-search-input');
-        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+        refreshWlOnly();
       });
     }
     const wlBindSel = (id, setter) => {
       const el = container.querySelector(id);
-      if (el) el.addEventListener('change', () => { setter(el.value); renderWishlistAndStale(container, state, actions); });
+      if (el) el.addEventListener('change', () => { setter(el.value); refreshWlOnly(); });
     };
     wlBindSel('#wl-sort-select', v => { wishlistSort = v; });
     wlBindSel('#wl-flt-author', v => { wishlistAuthorFilter = v; });
@@ -428,54 +494,8 @@ window.LibApp.ViewTools = (function () {
     wlBindSel('#wl-flt-format', v => { wishlistFormatFilter = v; });
     wlBindSel('#wl-flt-series', v => { wishlistSeriesFilter = v; });
 
-    const wlClearBtn = container.querySelector('#wl-flt-clear');
-    if (wlClearBtn) {
-      wlClearBtn.addEventListener('click', () => {
-        wishlistQuery = '';
-        wishlistPriorityFilter = 'all';
-        wishlistAuthorFilter = 'all';
-        wishlistGenreFilter = 'all';
-        wishlistFormatFilter = 'all';
-        wishlistSeriesFilter = 'all';
-        wishlistSort = 'default';
-        renderWishlistAndStale(container, state, actions);
-      });
-    }
-
-    container.querySelectorAll('[data-stale-m]').forEach(btn => {
-      btn.addEventListener('click', () => actions.updatePrefs({ staleMonths: Number(btn.dataset.staleM) }));
-    });
-
-    container.querySelectorAll('[data-acquire-id]').forEach(btn => {
-      btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
-    });
-
-    container.querySelectorAll('[data-toggle-trade]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const b = state.books.find(x => x.id === btn.dataset.toggleTrade);
-        if (b) actions.updateBook(b.id, { declutterReservedTrade: !b.declutterReservedTrade }, false);
-      });
-    });
-
-    container.querySelectorAll('[data-remove-declutter]').forEach(btn => {
-      btn.addEventListener('click', () => actions.updateBook(btn.dataset.removeDeclutter, { forDeclutter: false, declutterReservedTrade: false }, false));
-    });
-
-    container.querySelectorAll('[data-open-book]').forEach(el => {
-      el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
-    });
-
-    const raffleStaleBtn = container.querySelector('#btn-raffle-stale');
-    if (raffleStaleBtn) {
-      raffleStaleBtn.addEventListener('click', () => {
-        raffleFilters.onlyStale = true;
-        raffleFilters.format = 'all';
-        raffleFilters.genre = 'all';
-        raffleFilters.color = 'all';
-        lastWinnerId = null;
-        actions.navigate('raffle');
-      });
-    }
+    bindWlClear();
+    bindWlCards(container.querySelector('#wl-results-slot'));
   }
 
   // ==========================================================
@@ -842,53 +862,66 @@ window.LibApp.ViewTools = (function () {
     const groupsByReading = rawGroups.filter(matchesReadingFilterForSeries);
     const abandonedSeriesCount = groupsByReading.filter(g => g.abandoned).length;
     const activeSeriesCount = groupsByReading.length - abandonedSeriesCount;
-    const sq = seriesQuery.trim().toLowerCase();
-    const groups = groupsByReading.filter(g => {
-      if (seriesStatusFilter === 'active' && g.abandoned) return false;
-      if (seriesStatusFilter === 'abandoned' && !g.abandoned) return false;
-      if (seriesAuthorFilter !== 'all' && (g.author || '').trim().toLowerCase() !== seriesAuthorFilter) return false;
-      if (seriesGenreFilter !== 'all' && (g.genre || '').trim() !== seriesGenreFilter) return false;
-      if (seriesTypeFilter !== 'all' && g.type !== seriesTypeFilter) return false;
-      if (seriesReleaseFilter !== 'all' && (g.releaseStatus || 'completed') !== seriesReleaseFilter) return false;
-      if (seriesProgressFilter === 'owned_complete' && g.missingCount !== 0) return false;
-      if (seriesProgressFilter === 'owned_missing' && g.missingCount === 0) return false;
-      if (seriesProgressFilter === 'read_complete' && g.readPct < 100) return false;
-      if (seriesProgressFilter === 'read_pending' && g.readPct >= 100) return false;
-      if (sq) {
-        const hay = [
+      const getFilteredSeries = () => {
+        const sq = seriesQuery.trim().toLowerCase();
+        return groupsByReading.filter(g => {
+          if (seriesStatusFilter === 'active' && g.abandoned) return false;
+          if (seriesStatusFilter === 'abandoned' && !g.abandoned) return false;
+          if (seriesAuthorFilter !== 'all' && (g.author || '').trim().toLowerCase() !== seriesAuthorFilter) return false;
+          if (seriesGenreFilter !== 'all' && (g.genre || '').trim() !== seriesGenreFilter) return false;
+          if (seriesTypeFilter !== 'all' && g.type !== seriesTypeFilter) return false;
+          if (seriesReleaseFilter !== 'all' && (g.releaseStatus || 'completed') !== seriesReleaseFilter) return false;
+          if (seriesProgressFilter === 'owned_complete' && g.missingCount !== 0) return false;
+          if (seriesProgressFilter === 'owned_missing' && g.missingCount === 0) return false;
+          if (seriesProgressFilter === 'read_complete' && g.readPct < 100) return false;
+          if (seriesProgressFilter === 'read_pending' && g.readPct >= 100) return false;
+          if (sq && !g._searchHay.includes(sq)) return false;
+          return true;
+        }).sort((a, b) => {
+          if (seriesSort === 'author') return (a.author || 'zzz').localeCompare(b.author || 'zzz', 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR');
+          if (seriesSort === 'books_desc') return (b.books.length - a.books.length) || a.name.localeCompare(b.name, 'pt-BR');
+          if (seriesSort === 'read_desc') return (b.readPct - a.readPct) || a.name.localeCompare(b.name, 'pt-BR');
+          if (seriesSort === 'read_asc') return (a.readPct - b.readPct) || a.name.localeCompare(b.name, 'pt-BR');
+          return a.name.localeCompare(b.name, 'pt-BR');
+        });
+      };
+
+      const getSeriesActiveFilterCount = () => [
+        seriesQuery.trim(),
+        seriesStatusFilter !== 'all',
+        seriesReadingModeFilter !== 'all',
+        seriesPartnerFilter !== 'all',
+        seriesAuthorFilter !== 'all',
+        seriesGenreFilter !== 'all',
+        seriesTypeFilter !== 'all',
+        seriesReleaseFilter !== 'all',
+        seriesProgressFilter !== 'all',
+        seriesSort !== 'name'
+      ].filter(Boolean).length;
+
+      groupsByReading.forEach(g => {
+        g._searchHay = [
           g.name, g.author, g.genre,
           ...(g.books || []).map(b => `${b.title} ${b.author || ''}`)
         ].join(' ').toLowerCase();
-        if (!hay.includes(sq)) return false;
-      }
-      return true;
-    }).sort((a, b) => {
-      if (seriesSort === 'author') return (a.author || 'zzz').localeCompare(b.author || 'zzz', 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR');
-      if (seriesSort === 'books_desc') return (b.books.length - a.books.length) || a.name.localeCompare(b.name, 'pt-BR');
-      if (seriesSort === 'read_desc') return (b.readPct - a.readPct) || a.name.localeCompare(b.name, 'pt-BR');
-      if (seriesSort === 'read_asc') return (a.readPct - b.readPct) || a.name.localeCompare(b.name, 'pt-BR');
-      return a.name.localeCompare(b.name, 'pt-BR');
-    });
+      });
 
-    const seriesActiveFilterCount = [
-      seriesQuery.trim(),
-      seriesStatusFilter !== 'all',
-      seriesReadingModeFilter !== 'all',
-      seriesPartnerFilter !== 'all',
-      seriesAuthorFilter !== 'all',
-      seriesGenreFilter !== 'all',
-      seriesTypeFilter !== 'all',
-      seriesReleaseFilter !== 'all',
-      seriesProgressFilter !== 'all',
-      seriesSort !== 'name'
-    ].filter(Boolean).length;
-    const authors = M.groupAuthors(state.books);
-    const registeredAuthors = M.getRegisteredAuthors(state.books, state.authorsMeta);
-    const knownGenres = [...new Set([...M.GENRE_SUGGESTIONS, ...((actions && actions.getCustomGenres) ? actions.getCustomGenres() : []), ...state.books.map(b => b.genre).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const standaloneBooks = state.books
-      .filter(b => !M.isFormer(b) && (b.seriesType === 'standalone' || !b.seriesName))
-      .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
-    const collections = [...new Set([...(state.collections || []), ...state.books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const groups = getFilteredSeries();
+      const seriesActiveFilterCount = getSeriesActiveFilterCount();
+      const authors = seriesSubTab === 'authors' ? M.groupAuthors(state.books) : [];
+      const ownedAuthorsCount = seriesSubTab === 'authors'
+        ? authors.length
+        : new Set(state.books.filter(M.isOwned).map(b => (b.author || '').trim().toLowerCase()).filter(Boolean)).size;
+      const registeredAuthors = showNewSagaForm ? M.getRegisteredAuthors(state.books, state.authorsMeta) : [];
+      const knownGenres = showNewSagaForm
+        ? [...new Set([...M.GENRE_SUGGESTIONS, ...((actions && actions.getCustomGenres) ? actions.getCustomGenres() : []), ...state.books.map(b => b.genre).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+        : [];
+      const standaloneBooks = showNewSagaForm
+        ? state.books
+            .filter(b => !M.isFormer(b) && (b.seriesType === 'standalone' || !b.seriesName))
+            .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'))
+        : [];
+      const collections = [...new Set([...(state.collections || []), ...state.books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
     const lastSagaImport = actions.getLastSagaImport ? actions.getLastSagaImport() : null;
 
@@ -989,7 +1022,7 @@ window.LibApp.ViewTools = (function () {
 
       <div class="subtabs" role="tablist" style="flex-wrap:wrap">
         <button type="button" class="subtab-btn ${seriesSubTab === 'series' ? 'active' : ''}" data-ser-tab="series">
-          ${icon('layers', 15)} Sagas e Séries (${groups.length})
+          ${icon('layers', 15)} Sagas e Séries (<span id="series-subtab-count">${groups.length}</span>)
         </button>
         <button type="button" class="subtab-btn ${seriesSubTab === 'collections' ? 'active' : ''}" data-ser-tab="collections">
           ${icon('folder', 15)} Coleções Personalizadas (${collections.length})
@@ -998,7 +1031,7 @@ window.LibApp.ViewTools = (function () {
           ${icon('users', 15)} Clubes & Parceiros (${partnerObjects.length})
         </button>
         <button type="button" class="subtab-btn ${seriesSubTab === 'authors' ? 'active' : ''}" data-ser-tab="authors">
-          ${icon('user', 15)} Por Autor (${authors.length})
+          ${icon('user', 15)} Por Autor (${ownedAuthorsCount})
         </button>
       </div>
 
@@ -1063,10 +1096,10 @@ window.LibApp.ViewTools = (function () {
                 <button type="button" class="seg-btn ${seriesReadingModeFilter === 'individual' ? 'active' : ''}" data-srm-flt="individual">${icon('user', 13)} Individuais</button>
                 <button type="button" class="seg-btn ${seriesReadingModeFilter === 'shared' ? 'active' : ''}" data-srm-flt="shared">${icon('users', 13)} Conjuntas</button>
               </div>
-              ${seriesActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="series-flt-clear">${icon('x', 13)} Limpar filtros (${seriesActiveFilterCount})</button>` : ''}
+              <span id="series-clear-slot">${seriesActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="series-flt-clear">${icon('x', 13)} Limpar filtros (${seriesActiveFilterCount})</button>` : ''}</span>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <span class="text-muted" style="font-size:0.83rem">
+              <span class="text-muted" id="series-count-slot" style="font-size:0.83rem">
                 Mostrando <strong>${groups.length}</strong> de ${rawGroups.length} ${rawGroups.length === 1 ? 'saga' : 'sagas'}
               </span>
               <button type="button" class="btn btn-secondary btn-xs" id="btn-jump-partners-tab">
@@ -1077,10 +1110,12 @@ window.LibApp.ViewTools = (function () {
         </section>
       ` : ''}
 
-      ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners, rawGroups) : ''}
-      ${seriesSubTab === 'collections' ? renderCollectionsTab(state, collections) : ''}
-      ${seriesSubTab === 'partners' ? renderPartnersTab(state, partnerObjects, rawGroups) : ''}
-      ${seriesSubTab === 'authors' ? renderSeriesAuthorsTab(authors) : ''}
+      <div id="series-results-slot">
+        ${seriesSubTab === 'series' ? renderSeriesTab(state, groups, allPartners, rawGroups) : ''}
+        ${seriesSubTab === 'collections' ? renderCollectionsTab(state, collections) : ''}
+        ${seriesSubTab === 'partners' ? renderPartnersTab(state, partnerObjects, rawGroups) : ''}
+        ${seriesSubTab === 'authors' ? renderSeriesAuthorsTab(authors) : ''}
+      </div>
     `;
 
     // Bind Subtabs & Reading Mode/Partner Filters
@@ -1105,12 +1140,6 @@ window.LibApp.ViewTools = (function () {
       });
     });
 
-    container.querySelectorAll('[data-toggle-series-abandoned]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        actions.toggleSeriesAbandoned(btn.dataset.toggleSeriesAbandoned);
-      });
-    });
-
     const spSel = container.querySelector('#flt-series-partner');
     if (spSel) {
       spSel.addEventListener('change', () => {
@@ -1119,20 +1148,56 @@ window.LibApp.ViewTools = (function () {
       });
     }
 
+    const resetSeriesFilters = () => {
+      seriesQuery = '';
+      seriesStatusFilter = 'all';
+      seriesReadingModeFilter = 'all';
+      seriesPartnerFilter = 'all';
+      seriesAuthorFilter = 'all';
+      seriesGenreFilter = 'all';
+      seriesTypeFilter = 'all';
+      seriesReleaseFilter = 'all';
+      seriesProgressFilter = 'all';
+      seriesSort = 'name';
+      seriesVisibleLimit = 24;
+      renderSeries(container, state, actions);
+    };
+
+    const bindSeriesClearBtn = () => {
+      const btn = container.querySelector('#series-flt-clear');
+      if (btn) btn.addEventListener('click', resetSeriesFilters);
+    };
+    bindSeriesClearBtn();
+
+    const refreshSeriesResultsOnly = () => {
+      const resultsSlot = container.querySelector('#series-results-slot');
+      if (!resultsSlot || seriesSubTab !== 'series') return;
+      const nextGroups = getFilteredSeries();
+      const nextCnt = getSeriesActiveFilterCount();
+      resultsSlot.innerHTML = renderSeriesTab(state, nextGroups, allPartners, rawGroups);
+      const cntSlot = container.querySelector('#series-count-slot');
+      if (cntSlot) cntSlot.innerHTML = `Mostrando <strong>${nextGroups.length}</strong> de ${rawGroups.length} ${rawGroups.length === 1 ? 'saga' : 'sagas'}`;
+      const subCnt = container.querySelector('#series-subtab-count');
+      if (subCnt) subCnt.textContent = String(nextGroups.length);
+      const clrSlot = container.querySelector('#series-clear-slot');
+      if (clrSlot) {
+        clrSlot.innerHTML = nextCnt > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="series-flt-clear">${icon('x', 13)} Limpar filtros (${nextCnt})</button>` : '';
+        bindSeriesClearBtn();
+      }
+      bindSeriesCardInteractions(resultsSlot, nextGroups);
+    };
+
     const serSearchInp = container.querySelector('#series-search-input');
     if (serSearchInp) {
       serSearchInp.addEventListener('input', () => {
         seriesQuery = serSearchInp.value;
         seriesVisibleLimit = 24;
-        const pos = serSearchInp.selectionStart || seriesQuery.length;
-        renderSeries(container, state, actions);
-        const ref = container.querySelector('#series-search-input');
-        if (ref) { ref.focus(); ref.setSelectionRange(pos, pos); }
+        refreshSeriesResultsOnly();
       });
     }
     const serBindSel = (id, setter) => {
       const el = container.querySelector(id);
-      if (el) el.addEventListener('change', () => { seriesVisibleLimit = 24; setter(el.value); renderSeries(container, state, actions); });
+      if (el) el.addEventListener('change', () => { seriesVisibleLimit = 24; setter(el.value); refreshSeriesResultsOnly(); });
     };
     serBindSel('#series-sort-select', v => { seriesSort = v; });
     serBindSel('#flt-series-author', v => { seriesAuthorFilter = v; });
@@ -1140,39 +1205,6 @@ window.LibApp.ViewTools = (function () {
     serBindSel('#flt-series-type', v => { seriesTypeFilter = v; });
     serBindSel('#flt-series-release', v => { seriesReleaseFilter = v; });
     serBindSel('#flt-series-progress', v => { seriesProgressFilter = v; });
-
-    const serClearBtn = container.querySelector('#series-flt-clear');
-    if (serClearBtn) {
-      serClearBtn.addEventListener('click', () => {
-        seriesQuery = '';
-        seriesStatusFilter = 'all';
-        seriesReadingModeFilter = 'all';
-        seriesPartnerFilter = 'all';
-        seriesAuthorFilter = 'all';
-        seriesGenreFilter = 'all';
-        seriesTypeFilter = 'all';
-        seriesReleaseFilter = 'all';
-        seriesProgressFilter = 'all';
-        seriesSort = 'name';
-        seriesVisibleLimit = 24;
-        renderSeries(container, state, actions);
-      });
-    }
-
-    const loadMoreBtn = container.querySelector('#btn-series-load-more');
-    if (loadMoreBtn) {
-      loadMoreBtn.addEventListener('click', () => {
-        seriesVisibleLimit += 24;
-        renderSeries(container, state, actions);
-      });
-    }
-    const showAllBtn = container.querySelector('#btn-series-show-all');
-    if (showAllBtn) {
-      showAllBtn.addEventListener('click', () => {
-        seriesVisibleLimit = Math.max(groups.length, 9999);
-        renderSeries(container, state, actions);
-      });
-    }
 
     const jumpPartnersBtn = container.querySelector('#btn-jump-partners-tab');
     if (jumpPartnersBtn) {
@@ -1291,36 +1323,6 @@ window.LibApp.ViewTools = (function () {
       });
     }
 
-    container.querySelectorAll('[data-saga-bulk-status]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const [sKey, nextStatus] = btn.dataset.sagaBulkStatus.split('||');
-        const g = rawGroups.find(x => x.key === sKey);
-        if (!g || g.books.length === 0) return;
-        actions.bulkUpdateBooks(g.books.map(b => b.id), { status: nextStatus });
-      });
-    });
-
-    container.querySelectorAll('[data-saga-bulk-format]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const [sKey, nextFmt] = btn.dataset.sagaBulkFormat.split('||');
-        const g = rawGroups.find(x => x.key === sKey);
-        if (!g || g.books.length === 0) return;
-        actions.bulkUpdateBooks(g.books.map(b => b.id), { formats: [nextFmt] });
-      });
-    });
-
-    container.querySelectorAll('[data-saga-bulk-delete-books]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const [sKey, sName] = btn.dataset.sagaBulkDeleteBooks.split('||');
-        const g = rawGroups.find(x => x.key === sKey);
-        if (!g || g.books.length === 0) return;
-        if (window.confirm(`Excluir todos os ${g.books.length} livro(s) da saga "${sName}"?`)) {
-          editingSeriesMetaKey = null;
-          actions.bulkDeleteBooks(g.books.map(b => b.id));
-        }
-      });
-    });
-
     container.querySelector('#btn-add-saga').addEventListener('click', () => {
       seriesSubTab = 'series';
       showNewSagaForm = !showNewSagaForm;
@@ -1365,258 +1367,306 @@ window.LibApp.ViewTools = (function () {
       });
     }
 
-    container.querySelectorAll('[data-delete-series]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const [sKey, sName] = btn.dataset.deleteSeries.split('||');
-        if (window.confirm(`Remover a saga "${sName}"? Os livros cadastrados continuam intactos no seu acervo.`)) {
+    function bindSeriesCardInteractions(scopeEl, activeGroupsList) {
+      if (!scopeEl) return;
+
+      const loadMoreBtn = scopeEl.querySelector('#btn-series-load-more');
+      if (loadMoreBtn) {
+        loadMoreBtn.addEventListener('click', () => {
+          seriesVisibleLimit += 24;
+          refreshSeriesResultsOnly();
+        });
+      }
+      const showAllBtn = scopeEl.querySelector('#btn-series-show-all');
+      if (showAllBtn) {
+        showAllBtn.addEventListener('click', () => {
+          seriesVisibleLimit = Math.max((activeGroupsList || groups).length, 9999);
+          refreshSeriesResultsOnly();
+        });
+      }
+
+      scopeEl.querySelectorAll('[data-toggle-series-abandoned]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          actions.toggleSeriesAbandoned(btn.dataset.toggleSeriesAbandoned);
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-saga-bulk-status]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [sKey, nextStatus] = btn.dataset.sagaBulkStatus.split('||');
+          const g = rawGroups.find(x => x.key === sKey);
+          if (!g || g.books.length === 0) return;
+          actions.bulkUpdateBooks(g.books.map(b => b.id), { status: nextStatus });
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-saga-bulk-format]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [sKey, nextFmt] = btn.dataset.sagaBulkFormat.split('||');
+          const g = rawGroups.find(x => x.key === sKey);
+          if (!g || g.books.length === 0) return;
+          actions.bulkUpdateBooks(g.books.map(b => b.id), { formats: [nextFmt] });
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-saga-bulk-delete-books]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [sKey, sName] = btn.dataset.sagaBulkDeleteBooks.split('||');
+          const g = rawGroups.find(x => x.key === sKey);
+          if (!g || g.books.length === 0) return;
+          if (window.confirm(`Excluir todos os ${g.books.length} livro(s) da saga "${sName}"?`)) {
+            editingSeriesMetaKey = null;
+            actions.bulkDeleteBooks(g.books.map(b => b.id));
+          }
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-delete-series]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [sKey, sName] = btn.dataset.deleteSeries.split('||');
+          if (window.confirm(`Remover a saga "${sName}"? Os livros cadastrados continuam intactos no seu acervo.`)) {
+            editingSeriesMetaKey = null;
+            actions.deleteSeries(sKey);
+          }
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-order-series]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [key, mode] = btn.dataset.orderSeries.split('|');
+          seriesOrderMap[key] = mode;
+          refreshSeriesResultsOnly();
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-edit-smeta]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.editSmeta;
+          editingSeriesMetaKey = editingSeriesMetaKey === key ? null : key;
+          refreshSeriesResultsOnly();
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-merge-series-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fromKey = btn.dataset.mergeSeriesBtn;
+          const form = btn.closest('form');
+          const sel = form && form.querySelector('[data-merge-series-select]');
+          const intoKey = sel && sel.value;
+          if (!intoKey) {
+            actions.showToast('Selecione outra saga para unificar.');
+            return;
+          }
           editingSeriesMetaKey = null;
-          actions.deleteSeries(sKey);
-        }
-      });
-    });
-
-    // Order Mode Toggle per Series
-    container.querySelectorAll('[data-order-series]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const [key, mode] = btn.dataset.orderSeries.split('|');
-        seriesOrderMap[key] = mode;
-        renderSeries(container, state, actions);
-      });
-    });
-
-    // Edit Series Release Status Meta
-    container.querySelectorAll('[data-edit-smeta]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.editSmeta;
-        editingSeriesMetaKey = editingSeriesMetaKey === key ? null : key;
-        renderSeries(container, state, actions);
-      });
-    });
-
-    container.querySelectorAll('[data-merge-series-btn]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const fromKey = btn.dataset.mergeSeriesBtn;
-        const form = btn.closest('form');
-        const sel = form && form.querySelector('[data-merge-series-select]');
-        const intoKey = sel && sel.value;
-        if (!intoKey) {
-          actions.showToast('Selecione outra saga para unificar.');
-          return;
-        }
-        editingSeriesMetaKey = null;
-        actions.mergeSeries(fromKey, intoKey);
-      });
-    });
-
-    container.querySelectorAll('[data-save-smeta-form]').forEach(form => {
-      const modeSel = form.querySelector('select[name="readingMode"]');
-      const partnerArea = form.querySelector('.smeta-partners-area');
-      if (modeSel && partnerArea) {
-        modeSel.addEventListener('change', () => {
-          partnerArea.classList.toggle('hidden', modeSel.value !== 'shared');
+          actions.mergeSeries(fromKey, intoKey);
         });
-      }
+      });
 
-      const typeSel = form.querySelector('select[name="seriesType"]');
-      const totalInp = form.querySelector('input[name="totalVolumes"]');
-      if (typeSel && totalInp) {
-        typeSel.addEventListener('change', () => {
-          if (typeSel.value === 'duology') totalInp.value = 2;
-          else if (typeSel.value === 'trilogy') totalInp.value = 3;
-        });
-      }
+      scopeEl.querySelectorAll('[data-save-smeta-form]').forEach(form => {
+        const modeSel = form.querySelector('select[name="readingMode"]');
+        const partnerArea = form.querySelector('.smeta-partners-area');
+        if (modeSel && partnerArea) {
+          modeSel.addEventListener('change', () => {
+            partnerArea.classList.toggle('hidden', modeSel.value !== 'shared');
+          });
+        }
 
-      form.addEventListener('submit', e => {
-        e.preventDefault();
-        const key = form.dataset.saveSmetaForm;
-        const fd = new FormData(form);
-        const readingMode = fd.get('readingMode') === 'shared' ? 'shared' : 'individual';
-        const checkedP = fd.getAll('smetaPartnersCheck');
-        const newP = String(fd.get('smetaNewPartners') || '').split(',').map(s => s.trim()).filter(Boolean);
-        const mergedP = readingMode === 'shared' ? [...new Set([...checkedP, ...newP])] : [];
-        const applyToVolumes = fd.get('applyToVolumes') === 'on';
-        const parseNum = v => {
-          const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
-          if (!s) return null;
-          const n = Number(s);
-          return Number.isNaN(n) ? null : n;
-        };
+        const typeSel = form.querySelector('select[name="seriesType"]');
+        const totalInp = form.querySelector('input[name="totalVolumes"]');
+        if (typeSel && totalInp) {
+          typeSel.addEventListener('change', () => {
+            if (typeSel.value === 'duology') totalInp.value = 2;
+            else if (typeSel.value === 'trilogy') totalInp.value = 3;
+          });
+        }
 
-        const bookEdits = [];
-        form.querySelectorAll('[data-sedit-book-row]').forEach(row => {
-          const bid = row.dataset.seditBookRow;
-          const volVal = parseNum(row.querySelector('[data-sedit-field="volumeNumber"]').value);
-          const readVal = parseNum(row.querySelector('[data-sedit-field="readingOrder"]').value);
-          const editObj = {
-            id: bid,
-            volumeNumber: volVal,
-            readingOrder: readVal,
-            isSeriesExtra: volVal !== null && !Number.isInteger(volVal)
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          const key = form.dataset.saveSmetaForm;
+          const fd = new FormData(form);
+          const readingMode = fd.get('readingMode') === 'shared' ? 'shared' : 'individual';
+          const checkedP = fd.getAll('smetaPartnersCheck');
+          const newP = String(fd.get('smetaNewPartners') || '').split(',').map(s => s.trim()).filter(Boolean);
+          const mergedP = readingMode === 'shared' ? [...new Set([...checkedP, ...newP])] : [];
+          const applyToVolumes = fd.get('applyToVolumes') === 'on';
+          const parseNum = v => {
+            const s = String(v === null || v === undefined ? '' : v).trim().replace(',', '.');
+            if (!s) return null;
+            const n = Number(s);
+            return Number.isNaN(n) ? null : n;
           };
-          bookEdits.push(editObj);
+
+          const bookEdits = [];
+          form.querySelectorAll('[data-sedit-book-row]').forEach(row => {
+            const bid = row.dataset.seditBookRow;
+            const volVal = parseNum(row.querySelector('[data-sedit-field="volumeNumber"]').value);
+            const readVal = parseNum(row.querySelector('[data-sedit-field="readingOrder"]').value);
+            const editObj = {
+              id: bid,
+              volumeNumber: volVal,
+              readingOrder: readVal,
+              isSeriesExtra: volVal !== null && !Number.isInteger(volVal)
+            };
+            bookEdits.push(editObj);
+          });
+
+          const totalVal = parseNum(fd.get('totalVolumes'));
+          actions.updateSeriesMeta(key, {
+            newName: String(fd.get('seriesName') || '').trim(),
+            type: fd.get('seriesType') || 'saga',
+            totalVolumes: totalVal && totalVal >= 1 ? Math.round(totalVal) : null,
+            releaseStatus: fd.get('releaseStatus'),
+            nextVolumeYear: String(fd.get('nextVolumeYear') || '').trim(),
+            abandoned: fd.get('seriesAbandoned') === 'on',
+            readingMode,
+            readingPartners: mergedP
+          }, applyToVolumes, newP, bookEdits);
+          editingSeriesMetaKey = null;
         });
-
-        const totalVal = parseNum(fd.get('totalVolumes'));
-        actions.updateSeriesMeta(key, {
-          newName: String(fd.get('seriesName') || '').trim(),
-          type: fd.get('seriesType') || 'saga',
-          totalVolumes: totalVal && totalVal >= 1 ? Math.round(totalVal) : null,
-          releaseStatus: fd.get('releaseStatus'),
-          nextVolumeYear: String(fd.get('nextVolumeYear') || '').trim(),
-          abandoned: fd.get('seriesAbandoned') === 'on',
-          readingMode,
-          readingPartners: mergedP
-        }, applyToVolumes, newP, bookEdits);
-        editingSeriesMetaKey = null;
       });
-    });
 
-    // Collection Creation & Deletion
-    const newColForm = container.querySelector('#new-collection-form');
-    if (newColForm) {
-      newColForm.addEventListener('submit', e => {
-        e.preventDefault();
-        const inp = newColForm.querySelector('#inp-new-collection');
-        const name = inp.value.trim();
-        if (!name) return;
-        actions.addCustomCollection(name);
-        inp.value = '';
+      scopeEl.querySelectorAll('[data-ser-move]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const [bookId, dir, groupIdsRaw, mode] = btn.dataset.serMove.split('||');
+          const ids = groupIdsRaw.split(',').filter(Boolean);
+          const idx = ids.indexOf(bookId);
+          const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+          if (idx < 0 || swapIdx < 0 || swapIdx >= ids.length) return;
+          const copy = [...ids];
+          [copy[idx], copy[swapIdx]] = [copy[swapIdx], copy[idx]];
+          if (mode && mode !== 'reading' && actions.reorderSeriesBooks) {
+            actions.reorderSeriesBooks(copy, mode);
+          } else {
+            actions.reorderUniverseBooks(copy, null);
+          }
+        });
       });
+
+      scopeEl.querySelectorAll('[data-ser-open-author]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          actions.openAuthorProfile(btn.dataset.serOpenAuthor, false);
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-open-book]').forEach(el => {
+        el.addEventListener('click', e => {
+          if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]') || e.target.closest('[data-unlink-partner-book]') || e.target.closest('[data-edit-book-direct]')) return;
+          actions.openBookDetail(el.dataset.openBook);
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-edit-book-direct]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          actions.openEditBook(btn.dataset.editBookDirect);
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-series-acquire]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          actions.acquireWishlistBook(btn.dataset.seriesAcquire);
+        });
+      });
+
+      scopeEl.querySelectorAll('[data-add-missing-series]').forEach(el => {
+        el.addEventListener('click', e => {
+          if (e.target.closest('[data-link-book-to-slot]')) return;
+          const serName = el.dataset.addMissingSeries;
+          const smeta = M.getSeriesMetaForKey(state.seriesMeta, serName);
+          actions.openAddBook({
+            seriesName: serName,
+            seriesType: el.dataset.addMissingType,
+            author: el.dataset.addMissingAuthor,
+            genre: el.dataset.addMissingGenre,
+            universe: el.dataset.addMissingUniverse || '',
+            volumeNumber: Number(el.dataset.addMissingVol),
+            seriesTotalVolumes: Number(el.dataset.addMissingTotal),
+            readingMode: smeta.readingMode || 'individual',
+            readingPartners: smeta.readingPartners || []
+          });
+        });
+      });
+
+      function populateSlotLinkSelect(sel) {
+        if (!sel || sel.dataset.populated === '1') return;
+        sel.dataset.populated = '1';
+        const [sKey] = (sel.dataset.linkBookToSlot || '').split('||');
+        const sagaAuthorNorm = (sel.dataset.sagaAuthor || '').trim().toLowerCase();
+        const linkableBooks = state.books
+          .filter(b => !M.isFormer(b) && M.normalizeSeriesKey(b.seriesName) !== sKey)
+          .sort((a, b) => {
+            const aSame = sagaAuthorNorm && (a.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
+            const bSame = sagaAuthorNorm && (b.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
+            if (aSame !== bSame) return aSame - bSame;
+            const aFree = !a.seriesName ? 0 : 1;
+            const bFree = !b.seriesName ? 0 : 1;
+            if (aFree !== bFree) return aFree - bFree;
+            return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          });
+        const frag = document.createDocumentFragment();
+        linkableBooks.forEach(lb => {
+          const opt = document.createElement('option');
+          opt.value = lb.id;
+          opt.textContent = `${lb.title}${lb.author ? ` — ${lb.author}` : ''}`;
+          frag.appendChild(opt);
+        });
+        sel.appendChild(frag);
+      }
+
+      scopeEl.querySelectorAll('[data-link-book-to-slot]').forEach(sel => {
+        sel.addEventListener('click', e => e.stopPropagation());
+        sel.addEventListener('mousedown', () => populateSlotLinkSelect(sel));
+        sel.addEventListener('focus', () => populateSlotLinkSelect(sel));
+        sel.addEventListener('change', () => {
+          if (!sel.value) return;
+          const [sKey, volRaw] = sel.dataset.linkBookToSlot.split('||');
+          actions.linkExistingBookToSeries(sel.value, sKey, Number(volRaw));
+        });
+      });
+
+      // Coleções personalizadas & botão da galeria de autores
+      const newColForm = scopeEl.querySelector('#new-collection-form');
+      if (newColForm) {
+        newColForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const inp = newColForm.querySelector('#inp-new-collection');
+          const name = inp.value.trim();
+          if (!name) return;
+          actions.addCustomCollection(name);
+          inp.value = '';
+        });
+      }
+      scopeEl.querySelectorAll('[data-del-col]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const name = btn.dataset.delCol;
+          if (window.confirm(`Remover a coleção "${name}"? Os livros continuam intactos no seu acervo.`)) {
+            actions.deleteCustomCollection(name);
+          }
+        });
+      });
+      scopeEl.querySelectorAll('[data-add-book-to-col]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const bookId = sel.value;
+          const colName = sel.dataset.addBookToCol;
+          if (!bookId) return;
+          actions.toggleBookInCollection(bookId, colName, true);
+        });
+      });
+      scopeEl.querySelectorAll('[data-remove-book-col]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const [bookId, colName] = btn.dataset.removeBookCol.split('||');
+          actions.toggleBookInCollection(bookId, colName, false);
+        });
+      });
+      const goAuthorsGallery = scopeEl.querySelector('#btn-go-authors-gallery');
+      if (goAuthorsGallery) goAuthorsGallery.addEventListener('click', () => actions.navigate('authors'));
     }
 
-    container.querySelectorAll('[data-del-col]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const name = btn.dataset.delCol;
-        if (window.confirm(`Remover a coleção "${name}"? Os livros continuam intactos no seu acervo.`)) {
-          actions.deleteCustomCollection(name);
-        }
-      });
-    });
-
-    // Quick add book to collection
-    container.querySelectorAll('[data-add-book-to-col]').forEach(sel => {
-      sel.addEventListener('change', () => {
-        const bookId = sel.value;
-        const colName = sel.dataset.addBookToCol;
-        if (!bookId) return;
-        actions.toggleBookInCollection(bookId, colName, true);
-      });
-    });
-
-    container.querySelectorAll('[data-remove-book-col]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const [bookId, colName] = btn.dataset.removeBookCol.split('||');
-        actions.toggleBookInCollection(bookId, colName, false);
-      });
-    });
-
-    const goAuthorsGallery = container.querySelector('#btn-go-authors-gallery');
-    if (goAuthorsGallery) goAuthorsGallery.addEventListener('click', () => actions.navigate('authors'));
-
-    // Bidirectional Series & Universe Reorder (Leitura, Publicação e Recomendada)
-    container.querySelectorAll('[data-ser-move]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const [bookId, dir, groupIdsRaw, mode] = btn.dataset.serMove.split('||');
-        const ids = groupIdsRaw.split(',').filter(Boolean);
-        const idx = ids.indexOf(bookId);
-        const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
-        if (idx < 0 || swapIdx < 0 || swapIdx >= ids.length) return;
-        const copy = [...ids];
-        [copy[idx], copy[swapIdx]] = [copy[swapIdx], copy[idx]];
-        if (mode && mode !== 'reading' && actions.reorderSeriesBooks) {
-          actions.reorderSeriesBooks(copy, mode);
-        } else {
-          actions.reorderUniverseBooks(copy, null);
-        }
-      });
-    });
-
-    container.querySelectorAll('[data-ser-open-author]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        actions.openAuthorProfile(btn.dataset.serOpenAuthor, false);
-      });
-    });
-
-    // Card & Slot Clicks
-    container.querySelectorAll('[data-open-book]').forEach(el => {
-      el.addEventListener('click', e => {
-        if (e.target.closest('[data-series-acquire]') || e.target.closest('[data-remove-book-col]') || e.target.closest('[data-ser-move]') || e.target.closest('[data-unlink-partner-book]') || e.target.closest('[data-edit-book-direct]')) return;
-        actions.openBookDetail(el.dataset.openBook);
-      });
-    });
-
-    container.querySelectorAll('[data-edit-book-direct]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        actions.openEditBook(btn.dataset.editBookDirect);
-      });
-    });
-
-    container.querySelectorAll('[data-series-acquire]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        actions.acquireWishlistBook(btn.dataset.seriesAcquire);
-      });
-    });
-
-    container.querySelectorAll('[data-add-missing-series]').forEach(el => {
-      el.addEventListener('click', e => {
-        if (e.target.closest('[data-link-book-to-slot]')) return;
-        const serName = el.dataset.addMissingSeries;
-        const smeta = M.getSeriesMetaForKey(state.seriesMeta, serName);
-        actions.openAddBook({
-          seriesName: serName,
-          seriesType: el.dataset.addMissingType,
-          author: el.dataset.addMissingAuthor,
-          genre: el.dataset.addMissingGenre,
-          universe: el.dataset.addMissingUniverse || '',
-          volumeNumber: Number(el.dataset.addMissingVol),
-          seriesTotalVolumes: Number(el.dataset.addMissingTotal),
-          readingMode: smeta.readingMode || 'individual',
-          readingPartners: smeta.readingPartners || []
-        });
-      });
-    });
-
-    function populateSlotLinkSelect(sel) {
-      if (!sel || sel.dataset.populated === '1') return;
-      sel.dataset.populated = '1';
-      const [sKey] = (sel.dataset.linkBookToSlot || '').split('||');
-      const sagaAuthorNorm = (sel.dataset.sagaAuthor || '').trim().toLowerCase();
-      const linkableBooks = state.books
-        .filter(b => !M.isFormer(b) && M.normalizeSeriesKey(b.seriesName) !== sKey)
-        .sort((a, b) => {
-          const aSame = sagaAuthorNorm && (a.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
-          const bSame = sagaAuthorNorm && (b.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
-          if (aSame !== bSame) return aSame - bSame;
-          const aFree = !a.seriesName ? 0 : 1;
-          const bFree = !b.seriesName ? 0 : 1;
-          if (aFree !== bFree) return aFree - bFree;
-          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
-        });
-      const frag = document.createDocumentFragment();
-      linkableBooks.forEach(lb => {
-        const opt = document.createElement('option');
-        opt.value = lb.id;
-        opt.textContent = `${lb.title}${lb.author ? ` — ${lb.author}` : ''}`;
-        frag.appendChild(opt);
-      });
-      sel.appendChild(frag);
-    }
-
-    container.querySelectorAll('[data-link-book-to-slot]').forEach(sel => {
-      sel.addEventListener('click', e => e.stopPropagation());
-      sel.addEventListener('mousedown', () => populateSlotLinkSelect(sel));
-      sel.addEventListener('focus', () => populateSlotLinkSelect(sel));
-      sel.addEventListener('change', () => {
-        if (!sel.value) return;
-        const [sKey, volRaw] = sel.dataset.linkBookToSlot.split('||');
-        actions.linkExistingBookToSeries(sel.value, sKey, Number(volRaw));
-      });
-    });
+    bindSeriesCardInteractions(container.querySelector('#series-results-slot'), groups);
   }
 
   function getSlotsForOrderMode(group, orderMode) {
@@ -2220,38 +2270,96 @@ window.LibApp.ViewTools = (function () {
     const genres = [...new Set(somedayBooks.map(b => (b.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const seriesList = [...new Set(somedayBooks.map(b => (b.seriesName || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
-    const q = somedayQuery.trim().toLowerCase();
-    let filtered = somedayBooks.filter(b => {
-      if (somedayAuthorFilter !== 'all' && (b.author || '').trim().toLowerCase() !== somedayAuthorFilter) return false;
-      if (somedayGenreFilter !== 'all' && (b.genre || '').trim() !== somedayGenreFilter) return false;
-      if (somedaySeriesFilter !== 'all') {
-        if (somedaySeriesFilter === '__standalone__' && b.seriesName) return false;
-        if (somedaySeriesFilter !== '__standalone__' && (b.seriesName || '').trim() !== somedaySeriesFilter) return false;
+    const getFilteredSomeday = () => {
+      const q = somedayQuery.trim().toLowerCase();
+      let res = somedayBooks.filter(b => {
+        if (somedayAuthorFilter !== 'all' && (b.author || '').trim().toLowerCase() !== somedayAuthorFilter) return false;
+        if (somedayGenreFilter !== 'all' && (b.genre || '').trim() !== somedayGenreFilter) return false;
+        if (somedaySeriesFilter !== 'all') {
+          if (somedaySeriesFilter === '__standalone__' && b.seriesName) return false;
+          if (somedaySeriesFilter !== '__standalone__' && (b.seriesName || '').trim() !== somedaySeriesFilter) return false;
+        }
+        if (q) {
+          const hay = [b.title, b.author, b.genre, b.seriesName, b.publisher, b.notes].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (somedaySort === 'title') {
+        res = [...res].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      } else if (somedaySort === 'author') {
+        res = [...res].sort((a, b) => (a.author || '').localeCompare(b.author || '', 'pt-BR') || (a.title || '').localeCompare(b.title || '', 'pt-BR'));
+      } else if (somedaySort === 'pages_asc') {
+        res = [...res].sort((a, b) => (Number(a.pages) || 999999) - (Number(b.pages) || 999999));
+      } else if (somedaySort === 'pages_desc') {
+        res = [...res].sort((a, b) => (Number(b.pages) || 0) - (Number(a.pages) || 0));
       }
-      if (q) {
-        const hay = [b.title, b.author, b.genre, b.seriesName, b.publisher, b.notes].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+      return res;
+    };
 
-    if (somedaySort === 'title') {
-      filtered = [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'pt-BR'));
-    } else if (somedaySort === 'author') {
-      filtered = [...filtered].sort((a, b) => (a.author || '').localeCompare(b.author || '', 'pt-BR') || (a.title || '').localeCompare(b.title || '', 'pt-BR'));
-    } else if (somedaySort === 'pages_asc') {
-      filtered = [...filtered].sort((a, b) => (Number(a.pages) || 999999) - (Number(b.pages) || 999999));
-    } else if (somedaySort === 'pages_desc') {
-      filtered = [...filtered].sort((a, b) => (Number(b.pages) || 0) - (Number(a.pages) || 0));
-    }
-
-    const somedayActiveFilterCount = [
+    const getSomedayActiveCount = () => [
       somedayQuery.trim(),
       somedayAuthorFilter !== 'all',
       somedayGenreFilter !== 'all',
       somedaySeriesFilter !== 'all',
       somedaySort !== 'recent'
     ].filter(Boolean).length;
+
+    const renderSomedayCardsHtml = list => {
+      if (list.length === 0) {
+        return `
+          <div class="empty-state">
+            ${icon('bookmark', 36)}
+            <h3>${somedayBooks.length === 0 ? 'Sua lista "Quero Ler" está vazia' : 'Nenhum livro encontrado nesse filtro'}</h3>
+            <p>${somedayBooks.length === 0
+              ? 'Guarde aqui indicações, clássicos e livros que chamaram sua atenção para ler em algum momento.'
+              : 'Tente limpar a busca ou ajustar os filtros selecionados.'}</p>
+            <button type="button" class="btn btn-primary" id="someday-empty-add">${icon('plus', 15)} Adicionar Livro</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="wishlist-grid">
+          ${list.map(b => {
+            const fg = M.getContrastText(b.spineColor);
+            const fmt = M.getFormatMeta(b.wishlistDesiredFormat || (b.formats && b.formats[0]) || 'physical');
+            return `
+              <article class="wish-card">
+                <div class="wish-card-top">
+                  <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+                    ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <span class="badge badge-someday" style="margin-bottom:6px">${icon('bookmark', 11)} Quero ler</span>
+                    <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+                    <div class="card-author">${M.escapeHtml(b.author)}</div>
+                    <div class="table-meta" style="margin-top:5px">
+                      ${M.escapeHtml(b.genre || '—')}${b.pages ? ` • ${b.pages} págs.` : ''} • ${fmt.shortLabel}
+                    </div>
+                    ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
+                  </div>
+                </div>
+                ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
+                <div class="wish-card-footer" style="flex-wrap:wrap;gap:6px">
+                  <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-xs" data-move-to-wishlist="${b.id}">
+                      ${icon('heart', 13)} Mover p/ Wishlist
+                    </button>
+                    <button type="button" class="btn btn-success btn-xs" data-acquire-id="${b.id}">
+                      ${icon('check', 13)} Já adquiri!
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    };
+
+    const filtered = getFilteredSomeday();
+    const somedayActiveFilterCount = getSomedayActiveCount();
 
     container.innerHTML = `
       <div class="page-header">
@@ -2300,114 +2408,86 @@ window.LibApp.ViewTools = (function () {
             </select>
           </div>
           <div class="filter-toggles">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center" id="someday-clear-slot">
               ${somedayActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="someday-flt-clear">${icon('x', 13)} Limpar filtros (${somedayActiveFilterCount})</button>` : '<span></span>'}
             </div>
-            <span class="text-muted" style="font-size:0.83rem">
+            <span class="text-muted" id="someday-count-slot" style="font-size:0.83rem">
               Mostrando <strong>${filtered.length}</strong> de ${somedayBooks.length} ${somedayBooks.length === 1 ? 'livro' : 'livros'}
             </span>
           </div>
         </section>
       ` : ''}
 
-      ${filtered.length === 0 ? `
-        <div class="empty-state">
-          ${icon('bookmark', 36)}
-          <h3>${somedayBooks.length === 0 ? 'Sua lista "Quero Ler" está vazia' : 'Nenhum livro encontrado nesse filtro'}</h3>
-          <p>${somedayBooks.length === 0
-            ? 'Guarde aqui indicações, clássicos e livros que chamaram sua atenção para ler em algum momento.'
-            : 'Tente limpar a busca ou ajustar os filtros selecionados.'}</p>
-          <button type="button" class="btn btn-primary" id="someday-empty-add">${icon('plus', 15)} Adicionar Livro</button>
-        </div>
-      ` : `
-        <div class="wishlist-grid">
-          ${filtered.map(b => {
-            const fg = M.getContrastText(b.spineColor);
-            const fmt = M.getFormatMeta(b.wishlistDesiredFormat || (b.formats && b.formats[0]) || 'physical');
-            return `
-              <article class="wish-card">
-                <div class="wish-card-top">
-                  <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
-                    ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
-                  </div>
-                  <div style="flex:1;min-width:0">
-                    <span class="badge badge-someday" style="margin-bottom:6px">${icon('bookmark', 11)} Quero ler</span>
-                    <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
-                    <div class="card-author">${M.escapeHtml(b.author)}</div>
-                    <div class="table-meta" style="margin-top:5px">
-                      ${M.escapeHtml(b.genre || '—')}${b.pages ? ` • ${b.pages} págs.` : ''} • ${fmt.shortLabel}
-                    </div>
-                    ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
-                  </div>
-                </div>
-                ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
-                <div class="wish-card-footer" style="flex-wrap:wrap;gap:6px">
-                  <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button type="button" class="btn btn-secondary btn-xs" data-move-to-wishlist="${b.id}">
-                      ${icon('heart', 13)} Mover p/ Wishlist
-                    </button>
-                    <button type="button" class="btn btn-success btn-xs" data-acquire-id="${b.id}">
-                      ${icon('check', 13)} Já adquiri!
-                    </button>
-                  </div>
-                </div>
-              </article>
-            `;
-          }).join('')}
-        </div>
-      `}
+      <div id="someday-results-slot">${renderSomedayCardsHtml(filtered)}</div>
     `;
+
+    const bindSomedayCards = scopeEl => {
+      if (!scopeEl) return;
+      const emptyAddBtn = scopeEl.querySelector('#someday-empty-add');
+      if (emptyAddBtn) emptyAddBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
+      scopeEl.querySelectorAll('[data-open-book]').forEach(el => {
+        el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
+      });
+      scopeEl.querySelectorAll('[data-move-to-wishlist]').forEach(btn => {
+        btn.addEventListener('click', () => actions.moveSomedayToWishlist(btn.dataset.moveToWishlist));
+      });
+      scopeEl.querySelectorAll('[data-acquire-id]').forEach(btn => {
+        btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
+      });
+    };
+
+    const bindSomedayClear = () => {
+      const sdClearBtn = container.querySelector('#someday-flt-clear');
+      if (sdClearBtn) {
+        sdClearBtn.addEventListener('click', () => {
+          somedayQuery = '';
+          somedayAuthorFilter = 'all';
+          somedayGenreFilter = 'all';
+          somedaySeriesFilter = 'all';
+          somedaySort = 'recent';
+          renderSomeday(container, state, actions);
+        });
+      }
+    };
+
+    const refreshSomedayOnly = () => {
+      const slot = container.querySelector('#someday-results-slot');
+      if (!slot) return;
+      const nextList = getFilteredSomeday();
+      const nextCnt = getSomedayActiveCount();
+      slot.innerHTML = renderSomedayCardsHtml(nextList);
+      bindSomedayCards(slot);
+      const cntEl = container.querySelector('#someday-count-slot');
+      if (cntEl) cntEl.innerHTML = `Mostrando <strong>${nextList.length}</strong> de ${somedayBooks.length} ${somedayBooks.length === 1 ? 'livro' : 'livros'}`;
+      const clrEl = container.querySelector('#someday-clear-slot');
+      if (clrEl) {
+        clrEl.innerHTML = nextCnt > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="someday-flt-clear">${icon('x', 13)} Limpar filtros (${nextCnt})</button>` : '<span></span>';
+        bindSomedayClear();
+      }
+    };
 
     const addBtn = container.querySelector('#someday-add-btn');
     if (addBtn) addBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
-    const emptyAddBtn = container.querySelector('#someday-empty-add');
-    if (emptyAddBtn) emptyAddBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
 
     const searchInp = container.querySelector('#someday-search-input');
     if (searchInp) {
       searchInp.addEventListener('input', () => {
         somedayQuery = searchInp.value;
-        const pos = searchInp.selectionStart || somedayQuery.length;
-        renderSomeday(container, state, actions);
-        const refocus = container.querySelector('#someday-search-input');
-        if (refocus) {
-          refocus.focus();
-          refocus.setSelectionRange(pos, pos);
-        }
+        refreshSomedayOnly();
       });
     }
 
     const sdBindSel = (id, setter) => {
       const el = container.querySelector(id);
-      if (el) el.addEventListener('change', () => { setter(el.value); renderSomeday(container, state, actions); });
+      if (el) el.addEventListener('change', () => { setter(el.value); refreshSomedayOnly(); });
     };
     sdBindSel('#someday-sort-select', v => { somedaySort = v; });
     sdBindSel('#someday-flt-author', v => { somedayAuthorFilter = v; });
     sdBindSel('#someday-flt-genre', v => { somedayGenreFilter = v; });
     sdBindSel('#someday-flt-series', v => { somedaySeriesFilter = v; });
 
-    const sdClearBtn = container.querySelector('#someday-flt-clear');
-    if (sdClearBtn) {
-      sdClearBtn.addEventListener('click', () => {
-        somedayQuery = '';
-        somedayAuthorFilter = 'all';
-        somedayGenreFilter = 'all';
-        somedaySeriesFilter = 'all';
-        somedaySort = 'recent';
-        renderSomeday(container, state, actions);
-      });
-    }
-
-    container.querySelectorAll('[data-open-book]').forEach(el => {
-      el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
-    });
-    container.querySelectorAll('[data-move-to-wishlist]').forEach(btn => {
-      btn.addEventListener('click', () => actions.moveSomedayToWishlist(btn.dataset.moveToWishlist));
-    });
-    container.querySelectorAll('[data-acquire-id]').forEach(btn => {
-      btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
-    });
+    bindSomedayClear();
+    bindSomedayCards(container.querySelector('#someday-results-slot'));
   }
 
   return {

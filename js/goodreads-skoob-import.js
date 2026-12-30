@@ -208,6 +208,18 @@ window.LibApp.GoodreadsSkoobImport = (function () {
     return '';
   }
 
+  function isEstanteBookLike(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    const fmt = String(obj.format || '').toUpperCase();
+    const st = String(obj.status || '').toUpperCase();
+    if (['PHYSICAL', 'KINDLE', 'MOBILE', 'AUDIOBOOK'].includes(fmt)) return true;
+    if (['WANT_TO_READ', 'READING', 'READ', 'ABANDONED'].includes(st)) return true;
+    if ('halfStarRating' in obj || 'totalDurationMinutes' in obj || 'isOwned' in obj || ('authors' in obj && 'totalPages' in obj)) {
+      return true;
+    }
+    return false;
+  }
+
   function detectSource(rawText, filename) {
     const trimmed = String(rawText || '').replace(/^\uFEFF/, '').trim();
     const lowerName = String(filename || '').toLowerCase();
@@ -216,8 +228,23 @@ window.LibApp.GoodreadsSkoobImport = (function () {
       try {
         const parsed = JSON.parse(trimmed);
         if (parsed && Array.isArray(parsed.response)) return 'skoob_json';
+        if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.books)) {
+          const sample = parsed.books[0] || {};
+          if (
+            isEstanteBookLike(sample) ||
+            'annualReadingGoal' in parsed ||
+            'deletedBooks' in parsed ||
+            ('schemaVersion' in parsed && !('data' in parsed))
+          ) {
+            return 'estante_json';
+          }
+        }
+        if (parsed && !Array.isArray(parsed) && parsed.title && isEstanteBookLike(parsed)) {
+          return 'estante_json';
+        }
         if (Array.isArray(parsed) && parsed.length > 0) {
           const sample = parsed[0] || {};
+          if (isEstanteBookLike(sample)) return 'estante_json';
           if (sample.edicao || 'titulo' in sample || 'estante' in sample || 'ranking' in sample || 'paginas_lidas' in sample) {
             return 'skoob_json';
           }
@@ -416,9 +443,129 @@ window.LibApp.GoodreadsSkoobImport = (function () {
     });
   }
 
+  // ---- Mapeador Estante (jCarlos-netdev/Estante — MIT License, Copyright (c) 2026 José Carlos) ----
+  function estanteDateToIso(val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      const ms = val <= 100000 ? Math.round(val) * 86400000 : val;
+      const d = new Date(ms);
+      if (Number.isNaN(d.getTime())) return '';
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    return parseDateISO(val);
+  }
+
+  function formatEstanteDuration(totalMin) {
+    const n = Math.round(Number(totalMin) || 0);
+    if (n <= 0) return '';
+    const h = Math.floor(n / 60);
+    const m = n % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
+  }
+
+  function mapEstanteRecord(rec, options) {
+    if (!rec || typeof rec !== 'object') return null;
+    const rawTitle = String(rec.title || '').trim();
+    if (!rawTitle) return null;
+
+    const extracted = extractSeriesFromTitle(rawTitle);
+    const author = String(rec.authors || rec.author || '').trim() || 'Autor desconhecido';
+    const isbn = cleanIsbn(rec.isbn);
+    const publisher = String(rec.publisher || '').trim();
+    const year = Math.round(parseNumber(rec.publishedYear || rec.year));
+    const pages = Math.round(parseNumber(rec.totalPages || rec.pages));
+    const coverUrl = String(rec.coverUrl || '').trim();
+
+    const estFmt = String(rec.format || '').toUpperCase();
+    const isOwnedFlag = rec.isOwned !== false;
+    let formats;
+    if (estFmt === 'AUDIOBOOK') {
+      formats = ['audiobook'];
+    } else if (estFmt === 'KINDLE' || estFmt === 'MOBILE') {
+      formats = ['ebook'];
+    } else if (estFmt === 'PHYSICAL') {
+      formats = isOwnedFlag ? ['physical'] : ['borrowed'];
+    } else {
+      formats = mapFormatFromText(rec.format, options.defaultFormat);
+    }
+
+    const estStatus = String(rec.status || '').toUpperCase();
+    const finishedIso = estanteDateToIso(rec.finishedAt);
+    let status = 'unread';
+    if (estStatus === 'READ') {
+      status = 'read';
+    } else if (estStatus === 'ABANDONED') {
+      status = 'abandoned';
+    } else if (estStatus === 'WANT_TO_READ') {
+      status = isOwnedFlag ? 'unread' : (options.toReadStatus || 'wishlist');
+    } else if (estStatus === 'READING') {
+      status = 'unread';
+    } else if (finishedIso) {
+      status = 'read';
+    }
+
+    const halfStar = typeof rec.halfStarRating === 'number' && Number.isFinite(rec.halfStarRating) && rec.halfStarRating > 0
+      ? rec.halfStarRating
+      : parseNumber(rec.rating);
+    const rating = Math.min(5, Math.max(0, Math.round(halfStar * 2) / 2));
+
+    const tags = Array.isArray(rec.tags)
+      ? rec.tags.map(t => String(t).trim()).filter(Boolean)
+      : String(rec.tags || '').split(/[;,]/).map(t => t.trim()).filter(Boolean);
+
+    const seriesName = String(rec.seriesName || '').trim() || extracted.seriesName;
+    const seriesOrder = rec.seriesOrder !== null && rec.seriesOrder !== undefined && rec.seriesOrder !== ''
+      ? parseNumber(rec.seriesOrder)
+      : extracted.volumeNumber;
+
+    const totalDurMin = Math.round(parseNumber(rec.totalDurationMinutes));
+    const curDurMin = Math.round(parseNumber(rec.currentDurationMinutes));
+    const loanedTo = String(rec.lentTo || '').trim();
+    const loanedDate = estanteDateToIso(rec.lentAt);
+    if (loanedTo && status === 'unread' && isOwnedFlag) {
+      status = 'loaned';
+    }
+
+    return M.normalizeBook({
+      id: M.generateId('est_'),
+      title: extracted.title,
+      author,
+      publisher,
+      year: year || '',
+      isbn,
+      pages,
+      coverUrl,
+      formats,
+      status,
+      favorite: Boolean(rec.isFavorite),
+      rating,
+      readDate: status === 'read' ? finishedIso : '',
+      acquisitionDate: estanteDateToIso(rec.createdAt),
+      seriesName,
+      seriesType: seriesName ? 'saga' : 'standalone',
+      volumeNumber: seriesOrder || '',
+      tags,
+      audioNarrator: String(rec.narrator || '').trim(),
+      audioDuration: formatEstanteDuration(totalDurMin),
+      audioDurationTotalMin: totalDurMin > 0 ? totalDurMin : 0,
+      audioListenedMin: curDurMin > 0 ? curDurMin : 0,
+      loanedTo,
+      loanedDate,
+      synopsis: cleanHtmlToText(rec.description),
+      notes: cleanHtmlToText(rec.reviewComment),
+      language: 'Português',
+      spineColor: pickSpineColor(`${extracted.title}|${author}`)
+    });
+  }
+
   function parseFileContent(rawText, filename, userOptions) {
     const opts = {
-      source: 'auto', // 'auto' | 'goodreads' | 'skoob'
+      source: 'auto', // 'auto' | 'goodreads' | 'skoob' | 'estante'
       toReadStatus: 'wishlist', // 'wishlist' | 'unread'
       defaultFormat: 'physical',
       ...(userOptions || {})
@@ -426,14 +573,28 @@ window.LibApp.GoodreadsSkoobImport = (function () {
 
     const detected = opts.source === 'auto'
       ? detectSource(rawText, filename)
-      : (opts.source === 'skoob'
-          ? (String(rawText || '').trim().startsWith('{') || String(rawText || '').trim().startsWith('[') ? 'skoob_json' : 'skoob_csv')
-          : 'goodreads');
+      : (opts.source === 'estante'
+          ? 'estante_json'
+          : (opts.source === 'skoob'
+              ? (String(rawText || '').trim().startsWith('{') || String(rawText || '').trim().startsWith('[') ? 'skoob_json' : 'skoob_csv')
+              : 'goodreads'));
 
     let books = [];
     let sourceLabel = 'Goodreads';
 
-    if (detected === 'skoob_json') {
+    if (detected === 'estante_json') {
+      sourceLabel = 'Estante (JSON)';
+      let parsed;
+      try {
+        parsed = JSON.parse(String(rawText || '').replace(/^\uFEFF/, ''));
+      } catch {
+        return { ok: false, error: 'O arquivo JSON do Estante parece inválido ou incompleto.' };
+      }
+      const list = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed.books) ? parsed.books : (parsed && parsed.title ? [parsed] : []));
+      books = list.map(rec => mapEstanteRecord(rec, opts)).filter(Boolean);
+    } else if (detected === 'skoob_json') {
       sourceLabel = 'Skoob (JSON)';
       let parsed;
       try {
@@ -465,7 +626,7 @@ window.LibApp.GoodreadsSkoobImport = (function () {
     } else {
       return {
         ok: false,
-        error: 'Formato não reconhecido. Envie um arquivo CSV exportado do Goodreads ou um arquivo CSV/JSON exportado do Skoob.'
+        error: 'Formato não reconhecido. Envie um arquivo CSV do Goodreads, CSV/JSON do Skoob ou backup JSON do app Estante.'
       };
     }
 

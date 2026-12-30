@@ -20,6 +20,73 @@ window.LibApp.ModalBackup = (function () {
     return `${dd}/${mm}/${yyyy} às ${hh}:${min}`;
   }
 
+  function buildEstanteKotlinSnippet(webhookUrl, tokenSample) {
+    const tok = tokenSample || 'SEU_TOKEN_ESTANTE_AQUI';
+    return `// Estante (Android) -> Bibliontheca Webhook (sem dependencias extras)
+suspend fun syncBookToBibliontheca(bookJson: String, token: String = "${tok}") =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val url = java.net.URL("${webhookUrl}")
+        val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("X-Estante-Token", token)
+        }
+        try {
+            conn.outputStream.use { it.write(bookJson.toByteArray(Charsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } finally {
+            conn.disconnect()
+        }
+    }
+// Chame quando status == BookStatus.READ passando BackupBook serializado em JSON (ou EstanteBackup completo).`;
+  }
+
+  function buildEstanteTsSnippet(webhookUrl, tokenSample) {
+    const tok = tokenSample || 'SEU_TOKEN_ESTANTE_AQUI';
+    return `// Estante (Web) -> Bibliontheca Webhook
+export async function syncBookToBibliontheca(bookOrBackup: unknown, token = "${tok}") {
+  const res = await fetch("${webhookUrl}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Estante-Token": token
+    },
+    body: JSON.stringify(bookOrBackup)
+  });
+  return res.ok ? res.json() : null;
+}
+// Chame ao marcar book.status === "READ" enviando o objeto BackupBook (ou EstanteBackup completo).`;
+  }
+
+  function copyToClipboard(text, onOk, onErr) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onOk).catch(() => {
+        fallbackCopy(text, onOk, onErr);
+      });
+    } else {
+      fallbackCopy(text, onOk, onErr);
+    }
+  }
+
+  function fallbackCopy(text, onOk, onErr) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      if (onOk) onOk();
+    } catch {
+      if (onErr) onErr();
+    }
+  }
+
   function render(dialogEl, state, actions, uiOpts) {
     const opts = uiOpts || {};
     const status = Storage.getBackupStatus();
@@ -33,6 +100,7 @@ window.LibApp.ModalBackup = (function () {
     const doneBankCount = Object.values((state.challengeBank && state.challengeBank.progress) || {}).filter(p => p && p.completed).length;
 
     let pendingImport = null;
+    let snippetLang = opts.estanteSnippetLang || 'kotlin';
 
     const lastSavedText = formatDateTimePT(status.lastSavedAt) || 'Sincronizado agora';
     const lastExportText = formatDateTimePT(status.lastExportedAt);
@@ -42,6 +110,10 @@ window.LibApp.ModalBackup = (function () {
     const syncState = supaConfigured ? Supa.getSyncStatus() : { status: 'idle' };
     const cloudMeta = supaConfigured ? Supa.loadCloudMeta() : {};
     const lastCloudText = formatDateTimePT(cloudMeta.lastCloudSyncAt);
+    const estanteWebhookUrl = (Supa && Supa.getEstanteWebhookUrl)
+      ? Supa.getEstanteWebhookUrl()
+      : 'https://yjofvtnesngcjnexyjzp.supabase.co/functions/v1/sync-estante';
+    const newEstanteToken = opts.newEstanteToken || '';
 
     dialogEl.innerHTML = `
       <div class="modal-header">
@@ -190,18 +262,105 @@ window.LibApp.ModalBackup = (function () {
           </div>
         </div>
 
-        <!-- 5. Migração do Goodreads & Skoob -->
+        <!-- 5. Sincronização Automática com o App Estante (jCarlos-netdev/Estante — Licença MIT) -->
+        <div class="backup-status-card" id="estante-sync-card" style="margin-top:14px;margin-bottom:0;border-color:rgba(197, 160, 89, 0.38)">
+          <div class="backup-status-head" style="margin-bottom:10px">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
+              <span class="backup-shield-icon">${icon('link', 17)}</span>
+              <div>
+                <div style="font-weight:700;font-size:0.92rem">Sincronização com o App Estante</div>
+                <div class="table-meta">Receba livros concluídos (nota, data, formato e capa) automaticamente ou via backup JSON.</div>
+              </div>
+            </div>
+            <span class="badge" style="background:var(--accent-soft);color:var(--accent)">Auto-Sync</span>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-estante-json-import">
+              ${icon('upload', 14)} Importar Backup (.json) do Estante
+            </button>
+            ${supaUser ? `
+              <button type="button" class="btn btn-primary btn-sm" id="btn-estante-gen-token">
+                ${icon('lock', 14)} Gerar Token Pessoal
+              </button>
+            ` : ''}
+          </div>
+
+          <div style="margin-bottom:10px">
+            <label class="form-label" for="inp-estante-webhook-url" style="font-size:0.76rem;margin-bottom:4px">Endpoint Webhook do Bibliontheca</label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input type="text" class="form-input" id="inp-estante-webhook-url" value="${M.escapeHtml(estanteWebhookUrl)}" readonly style="font-family:monospace;font-size:0.76rem;flex:1" />
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-estante-copy-url" style="white-space:nowrap">
+                ${icon('copy', 13)} Copiar URL
+              </button>
+            </div>
+          </div>
+
+          ${newEstanteToken ? `
+            <div class="backup-import-preview" id="estante-new-token-box" style="margin-bottom:10px;border-color:var(--accent)">
+              <div style="font-weight:700;font-size:0.82rem;color:var(--accent);margin-bottom:4px">
+                Token pessoal gerado — copie agora
+              </div>
+              <div class="table-meta" style="margin-bottom:8px">
+                Por segurança, este token completo é exibido apenas uma vez. Guarde ou cole nas configurações do Estante.
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <input type="text" class="form-input" id="inp-estante-new-token" value="${M.escapeHtml(newEstanteToken)}" readonly style="font-family:monospace;font-size:0.75rem;flex:1" />
+                <button type="button" class="btn btn-primary btn-xs" id="btn-estante-copy-token" style="white-space:nowrap">
+                  ${icon('copy', 13)} Copiar Token
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${supaUser ? `
+            <div id="estante-tokens-list" style="margin-bottom:10px">
+              <div class="table-meta">Carregando tokens ativos...</div>
+            </div>
+          ` : `
+            <div class="table-meta" style="margin-bottom:10px">
+              Entre na sua conta Supabase acima para gerar seu token pessoal e receber automaticamente os livros marcados como lidos no Estante.
+            </div>
+          `}
+
+          <div id="estante-sync-feedback" class="table-meta" style="margin-bottom:8px"></div>
+
+          <details id="estante-code-details" style="margin-top:6px;border-top:1px solid var(--border);padding-top:8px">
+            <summary style="cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--text-secondary);user-select:none">
+              Código pronto para conectar o app Estante (Android / Web)
+            </summary>
+            <div style="margin-top:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <div class="segmented-group" role="group" aria-label="Linguagem do código">
+                  <button type="button" class="seg-btn ${snippetLang === 'kotlin' ? 'active' : ''}" data-estante-lang="kotlin" style="padding:4px 10px;font-size:0.74rem">Kotlin (Android)</button>
+                  <button type="button" class="seg-btn ${snippetLang === 'ts' ? 'active' : ''}" data-estante-lang="ts" style="padding:4px 10px;font-size:0.74rem">TypeScript (Web)</button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-estante-copy-snippet">
+                  ${icon('copy', 13)} Copiar código
+                </button>
+              </div>
+              <pre id="estante-code-pre" style="margin:0;padding:10px;border-radius:8px;background:var(--bg-body);border:1px solid var(--border);font-size:0.72rem;line-height:1.45;overflow-x:auto;white-space:pre;color:var(--text-primary)">${M.escapeHtml(snippetLang === 'ts' ? buildEstanteTsSnippet(estanteWebhookUrl, newEstanteToken) : buildEstanteKotlinSnippet(estanteWebhookUrl, newEstanteToken))}</pre>
+            </div>
+          </details>
+
+          <div class="table-meta" style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);font-size:0.74rem;line-height:1.45">
+            Compatível com <strong>Estante</strong>, criado por <strong>José Carlos</strong>
+            (<a href="https://github.com/jCarlos-netdev/Estante" target="_blank" rel="noopener" style="color:var(--accent)">github.com/jCarlos-netdev/Estante</a>) — Licença MIT.
+          </div>
+        </div>
+
+        <!-- 5.2 Migração do Goodreads & Skoob -->
         <div class="backup-status-card" style="margin-top:14px;margin-bottom:0">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
             <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
               <span class="backup-shield-icon">${icon('bookOpen', 17)}</span>
               <div>
-                <div style="font-weight:700;font-size:0.9rem">Migrar do Goodreads ou Skoob</div>
+                <div style="font-weight:700;font-size:0.9rem">Migrar do Goodreads, Skoob ou Estante</div>
                 <div class="table-meta">Importe seus livros lidos, notas, datas, resenhas e desejos via CSV ou JSON.</div>
               </div>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-open-goodreads-skoob-from-backup">
-              ${icon('upload', 14)} Goodreads / Skoob
+              ${icon('upload', 14)} Importar Arquivo
             </button>
           </div>
         </div>
@@ -503,6 +662,138 @@ window.LibApp.ModalBackup = (function () {
     const openExtBtn = dialogEl.querySelector('#btn-open-goodreads-skoob-from-backup');
     if (openExtBtn) {
       openExtBtn.addEventListener('click', () => actions.openExternalImportModal('auto'));
+    }
+
+    // Bindings: Integração App Estante
+    const openEstanteJsonBtn = dialogEl.querySelector('#btn-open-estante-json-import');
+    if (openEstanteJsonBtn) {
+      openEstanteJsonBtn.addEventListener('click', () => actions.openExternalImportModal('estante'));
+    }
+
+    const copyEstanteUrlBtn = dialogEl.querySelector('#btn-estante-copy-url');
+    if (copyEstanteUrlBtn) {
+      copyEstanteUrlBtn.addEventListener('click', () => {
+        copyToClipboard(
+          estanteWebhookUrl,
+          () => actions.showToast('URL do webhook copiada!'),
+          () => actions.showToast('Não foi possível copiar automaticamente.')
+        );
+      });
+    }
+
+    const copyEstanteTokBtn = dialogEl.querySelector('#btn-estante-copy-token');
+    if (copyEstanteTokBtn && newEstanteToken) {
+      copyEstanteTokBtn.addEventListener('click', () => {
+        copyToClipboard(
+          newEstanteToken,
+          () => actions.showToast('Token pessoal copiado!'),
+          () => actions.showToast('Selecione e copie o token manualmente.')
+        );
+      });
+    }
+
+    const estanteFb = dialogEl.querySelector('#estante-sync-feedback');
+    const codePre = dialogEl.querySelector('#estante-code-pre');
+    dialogEl.querySelectorAll('[data-estante-lang]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        snippetLang = btn.dataset.estanteLang;
+        dialogEl.querySelectorAll('[data-estante-lang]').forEach(b => b.classList.toggle('active', b === btn));
+        if (codePre) {
+          codePre.textContent = snippetLang === 'ts'
+            ? buildEstanteTsSnippet(estanteWebhookUrl, newEstanteToken)
+            : buildEstanteKotlinSnippet(estanteWebhookUrl, newEstanteToken);
+        }
+      });
+    });
+
+    const copySnippetBtn = dialogEl.querySelector('#btn-estante-copy-snippet');
+    if (copySnippetBtn) {
+      copySnippetBtn.addEventListener('click', () => {
+        const snippet = snippetLang === 'ts'
+          ? buildEstanteTsSnippet(estanteWebhookUrl, newEstanteToken)
+          : buildEstanteKotlinSnippet(estanteWebhookUrl, newEstanteToken);
+        copyToClipboard(
+          snippet,
+          () => actions.showToast('Código de integração copiado!'),
+          () => actions.showToast('Selecione e copie o código manualmente.')
+        );
+      });
+    }
+
+    const tokensListEl = dialogEl.querySelector('#estante-tokens-list');
+    async function loadEstanteTokensUI() {
+      if (!tokensListEl || !supaUser || !Supa || !Supa.listEstanteSyncTokens) return;
+      const res = await Supa.listEstanteSyncTokens();
+      if (!dialogEl.contains(tokensListEl)) return;
+      if (!res.ok) {
+        tokensListEl.innerHTML = `<div class="table-meta" style="color:var(--danger)">${M.escapeHtml(res.error || 'Erro ao carregar tokens.')}</div>`;
+        return;
+      }
+      if (!res.tokens.length) {
+        tokensListEl.innerHTML = `<div class="table-meta">Nenhum token ativo ainda. Clique em <strong>Gerar Token Pessoal</strong> para conectar o Estante.</div>`;
+        return;
+      }
+      tokensListEl.innerHTML = `
+        <div class="table-meta" style="margin-bottom:6px;font-weight:600">Tokens ativos (${res.tokens.length}):</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${res.tokens.map(tk => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:var(--bg-body);border:1px solid var(--border);flex-wrap:wrap">
+              <div style="min-width:0;flex:1">
+                <div style="font-size:0.8rem;font-weight:600">${M.escapeHtml(tk.label || 'App Estante')} <code style="font-size:0.74rem;color:var(--accent);margin-left:4px">${M.escapeHtml(tk.token_preview || 'est_...')}</code></div>
+                <div class="table-meta" style="font-size:0.72rem">
+                  Criado em ${M.escapeHtml(formatDateTimePT(tk.created_at) || '—')}${tk.last_used_at ? ` • Último envio: ${M.escapeHtml(formatDateTimePT(tk.last_used_at))}` : ' • Ainda não utilizado'}
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs" data-revoke-token-id="${M.escapeHtml(tk.id)}" style="color:var(--danger)">
+                ${icon('trash', 12)} Revogar
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      tokensListEl.querySelectorAll('[data-revoke-token-id]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const tid = btn.dataset.revokeTokenId;
+          if (!window.confirm('Revogar este token? O app Estante precisará de um novo token para sincronizar.')) return;
+          btn.disabled = true;
+          const rev = await Supa.revokeEstanteSyncToken(tid);
+          if (!rev.ok) {
+            if (estanteFb) {
+              estanteFb.style.color = 'var(--danger)';
+              estanteFb.textContent = rev.error || 'Erro ao revogar token.';
+            }
+            btn.disabled = false;
+            return;
+          }
+          actions.showToast('Token revogado.');
+          loadEstanteTokensUI();
+        });
+      });
+    }
+    if (supaUser) {
+      loadEstanteTokensUI();
+    }
+
+    const genTokenBtn = dialogEl.querySelector('#btn-estante-gen-token');
+    if (genTokenBtn && supaUser && Supa && Supa.generateEstanteSyncToken) {
+      genTokenBtn.addEventListener('click', async () => {
+        genTokenBtn.disabled = true;
+        if (estanteFb) {
+          estanteFb.style.color = 'var(--accent)';
+          estanteFb.textContent = 'Gerando token seguro...';
+        }
+        const res = await Supa.generateEstanteSyncToken('App Estante');
+        if (!res.ok) {
+          if (estanteFb) {
+            estanteFb.style.color = 'var(--danger)';
+            estanteFb.textContent = res.error || 'Não foi possível gerar o token.';
+          }
+          genTokenBtn.disabled = false;
+          return;
+        }
+        actions.showToast('Token pessoal do Estante gerado!');
+        render(dialogEl, state, actions, { ...opts, newEstanteToken: res.token, estanteSnippetLang: snippetLang });
+      });
     }
 
     const pwaInModalBtn = dialogEl.querySelector('#btn-install-pwa-in-modal');

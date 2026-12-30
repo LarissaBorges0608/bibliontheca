@@ -120,6 +120,46 @@ test('GoodreadsSkoobImport lê CSV multilinha do Goodreads, JSON do Skoob e dete
   const dupes = Imp.classifyDuplicates(parsedGr.books, [parsedGr.books[0]]);
   assert.equal(dupes.freshBooks.length, 0);
   assert.equal(dupes.duplicatePairs.length, 1);
+
+  const estanteJson = JSON.stringify({
+    schemaVersion: 3,
+    annualReadingGoal: 20,
+    books: [
+      {
+        title: 'O Nome do Vento',
+        authors: 'Patrick Rothfuss',
+        format: 'PHYSICAL',
+        status: 'READ',
+        halfStarRating: 4.5,
+        isOwned: true,
+        finishedAt: 20600
+      },
+      {
+        title: 'Livro Emprestado',
+        authors: 'Autor X',
+        format: 'PHYSICAL',
+        status: 'READ',
+        isOwned: false
+      },
+      {
+        title: 'Devoradores de Estrelas',
+        authors: 'Andy Weir',
+        format: 'AUDIOBOOK',
+        status: 'READ',
+        narrator: 'Ray Porter',
+        totalDurationMinutes: 970
+      }
+    ]
+  });
+  const parsedEst = Imp.parseFileContent(estanteJson, 'estante-backup.json');
+  assert.equal(parsedEst.ok, true);
+  assert.equal(parsedEst.detectedSource, 'estante_json');
+  assert.equal(parsedEst.books.length, 3);
+  assert.equal(parsedEst.books[0].readDate, '2026-05-27');
+  assert.equal(parsedEst.books[0].rating, 4.5);
+  assert.deepEqual(parsedEst.books[1].formats, ['borrowed']);
+  assert.equal(parsedEst.books[2].audioNarrator, 'Ray Porter');
+  assert.equal(parsedEst.books[2].audioDuration, '16h 10m');
 });
 
 test('sw.js e index.html mantêm versões sincronizadas de todos os scripts e CSS locais', () => {

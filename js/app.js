@@ -1959,7 +1959,14 @@ window.LibApp.App = (function () {
             isbn: existing.isbn || imp.isbn,
             publisher: existing.publisher || imp.publisher,
             favorite: Boolean(existing.favorite || imp.favorite),
+            synopsis: existing.synopsis || imp.synopsis,
             notes: existing.notes || imp.notes,
+            seriesName: existing.seriesName || imp.seriesName,
+            volumeNumber: existing.volumeNumber || imp.volumeNumber,
+            audioNarrator: existing.audioNarrator || imp.audioNarrator,
+            audioDuration: existing.audioDuration || imp.audioDuration,
+            audioDurationTotalMin: existing.audioDurationTotalMin || imp.audioDurationTotalMin,
+            audioListenedMin: existing.audioListenedMin || imp.audioListenedMin,
             formats: [...new Set([...(existing.formats || []), ...(imp.formats || [])])]
           });
         });
@@ -2226,6 +2233,115 @@ window.LibApp.App = (function () {
     // Primeiro verifica recuperação via IndexedDB; só depois sincroniza com a nuvem para evitar corrida e pulls duplicados
     let cloudInitialPullPromise = null;
     let lastPulledUserId = null;
+    let subscribedUserId = null;
+    let lastFocusSyncAt = 0;
+
+    function isAnyFormModalOpen() {
+      const bd = document.getElementById('modal-backdrop');
+      if (!bd || bd.classList.contains('hidden')) return false;
+      return Boolean(bd.querySelector('#book-form, #author-profile-form, #challenge-form, #saga-import-form'));
+    }
+
+    function applyRemoteBookChange(remoteBook, silentToast) {
+      if (!remoteBook || !remoteBook.id) return false;
+      const normalized = M.normalizeBook(remoteBook);
+      const idx = state.books.findIndex(b => b.id === normalized.id);
+      let changed = false;
+
+      if (idx >= 0) {
+        const cur = state.books[idx];
+        const diff = (
+          cur.status !== normalized.status ||
+          Number(cur.rating || 0) !== Number(normalized.rating || 0) ||
+          (cur.readDate || '') !== (normalized.readDate || '') ||
+          (cur.coverUrl || '') !== (normalized.coverUrl || '') ||
+          Boolean(cur.favorite) !== Boolean(normalized.favorite) ||
+          (cur.notes || '') !== (normalized.notes || '') ||
+          JSON.stringify(cur.formats || []) !== JSON.stringify(normalized.formats || [])
+        );
+        if (!diff) return false;
+        state.books[idx] = M.normalizeBook({ ...cur, ...normalized });
+        changed = true;
+      } else {
+        state.books = [...state.books, M.normalizeBook({ ...normalized, manualOrder: state.books.length })];
+        changed = true;
+      }
+
+      if (!changed) return false;
+
+      // Registra autor novo se ainda não existir
+      const cleanAuthor = String(normalized.author || '').trim();
+      let authorsChanged = false;
+      if (cleanAuthor && cleanAuthor.toLowerCase() !== 'autor desconhecido') {
+        const aKey = cleanAuthor.toLowerCase();
+        if (!state.authorsMeta[aKey]) {
+          state.authorsMeta = {
+            ...state.authorsMeta,
+            [aKey]: { name: cleanAuthor, photoUrl: '', country: '', bio: '', links: '', favorite: false }
+          };
+          authorsChanged = true;
+        }
+      }
+
+      // Salva localmente sem disparar eco de volta para a nuvem
+      Storage.saveBooks(state.books, true);
+      if (authorsChanged) Storage.saveAuthorsMeta(state.authorsMeta, true);
+
+      if (!isAnyFormModalOpen()) {
+        renderActiveView();
+      }
+      if (!silentToast) {
+        showToast(`Sincronizado da nuvem: "${normalized.title}"`);
+      }
+      return true;
+    }
+
+    function ensureRemoteBooksSubscription(user) {
+      const Supa = window.LibApp.SupabaseSync;
+      if (!Supa) return;
+      if (!user) {
+        subscribedUserId = null;
+        if (Supa.unsubscribeFromRemoteBooks) Supa.unsubscribeFromRemoteBooks();
+        return;
+      }
+      if (subscribedUserId === user.id) return;
+      subscribedUserId = user.id;
+      if (Supa.subscribeToRemoteBooks) {
+        Supa.subscribeToRemoteBooks(evt => {
+          if (evt && evt.book) {
+            applyRemoteBookChange(evt.book, false);
+          }
+        });
+      }
+    }
+
+    function checkRemoteBooksOnFocus() {
+      const Supa = window.LibApp.SupabaseSync;
+      if (!Supa || !Supa.getUser || !Supa.getUser() || !Supa.pullRemoteBooksOnly) return;
+      if (isAnyFormModalOpen()) return;
+      const now = Date.now();
+      if (now - lastFocusSyncAt < 45000) return;
+      lastFocusSyncAt = now;
+      Supa.pullRemoteBooksOnly().then(res => {
+        if (!res || !res.ok || !Array.isArray(res.books) || res.books.length === 0) return;
+        let updated = 0;
+        let lastTitle = '';
+        res.books.forEach(rb => {
+          if (applyRemoteBookChange(rb, true)) {
+            updated++;
+            lastTitle = rb.title || lastTitle;
+          }
+        });
+        if (updated === 1) {
+          showToast(`Sincronizado da nuvem: "${lastTitle}"`);
+        } else if (updated > 1) {
+          showToast(`${updated} livros sincronizados automaticamente!`);
+        }
+      });
+    }
+
+    window.addEventListener('focus', checkRemoteBooksOnFocus);
+
     function pullCloudIfEmpty(user) {
       if (!user) {
         lastPulledUserId = null;
@@ -2270,9 +2386,11 @@ window.LibApp.App = (function () {
         window.LibApp.SupabaseSync.initSession(user => {
           updateBackupIndicator();
           pullCloudIfEmpty(user);
+          ensureRemoteBooksSubscription(user);
         }).then(user => {
           updateBackupIndicator();
           pullCloudIfEmpty(user);
+          ensureRemoteBooksSubscription(user);
         });
       });
     }

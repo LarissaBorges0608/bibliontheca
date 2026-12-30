@@ -104,7 +104,7 @@ window.LibApp.Storage = (function () {
     }
   }
 
-  function recordLocalSave(isDataMutation) {
+  function recordLocalSave(isDataMutation, skipCloudSync) {
     try { localStorage.setItem(KEYS.CLEAN_SLATE_DONE, '1'); } catch { /* ignore */ }
     const meta = loadBackupMeta();
     meta.lastSavedAt = new Date().toISOString();
@@ -113,7 +113,7 @@ window.LibApp.Storage = (function () {
     }
     saveBackupMeta(meta);
     scheduleMirrorToIndexedDB();
-    if (isDataMutation && window.LibApp.SupabaseSync) {
+    if (isDataMutation && !skipCloudSync && window.LibApp.SupabaseSync) {
       window.LibApp.SupabaseSync.scheduleAutoSync(buildFullSnapshot);
     }
   }
@@ -286,9 +286,9 @@ window.LibApp.Storage = (function () {
     }
   }
 
-  function saveBooks(books) {
+  function saveBooks(books, skipCloudSync) {
     if (!safeSetItem(KEYS.BOOKS, JSON.stringify(books))) return false;
-    recordLocalSave(true);
+    recordLocalSave(true, Boolean(skipCloudSync));
     return true;
   }
 
@@ -389,9 +389,9 @@ window.LibApp.Storage = (function () {
     }
   }
 
-  function saveAuthorsMeta(meta) {
+  function saveAuthorsMeta(meta, skipCloudSync) {
     if (!safeSetItem(KEYS.AUTHORS_META, JSON.stringify(meta))) return false;
-    recordLocalSave(true);
+    recordLocalSave(true, Boolean(skipCloudSync));
     return true;
   }
 

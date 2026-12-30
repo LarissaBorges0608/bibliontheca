@@ -8,6 +8,7 @@
 --   5. public.literary_challenges (Desafios literários por ano, contínuos, personalizados e banco)
 --   6. public.bingo_boards        (Cartelas do Bingo Literário 5x5 por ano/ciclo)
 --   7. public.library_extras      (Sagas, coleções, lançamentos, parceiros e preferências)
+--   8. public.sync_tokens         (Tokens pessoais SHA-256 para integração com o app Estante)
 --
 -- Cole no Supabase Dashboard → SQL Editor → New Query → Run
 -- ============================================================
@@ -16,6 +17,7 @@
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -269,3 +271,47 @@ create policy "bingo_boards_owner_all" on public.bingo_boards
 drop policy if exists "library_extras_owner_all" on public.library_extras;
 create policy "library_extras_owner_all" on public.library_extras
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ============================================================
+-- 8. TOKENS DE SINCRONIZAÇÃO EXTERNA (ex.: App Estante de José Carlos)
+-- ============================================================
+create table if not exists public.sync_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  label text not null default 'App Estante',
+  token_hash text not null unique,
+  token_preview text not null default '',
+  last_used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_sync_tokens_user on public.sync_tokens (user_id);
+
+alter table public.sync_tokens enable row level security;
+
+drop policy if exists "sync_tokens_owner_select" on public.sync_tokens;
+create policy "sync_tokens_owner_select" on public.sync_tokens
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "sync_tokens_owner_insert" on public.sync_tokens;
+create policy "sync_tokens_owner_insert" on public.sync_tokens
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "sync_tokens_owner_delete" on public.sync_tokens;
+create policy "sync_tokens_owner_delete" on public.sync_tokens
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Realtime na tabela books para sincronização automática ao vivo
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'books'
+  ) then
+    alter publication supabase_realtime add table public.books;
+  end if;
+end;
+$$;

@@ -14,6 +14,8 @@ window.LibApp.SupabaseConfig = {
     goals: 'annual_goals',
     challenges: 'literary_challenges',
     bingo: 'bingo_boards',
-    extras: 'library_extras'
-  }
+    extras: 'library_extras',
+    syncTokens: 'sync_tokens'
+  },
+  estanteWebhookUrl: 'https://yjofvtnesngcjnexyjzp.supabase.co/functions/v1/sync-estante'
 };

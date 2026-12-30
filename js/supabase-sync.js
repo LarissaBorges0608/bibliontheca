@@ -11,6 +11,8 @@ window.LibApp.SupabaseSync = (function () {
   let currentUser = null;
   let autoSyncTimer = null;
   let pushInFlight = false;
+  let lastLocalPushAt = 0;
+  let realtimeChannel = null;
   let queuedPushSnapshot = null;
   let queuedPushResolvers = [];
   let syncStatus = 'idle'; // 'idle' | 'syncing' | 'synced' | 'error'
@@ -250,13 +252,20 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       goals: 'annual_goals',
       challenges: 'literary_challenges',
       bingo: 'bingo_boards',
-      extras: 'library_extras'
+      extras: 'library_extras',
+      syncTokens: 'sync_tokens'
     };
+    const url = String(cfg.url || '').trim();
     return {
-      url: String(cfg.url || '').trim(),
+      url,
       anonKey: String(cfg.anonKey || '').trim(),
+      estanteWebhookUrl: String(cfg.estanteWebhookUrl || (url ? `${url}/functions/v1/sync-estante` : '')).trim(),
       tables: { ...defaultTables, ...(cfg.tables || {}) }
     };
+  }
+
+  function getEstanteWebhookUrl() {
+    return getConfig().estanteWebhookUrl;
   }
 
   function isConfigured() {
@@ -380,6 +389,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
 
   async function signOut() {
     cancelPendingSync();
+    unsubscribeFromRemoteBooks();
     const sb = getClient();
     if (!sb) return { ok: true };
     try {
@@ -949,6 +959,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       }
 
       const nowIso = new Date().toISOString();
+      lastLocalPushAt = Date.now();
       saveCloudMeta({ lastCloudSyncAt: nowIso, lastEmail: currentUser.email || '' });
       notifyStatus('synced', '');
       return { ok: true, updatedAt: nowIso };
@@ -1132,9 +1143,145 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     }, 1500);
   }
 
+  // ---- Integração Automática com o App Estante (Tokens SHA-256 + Realtime) ----
+  async function sha256Hex(text) {
+    const bytes = new TextEncoder().encode(String(text || ''));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  function createRandomEstanteToken() {
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    const hex = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+    return `est_${hex}`;
+  }
+
+  async function listEstanteSyncTokens() {
+    const sb = getClient();
+    if (!sb || !currentUser) return { ok: false, tokens: [], error: 'Entre na sua conta Supabase primeiro.' };
+    const table = getConfig().tables.syncTokens || 'sync_tokens';
+    try {
+      const { data, error } = await sb
+        .from(table)
+        .select('id, label, token_preview, last_used_at, created_at')
+        .eq('user_id', currentUser.id)
+        .order('created_at', { ascending: false });
+      if (error) return { ok: false, tokens: [], error: error.message };
+      return { ok: true, tokens: Array.isArray(data) ? data : [] };
+    } catch (err) {
+      return { ok: false, tokens: [], error: err && err.message ? err.message : 'Erro ao listar tokens.' };
+    }
+  }
+
+  async function generateEstanteSyncToken(label) {
+    const sb = getClient();
+    if (!sb || !currentUser) return { ok: false, error: 'Entre na sua conta Supabase para gerar um token.' };
+    if (!window.crypto || !window.crypto.subtle || !window.crypto.getRandomValues) {
+      return { ok: false, error: 'Seu navegador não suporta Web Crypto para gerar tokens seguros.' };
+    }
+    const table = getConfig().tables.syncTokens || 'sync_tokens';
+    try {
+      const rawToken = createRandomEstanteToken();
+      const tokenHash = await sha256Hex(rawToken);
+      const preview = `${rawToken.slice(0, 8)}...${rawToken.slice(-4)}`;
+      const { data, error } = await sb
+        .from(table)
+        .insert({
+          user_id: currentUser.id,
+          label: String(label || 'App Estante').trim().slice(0, 60) || 'App Estante',
+          token_hash: tokenHash,
+          token_preview: preview
+        })
+        .select('id, label, token_preview, last_used_at, created_at')
+        .single();
+      if (error) return { ok: false, error: error.message };
+      return { ok: true, token: rawToken, record: data };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Não foi possível gerar o token.' };
+    }
+  }
+
+  async function revokeEstanteSyncToken(tokenId) {
+    const sb = getClient();
+    if (!sb || !currentUser) return { ok: false, error: 'Entre na sua conta Supabase primeiro.' };
+    const table = getConfig().tables.syncTokens || 'sync_tokens';
+    try {
+      const { error } = await sb
+        .from(table)
+        .delete()
+        .eq('id', tokenId)
+        .eq('user_id', currentUser.id);
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Não foi possível revogar o token.' };
+    }
+  }
+
+  function unsubscribeFromRemoteBooks() {
+    if (realtimeChannel && client && typeof client.removeChannel === 'function') {
+      try { client.removeChannel(realtimeChannel); } catch { /* ignore */ }
+    }
+    realtimeChannel = null;
+  }
+
+  function subscribeToRemoteBooks(onRemoteBookEvent) {
+    unsubscribeFromRemoteBooks();
+    const sb = getClient();
+    if (!sb || !currentUser || typeof sb.channel !== 'function' || typeof onRemoteBookEvent !== 'function') {
+      return false;
+    }
+    const uid = currentUser.id;
+    const booksTable = getConfig().tables.books || 'books';
+    try {
+      realtimeChannel = sb
+        .channel(`bibliontheca-books-${uid}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: booksTable, filter: `user_id=eq.${uid}` },
+          payload => {
+            if (!payload) return;
+            // Ignora eventos causados pelo nosso próprio push local recente
+            if (pushInFlight || (Date.now() - lastLocalPushAt) < 5000) return;
+            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+              if (payload.new && payload.new.id) {
+                onRemoteBookEvent({
+                  eventType: payload.eventType,
+                  book: rowToBook(payload.new)
+                });
+              }
+            }
+          }
+        )
+        .subscribe();
+      return true;
+    } catch {
+      realtimeChannel = null;
+      return false;
+    }
+  }
+
+  async function pullRemoteBooksOnly() {
+    const sb = getClient();
+    if (!sb || !currentUser || pushInFlight) return { ok: false, books: [] };
+    if ((Date.now() - lastLocalPushAt) < 5000) return { ok: false, books: [] };
+    const booksTable = getConfig().tables.books || 'books';
+    try {
+      const { data, error } = await fetchAllUserRows(sb, booksTable, '*', currentUser.id);
+      if (error) return { ok: false, books: [], error: error.message };
+      return { ok: true, books: (data || []).map(rowToBook) };
+    } catch {
+      return { ok: false, books: [] };
+    }
+  }
+
   return {
     SCHEMA_SQL,
     getConfig,
+    getEstanteWebhookUrl,
     isConfigured,
     getClient,
     initSession,
@@ -1150,9 +1297,15 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
     assembleSnapshotFromTables,
     pushSnapshot,
     pullSnapshot,
+    pullRemoteBooksOnly,
     wipeCloudData,
     cancelPendingSync,
     syncAfterLogin,
-    scheduleAutoSync
+    scheduleAutoSync,
+    listEstanteSyncTokens,
+    generateEstanteSyncToken,
+    revokeEstanteSyncToken,
+    subscribeToRemoteBooks,
+    unsubscribeFromRemoteBooks
   };
 })();

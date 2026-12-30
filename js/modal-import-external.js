@@ -51,7 +51,9 @@ window.LibApp.ModalImportExternal = (function () {
         ? 'No Goodreads: acesse <strong>Meus Livros → Importar e Exportar → Exportar Biblioteca</strong> e envie o arquivo <code>goodreads_library_export.csv</code>.'
         : (selectedSource === 'skoob'
           ? 'No Skoob: envie o arquivo <code>.csv</code> ou <code>.json</code> exportado da sua estante (por extensão de exportação do Skoob ou planilha com colunas Título, Autor, Estante e Nota).'
-          : 'Envie o arquivo <code>.csv</code> do <strong>Goodreads</strong> ou o arquivo <code>.csv</code> / <code>.json</code> do <strong>Skoob</strong> — o formato é identificado automaticamente.');
+          : (selectedSource === 'estante'
+            ? 'No app <strong>Estante</strong> (por <a href="https://github.com/jCarlos-netdev/Estante" target="_blank" rel="noopener" style="color:var(--accent)">José Carlos</a>, Licença MIT): acesse <strong>Configurações → Backup → Exportar JSON</strong> e selecione o arquivo gerado.'
+            : 'Envie o arquivo <code>.csv</code> do <strong>Goodreads</strong>, <code>.csv</code> / <code>.json</code> do <strong>Skoob</strong> ou o backup <code>.json</code> do app <strong>Estante</strong> — o formato é identificado automaticamente.'));
 
       dialogEl.innerHTML = `
         <div class="modal-header">
@@ -62,14 +64,15 @@ window.LibApp.ModalImportExternal = (function () {
         </div>
 
         <div class="modal-body">
-          <h2 style="font-size:1.4rem;margin-bottom:4px">Importar do Goodreads ou Skoob</h2>
+          <h2 style="font-size:1.4rem;margin-bottom:4px">Importar do Goodreads, Skoob ou Estante</h2>
           <p class="text-secondary" style="margin:0 0 14px;font-size:0.86rem">
-            Traga seus livros lidos, estante, avaliações, datas de leitura, resenhas e lista de desejos em poucos segundos.
+            Traga seus livros lidos, estante, avaliações, datas de leitura, formatos, capas, resenhas e lista de desejos em poucos segundos.
           </p>
 
           <!-- Seletor de Origem -->
           <div class="segmented-group" role="group" aria-label="Plataforma de origem" style="margin-bottom:12px">
             <button type="button" class="seg-btn ${selectedSource === 'auto' ? 'active' : ''}" data-ext-src="auto">Detectar automático</button>
+            <button type="button" class="seg-btn ${selectedSource === 'estante' ? 'active' : ''}" data-ext-src="estante">Estante (.json)</button>
             <button type="button" class="seg-btn ${selectedSource === 'goodreads' ? 'active' : ''}" data-ext-src="goodreads">Goodreads (.csv)</button>
             <button type="button" class="seg-btn ${selectedSource === 'skoob' ? 'active' : ''}" data-ext-src="skoob">Skoob (.csv / .json)</button>
           </div>
@@ -116,7 +119,7 @@ window.LibApp.ModalImportExternal = (function () {
               ${loadedFileName ? M.escapeHtml(loadedFileName) : 'Selecione o arquivo exportado (.csv ou .json)'}
             </div>
             <div class="table-meta" style="margin-top:2px">
-              ${loadedFileName ? 'Clique para trocar de arquivo' : 'Compatível com Goodreads CSV e Skoob CSV / JSON'}
+              ${loadedFileName ? 'Clique para trocar de arquivo' : 'Compatível com Estante JSON, Goodreads CSV e Skoob CSV / JSON'}
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-pick-ext-file" style="margin-top:10px">
               ${icon('folder', 14)} ${loadedFileName ? 'Escolher outro arquivo' : 'Escolher arquivo'}

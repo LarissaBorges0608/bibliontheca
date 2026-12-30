@@ -40,9 +40,15 @@
 
 - **Acervos Separados:** **Estante Física**, **Acervo Digital** (Kindle, EPUB, PDF e Audiolivros) e **Livros Lidos** (em **Grade Limpa** sem texto sobre as capas ou em **Lombadas** com proporção real por páginas).
 - **Estante Visual Interativa:** ordenação por **Arco-íris (Cor)**, Autor, Título, Gênero, Saga/Volume, Páginas e **Manual (arrastar e soltar)**, além de extração automática da cor da lombada pela capa.
-- **Cadastro Inteligente & Importação:** importação de livros por **link da Amazon**, importação em massa do **Goodreads (`.csv`)** e **Skoob (`.csv` / `.json`)**, alerta de duplicidade, origem detalhada da aquisição, selo independente de **Favoritado** e avaliação com meia estrela (`0,5`).
+- **Cadastro Inteligente & Importação:** importação de livros por **link da Amazon** e **Skoob**, importação em massa do **Goodreads (`.csv`)**, **Skoob (`.csv` / `.json`)** e **Estante (`.json`)**, alerta de duplicidade, origem detalhada da aquisição, selo independente de **Favoritado** e avaliação com meia estrela (`0,5`).
 - **O Pote das Leituras (Sorteio):** sorteio animado que ignora automaticamente continuações de séries cujos volumes anteriores ainda não foram lidos.
-- **Sagas, Universos & Leitura Conjunta:** ordem de leitura/publicação, volumes decimais (`0.5`, `1.5`), coleções personalizadas e registro de parceiros/clubes de leitura.
+- **Sagas & Leitura Conjunta:** ordem de leitura/publicação, volumes decimais (`0.5`, `1.5`), importação em lote de sagas via Texto/CSV, coleções personalizadas e registro de parceiros/clubes de leitura.
 - **Autores & Mapa-Múndi Cartográfico Real:** perfis com foto, bio e busca automática via Wikipedia/Open Library, integrados a um mapa-múndi interativo real (`d3-geo` + `world-atlas`).
 - **Desafios & Metas (com Renovação Anual):** 10 cards visuais (*A a Z*, *Arco-íris*, *12 Meses*, *Onda das Décadas*, *4 Elementos*, *Roda das Estações*, *Escala de Páginas*, *Passaporte de Gêneros*, *Estante dos Tijolões*, *Volta ao Mundo*), **Bingo Literário 5×5**, banco sorteável de 190+ desafios e histórico navegável por ano (`◄ 2026 ►`).
-- **Backup, Nuvem Supabase & Controle Total:** salvamento automático local (`localStorage` + `IndexedDB`), sincronização gratuita por e-mail no **Supabase**, exportação/importação em `.json` e opção de **Resetar Conta** com confirmação.
+- **Backup, Nuvem Supabase & Sincronização com o Estante:** salvamento automático local (`localStorage` + `IndexedDB`), sincronização gratuita por e-mail no **Supabase**, integração automática via webhook + importação `.json` com o app **Estante**, exportação/importação em `.json` e opção de **Resetar Conta** com confirmação.
+
+---
+
+## Integração & Créditos
+
+- **Estante** — Organizador de biblioteca pessoal criado por **José Carlos** ([`jCarlos-netdev/Estante`](https://github.com/jCarlos-netdev/Estante)), distribuído sob a **Licença MIT** (`Copyright (c) 2026 José Carlos`). O Bibliontheca oferece suporte ao formato de backup JSON do Estante e sincronização automática de livros concluídos. Veja a licença completa em [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

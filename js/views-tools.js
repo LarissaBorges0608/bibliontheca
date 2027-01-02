@@ -19,6 +19,7 @@ window.LibApp.ViewTools = (function () {
   let wishlistSort = 'default';
 
   let somedayQuery = '';
+  let somedayPriorityFilter = 'all';
   let somedayAuthorFilter = 'all';
   let somedayGenreFilter = 'all';
   let somedaySeriesFilter = 'all';
@@ -2280,6 +2281,8 @@ window.LibApp.ViewTools = (function () {
     const getFilteredSomeday = () => {
       const q = somedayQuery.trim().toLowerCase();
       let res = somedayBooks.filter(b => {
+        const prio = b.somedayPriority || 'someday';
+        if (somedayPriorityFilter !== 'all' && prio !== somedayPriorityFilter) return false;
         if (somedayAuthorFilter !== 'all' && (b.author || '').trim().toLowerCase() !== somedayAuthorFilter) return false;
         if (somedayGenreFilter !== 'all' && (b.genre || '').trim() !== somedayGenreFilter) return false;
         if (somedaySeriesFilter !== 'all') {
@@ -2306,59 +2309,110 @@ window.LibApp.ViewTools = (function () {
 
     const getSomedayActiveCount = () => [
       somedayQuery.trim(),
+      somedayPriorityFilter !== 'all',
       somedayAuthorFilter !== 'all',
       somedayGenreFilter !== 'all',
       somedaySeriesFilter !== 'all',
       somedaySort !== 'recent'
     ].filter(Boolean).length;
 
+    const renderSingleSomedayCard = b => {
+      const fg = M.getContrastText(b.spineColor);
+      const fmt = M.getFormatMeta(b.wishlistDesiredFormat || (b.formats && b.formats[0]) || 'physical');
+      const curPrio = b.somedayPriority || 'someday';
+      return `
+        <article class="wish-card">
+          <div class="wish-card-top">
+            <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
+              ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 20)}</span>`}
+            </div>
+            <div style="flex:1;min-width:0">
+              <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
+              <div class="card-author">${M.escapeHtml(b.author)}</div>
+              <div class="table-meta" style="margin-top:5px">
+                ${M.escapeHtml(b.genre || '—')}${b.pages ? ` • ${b.pages} págs.` : ''} • ${fmt.shortLabel}
+              </div>
+              ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
+            </div>
+          </div>
+          ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
+          <div class="wish-card-footer" style="flex-wrap:wrap;gap:6px">
+            <select class="form-select someday-card-prio-select" data-someday-change-prio="${b.id}" aria-label="Mover para outra estante de Quero Ler">
+              ${M.SOMEDAY_PRIORITIES.map(p => `<option value="${p.id}" ${curPrio === p.id ? 'selected' : ''}>${M.escapeHtml(p.label)}</option>`).join('')}
+            </select>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
+              <button type="button" class="btn btn-secondary btn-xs" data-move-to-wishlist="${b.id}">
+                ${icon('heart', 13)} Wishlist
+              </button>
+              <button type="button" class="btn btn-success btn-xs" data-acquire-id="${b.id}">
+                ${icon('check', 13)} Já adquiri!
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    };
+
     const renderSomedayCardsHtml = list => {
-      if (list.length === 0) {
+      if (somedayBooks.length === 0) {
         return `
           <div class="empty-state">
             ${icon('bookmark', 36)}
-            <h3>${somedayBooks.length === 0 ? 'Sua lista "Quero Ler" está vazia' : 'Nenhum livro encontrado nesse filtro'}</h3>
-            <p>${somedayBooks.length === 0
-              ? 'Guarde aqui indicações, clássicos e livros que chamaram sua atenção para ler em algum momento.'
-              : 'Tente limpar a busca ou ajustar os filtros selecionados.'}</p>
+            <h3>Sua lista "Quero Ler" está vazia</h3>
+            <p>Organize suas futuras leituras em estantes por prazo: o quanto antes, próximo semestre, nesse ano ou em algum momento.</p>
             <button type="button" class="btn btn-primary" id="someday-empty-add">${icon('plus', 15)} Adicionar Livro</button>
           </div>
         `;
       }
+      if (list.length === 0) {
+        return `
+          <div class="empty-state">
+            ${icon('search', 34)}
+            <h3>Nenhum livro encontrado nesse filtro</h3>
+            <p>Tente limpar a busca ou escolher outra estante de prioridade.</p>
+          </div>
+        `;
+      }
+
+      const hasSearchOrAttrFilter = Boolean(
+        somedayQuery.trim() ||
+        somedayAuthorFilter !== 'all' ||
+        somedayGenreFilter !== 'all' ||
+        somedaySeriesFilter !== 'all'
+      );
+      const targetShelves = somedayPriorityFilter === 'all'
+        ? M.SOMEDAY_PRIORITIES
+        : M.SOMEDAY_PRIORITIES.filter(p => p.id === somedayPriorityFilter);
+
       return `
-        <div class="wishlist-grid">
-          ${list.map(b => {
-            const fg = M.getContrastText(b.spineColor);
-            const fmt = M.getFormatMeta(b.wishlistDesiredFormat || (b.formats && b.formats[0]) || 'physical');
+        <div class="someday-shelves-stack">
+          ${targetShelves.map(prio => {
+            const shelfList = list.filter(b => (b.somedayPriority || 'someday') === prio.id);
+            if (hasSearchOrAttrFilter && shelfList.length === 0) return '';
             return `
-              <article class="wish-card">
-                <div class="wish-card-top">
-                  <div class="card-cover-thumb" style="background:${b.spineColor};color:${fg};cursor:pointer" data-open-book="${b.id}">
-                    ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : M.escapeHtml(b.title.slice(0, 22))}
+              <section class="someday-shelf-section" data-someday-shelf="${prio.id}" aria-label="Estante ${M.escapeHtml(prio.label)}">
+                <div class="someday-shelf-head">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span class="someday-shelf-dot" style="background:${prio.color}"></span>
+                    <h2 class="someday-shelf-title">${M.escapeHtml(prio.label)}</h2>
+                    <span class="split-pill tabular">${shelfList.length} ${shelfList.length === 1 ? 'livro' : 'livros'}</span>
+                    ${prio.sendsToTbr ? `<span class="badge badge-autographed">${icon('pin', 11)} Vai p/ Próximas Leituras</span>` : ''}
                   </div>
-                  <div style="flex:1;min-width:0">
-                    <span class="badge badge-someday" style="margin-bottom:6px">${icon('bookmark', 11)} Quero ler</span>
-                    <div class="card-title" style="cursor:pointer" data-open-book="${b.id}">${M.escapeHtml(b.title)}</div>
-                    <div class="card-author">${M.escapeHtml(b.author)}</div>
-                    <div class="table-meta" style="margin-top:5px">
-                      ${M.escapeHtml(b.genre || '—')}${b.pages ? ` • ${b.pages} págs.` : ''} • ${fmt.shortLabel}
-                    </div>
-                    ${b.seriesName ? `<div class="table-meta">${icon('layers', 11)} ${M.escapeHtml(b.seriesName)} #${b.volumeNumber || '?'}</div>` : ''}
-                  </div>
+                  <button type="button" class="btn btn-ghost btn-xs" data-someday-add-prio="${prio.id}">
+                    ${icon('plus', 12)} Adicionar aqui
+                  </button>
                 </div>
-                ${b.notes ? `<p style="margin:0;font-size:0.83rem;color:var(--text-secondary)">${M.escapeHtml(b.notes)}</p>` : ''}
-                <div class="wish-card-footer" style="flex-wrap:wrap;gap:6px">
-                  <button type="button" class="btn btn-ghost btn-xs" data-open-book="${b.id}">Ver ficha</button>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button type="button" class="btn btn-secondary btn-xs" data-move-to-wishlist="${b.id}">
-                      ${icon('heart', 13)} Mover p/ Wishlist
-                    </button>
-                    <button type="button" class="btn btn-success btn-xs" data-acquire-id="${b.id}">
-                      ${icon('check', 13)} Já adquiri!
-                    </button>
+
+                ${shelfList.length === 0 ? `
+                  <div class="overview-strip-empty">
+                    <span>Nenhum livro nesta estante ainda.</span>
                   </div>
-                </div>
-              </article>
+                ` : `
+                  <div class="wishlist-grid">
+                    ${shelfList.map(renderSingleSomedayCard).join('')}
+                  </div>
+                `}
+              </section>
             `;
           }).join('')}
         </div>
@@ -2415,8 +2469,19 @@ window.LibApp.ViewTools = (function () {
             </select>
           </div>
           <div class="filter-toggles">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center" id="someday-clear-slot">
-              ${somedayActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="someday-flt-clear">${icon('x', 13)} Limpar filtros (${somedayActiveFilterCount})</button>` : '<span></span>'}
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <div class="segmented-group" role="group" aria-label="Filtrar estantes do Quero Ler">
+                <button type="button" class="seg-btn ${somedayPriorityFilter === 'all' ? 'active' : ''}" data-someday-prio="all">
+                  Todas (${somedayBooks.length})
+                </button>
+                ${M.SOMEDAY_PRIORITIES.map(p => {
+                  const cnt = somedayBooks.filter(b => (b.somedayPriority || 'someday') === p.id).length;
+                  return `<button type="button" class="seg-btn ${somedayPriorityFilter === p.id ? 'active' : ''}" data-someday-prio="${p.id}">${M.escapeHtml(p.shortLabel)} (${cnt})</button>`;
+                }).join('')}
+              </div>
+              <span id="someday-clear-slot">
+                ${somedayActiveFilterCount > 0 ? `<button type="button" class="btn btn-ghost btn-xs" id="someday-flt-clear">${icon('x', 13)} Limpar filtros (${somedayActiveFilterCount})</button>` : ''}
+              </span>
             </div>
             <span class="text-muted" id="someday-count-slot" style="font-size:0.83rem">
               Mostrando <strong>${filtered.length}</strong> de ${somedayBooks.length} ${somedayBooks.length === 1 ? 'livro' : 'livros'}
@@ -2441,6 +2506,14 @@ window.LibApp.ViewTools = (function () {
       scopeEl.querySelectorAll('[data-acquire-id]').forEach(btn => {
         btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
       });
+      scopeEl.querySelectorAll('[data-someday-add-prio]').forEach(btn => {
+        btn.addEventListener('click', () => actions.openAddBook({ status: 'someday', somedayPriority: btn.dataset.somedayAddPrio }));
+      });
+      scopeEl.querySelectorAll('[data-someday-change-prio]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          actions.updateBook(sel.dataset.somedayChangePrio, { somedayPriority: sel.value }, false);
+        });
+      });
     };
 
     const bindSomedayClear = () => {
@@ -2448,6 +2521,7 @@ window.LibApp.ViewTools = (function () {
       if (sdClearBtn) {
         sdClearBtn.addEventListener('click', () => {
           somedayQuery = '';
+          somedayPriorityFilter = 'all';
           somedayAuthorFilter = 'all';
           somedayGenreFilter = 'all';
           somedaySeriesFilter = 'all';
@@ -2475,6 +2549,13 @@ window.LibApp.ViewTools = (function () {
 
     const addBtn = container.querySelector('#someday-add-btn');
     if (addBtn) addBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
+
+    container.querySelectorAll('[data-someday-prio]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        somedayPriorityFilter = btn.dataset.somedayPrio;
+        renderSomeday(container, state, actions);
+      });
+    });
 
     const searchInp = container.querySelector('#someday-search-input');
     if (searchInp) {

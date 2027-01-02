@@ -506,6 +506,7 @@ create policy "custom_shelves_owner_delete" on public.custom_shelves for delete 
       audioPlatform: b.audioPlatform || '',
       wishlistPriority: b.wishlistPriority || 'no_rush',
       wishlistDesiredFormat: b.wishlistDesiredFormat || '',
+      somedayPriority: b.somedayPriority || 'someday',
       forDeclutter: Boolean(b.forDeclutter),
       declutterType: b.declutterType || 'sale',
       declutterPrice: b.declutterPrice ?? '',

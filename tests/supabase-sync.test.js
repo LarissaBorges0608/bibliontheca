@@ -80,6 +80,7 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
     loanedDate: '2025-02-01',
     wishlistPriority: 'this_month',
     wishlistDesiredFormat: 'physical',
+    somedayPriority: 'asap',
     forDeclutter: true,
     declutterType: 'both',
     declutterPrice: 95,

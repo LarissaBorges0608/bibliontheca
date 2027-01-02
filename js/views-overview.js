@@ -127,6 +127,23 @@ window.LibApp.ViewOverview = (function () {
       }
     });
 
+    // Livros "Quero Ler" marcados como "O quanto antes" e "No próximo semestre" entram automaticamente na Fila Imediata
+    const somedayAsap = activeBooks
+      .filter(b => b.status === 'someday' && b.somedayPriority === 'asap' && !seen.has(b.id))
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    somedayAsap.forEach(b => {
+      seen.add(b.id);
+      items.push({ book: b, source: 'someday_asap' });
+    });
+
+    const somedaySemester = activeBooks
+      .filter(b => b.status === 'someday' && b.somedayPriority === 'next_semester' && !seen.has(b.id))
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    somedaySemester.forEach(b => {
+      seen.add(b.id);
+      items.push({ book: b, source: 'someday_semester' });
+    });
+
     const raffledIds = Array.isArray(prefs && prefs.recentRaffleIds) ? prefs.recentRaffleIds : [];
     raffledIds.forEach(id => {
       const b = bookById.get(id);
@@ -549,7 +566,12 @@ window.LibApp.ViewOverview = (function () {
               const fg = M.getContrastText(bg);
               const sourceLabel = source === 'pinned'
                 ? 'Fixado'
-                : (source === 'raffled' ? 'Sorteado' : 'Sugerido');
+                : (source === 'someday_asap'
+                  ? 'O quanto antes'
+                  : (source === 'someday_semester'
+                    ? 'Próx. semestre'
+                    : (source === 'raffled' ? 'Sorteado' : 'Sugerido')));
+              const sourceCls = (source === 'someday_asap' || source === 'someday_semester') ? 'pinned' : source;
               return `
                 <article class="read-cover-card overview-tbr-card" data-open-book="${b.id}">
                   <div class="read-card-cover ${b.coverUrl ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg};color:${fg}">
@@ -561,7 +583,7 @@ window.LibApp.ViewOverview = (function () {
                     <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
                     <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
                     <div class="overview-card-foot">
-                      <span class="overview-source-tag is-${source}">${sourceLabel}</span>
+                      <span class="overview-source-tag is-${sourceCls}">${sourceLabel}</span>
                       <div style="display:flex;align-items:center;gap:2px">
                         <button type="button" class="overview-mini-icon-btn ${source === 'pinned' ? 'is-active' : ''}" data-tbr-toggle="${b.id}" title="${source === 'pinned' ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}" aria-label="${source === 'pinned' ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}">
                           ${icon(source === 'pinned' ? 'x' : 'pin', 12)}

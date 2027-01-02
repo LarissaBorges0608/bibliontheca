@@ -107,11 +107,25 @@ window.LibApp.ModalBook = (function () {
             ` : ''}
 
             ${book.status === 'someday' ? `
-              <div class="info-callout info-amber">
-                <span>${icon('bookmark', 14)} Na lista <strong>Quero Ler (em algum momento)</strong></span>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="btn btn-secondary btn-xs" id="detail-move-wishlist-btn">${icon('heart', 13)} Mover p/ Wishlist</button>
-                  <button type="button" class="btn btn-success btn-xs" id="detail-acquire-btn">${icon('check', 13)} Já adquiri!</button>
+              <div class="info-callout info-amber" style="flex-direction:column;align-items:stretch;gap:9px" id="detail-someday-priority-box">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <span>${icon('bookmark', 14)} Na lista <strong>Quero Ler</strong> — <strong>${M.escapeHtml(M.getSomedayPriorityMeta(book.somedayPriority).label)}</strong></span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-xs" id="detail-move-wishlist-btn">${icon('heart', 13)} Mover p/ Wishlist</button>
+                    <button type="button" class="btn btn-success btn-xs" id="detail-acquire-btn">${icon('check', 13)} Já adquiri!</button>
+                  </div>
+                </div>
+                <div class="someday-priority-picker" role="group" aria-label="Quando pretende ler este livro">
+                  ${M.SOMEDAY_PRIORITIES.map(p => {
+                    const active = (book.somedayPriority || 'someday') === p.id;
+                    return `
+                      <button type="button" class="toggle-chip someday-prio-btn ${active ? 'active' : ''}" data-set-someday-prio="${p.id}" title="${p.sendsToTbr ? 'Envia automaticamente para Próximas Leituras' : p.label}">
+                        ${icon(active ? 'check' : 'clock', 11)}
+                        <span>${M.escapeHtml(p.label)}</span>
+                        ${p.sendsToTbr ? `<span class="someday-tbr-hint">• Próximas</span>` : ''}
+                      </button>
+                    `;
+                  }).join('')}
                 </div>
               </div>
             ` : ''}
@@ -481,6 +495,14 @@ window.LibApp.ModalBook = (function () {
       });
     }
 
+    dialogEl.querySelectorAll('[data-set-someday-prio]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextPrio = btn.dataset.setSomedayPrio;
+        if (nextPrio === (book.somedayPriority || 'someday')) return;
+        actions.updateBook(book.id, { somedayPriority: nextPrio }, true);
+      });
+    });
+
     dialogEl.querySelectorAll('[data-quick-status]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextStatus = btn.dataset.quickStatus;
@@ -776,6 +798,19 @@ window.LibApp.ModalBook = (function () {
                 <select class="form-select" id="f-wishlistDesiredFormat" name="wishlistDesiredFormat">
                   ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${data.wishlistDesiredFormat === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
                 </select>
+              </div>
+
+              <div class="form-group span-2 ${data.status === 'someday' ? '' : 'hidden'}" id="group-someday-priority">
+                <label class="form-label">Quando você pretende ler?</label>
+                <div class="someday-form-options">
+                  ${M.SOMEDAY_PRIORITIES.map(p => `
+                    <label class="format-check-pill someday-prio-pill">
+                      <input type="radio" name="somedayPriority" value="${p.id}" ${(data.somedayPriority || 'someday') === p.id ? 'checked' : ''} />
+                      <span>${M.escapeHtml(p.label)}</span>
+                      ${p.sendsToTbr ? `<span class="someday-tbr-hint">→ Próximas Leituras</span>` : ''}
+                    </label>
+                  `).join('')}
+                </div>
               </div>
 
               <div class="form-group span-2">
@@ -1466,6 +1501,8 @@ window.LibApp.ModalBook = (function () {
       dialogEl.querySelector('#group-loaned-date').classList.toggle('hidden', val !== 'loaned');
       dialogEl.querySelector('#group-wish-priority').classList.toggle('hidden', val !== 'wishlist');
       dialogEl.querySelector('#group-wish-format').classList.toggle('hidden', val !== 'wishlist');
+      const sdPrioGrp = dialogEl.querySelector('#group-someday-priority');
+      if (sdPrioGrp) sdPrioGrp.classList.toggle('hidden', val !== 'someday');
     });
 
     // ---- Acquisition Source -> Gift ----
@@ -2056,6 +2093,7 @@ window.LibApp.ModalBook = (function () {
         borrowedFrom: selectedFormats.includes('borrowed') ? fd.get('borrowedFrom') : '',
         wishlistPriority: fd.get('wishlistPriority'),
         wishlistDesiredFormat: fd.get('wishlistDesiredFormat'),
+        somedayPriority: fd.get('somedayPriority') || data.somedayPriority || 'someday',
         forDeclutter: Boolean(data.forDeclutter),
         declutterType: data.declutterType || 'sale',
         declutterPrice: data.declutterPrice,

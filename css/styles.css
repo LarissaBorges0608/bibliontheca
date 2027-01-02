@@ -8079,3 +8079,91 @@ h1, h2, h3 {
 .custom-shelf-cabinet {
   margin-top: 4px;
 }
+
+/* ============================================================
+   QUERO LER — ESTANTES POR PRIORIDADE & CONTROLES NA FICHA
+   ============================================================ */
+.someday-form-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 540px) {
+  .someday-form-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.someday-prio-pill {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.someday-prio-pill:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.someday-priority-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.someday-prio-btn {
+  font-size: 0.76rem;
+  padding: 5px 10px;
+}
+
+.someday-tbr-hint {
+  font-size: 0.68rem;
+  opacity: 0.78;
+  font-weight: 500;
+}
+
+.someday-shelves-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.someday-shelf-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.someday-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.someday-shelf-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.someday-shelf-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.14rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.someday-card-prio-select {
+  font-size: 0.76rem;
+  padding: 4px 8px;
+  max-width: 200px;
+}

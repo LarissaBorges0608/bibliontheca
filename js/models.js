@@ -103,6 +103,13 @@ window.LibApp.Models = (function () {
     { id: 'no_rush', label: 'Sem pressa', color: '#64748b' }
   ];
 
+  const SOMEDAY_PRIORITIES = [
+    { id: 'asap', label: 'Quero ler o quanto antes', shortLabel: 'O quanto antes', sendsToTbr: true, color: '#881337' },
+    { id: 'next_semester', label: 'No próximo semestre', shortLabel: 'Próx. semestre', sendsToTbr: true, color: '#b45309' },
+    { id: 'this_year', label: 'Nesse ano', shortLabel: 'Nesse ano', sendsToTbr: false, color: '#92400e' },
+    { id: 'someday', label: 'Em algum momento', shortLabel: 'Em algum momento', sendsToTbr: false, color: '#64748b' }
+  ];
+
   const GENRE_SUGGESTIONS = [
     'Ficção Literária', 'Fantasia', 'Ficção Científica', 'Romance',
     'Suspense / Thriller', 'Clássicos', 'Realismo Mágico', 'Ficção Histórica',
@@ -245,6 +252,14 @@ window.LibApp.Models = (function () {
 
   function getPriorityMeta(priorityId) {
     return WISHLIST_PRIORITIES.find(p => p.id === priorityId) || WISHLIST_PRIORITIES[3];
+  }
+
+  function getSomedayPriorityMeta(priorityId) {
+    return SOMEDAY_PRIORITIES.find(p => p.id === priorityId) || SOMEDAY_PRIORITIES[3];
+  }
+
+  function isSomedayImmediateTbr(book) {
+    return Boolean(book && book.status === 'someday' && (book.somedayPriority === 'asap' || book.somedayPriority === 'next_semester'));
   }
 
   function getAcquisitionSourceMeta(sourceId) {
@@ -1336,6 +1351,7 @@ window.LibApp.Models = (function () {
       borrowedFrom: (raw.borrowedFrom || '').trim(),
       wishlistPriority: WISHLIST_PRIORITIES.some(p => p.id === raw.wishlistPriority) ? raw.wishlistPriority : 'no_rush',
       wishlistDesiredFormat: normalizeFormatId(raw.wishlistDesiredFormat) || 'physical',
+      somedayPriority: SOMEDAY_PRIORITIES.some(p => p.id === raw.somedayPriority) ? raw.somedayPriority : 'someday',
       forDeclutter: Boolean(raw.forDeclutter),
       declutterType: ['sale', 'trade', 'both'].includes(raw.declutterType) ? raw.declutterType : 'sale',
       declutterPrice: parseOptionalNumber(raw.declutterPrice),
@@ -1354,6 +1370,7 @@ window.LibApp.Models = (function () {
     SERIES_TYPES,
     SERIES_RELEASE_STATUSES,
     WISHLIST_PRIORITIES,
+    SOMEDAY_PRIORITIES,
     GOAL_DURATION_TYPES,
     READING_MODES,
     GENRE_SUGGESTIONS,
@@ -1371,6 +1388,8 @@ window.LibApp.Models = (function () {
     normalizeFormatsList,
     parseDurationToMinutes,
     getPriorityMeta,
+    getSomedayPriorityMeta,
+    isSomedayImmediateTbr,
     getAcquisitionSourceMeta,
     getValidAcquisitionSourcesForFormats,
     getArrivalConditionMeta,

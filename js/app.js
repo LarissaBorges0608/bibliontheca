@@ -9,7 +9,7 @@ window.LibApp.App = (function () {
   const Storage = window.LibApp.Storage;
 
   const state = {
-    activeTab: 'home',
+    activeTab: 'overview',
     books: [],
     prefs: {},
     seriesMeta: {},
@@ -159,6 +159,9 @@ window.LibApp.App = (function () {
     updateBackupIndicator();
 
     switch (state.activeTab) {
+      case 'overview':
+        window.LibApp.ViewOverview.render(main, state, actions);
+        break;
       case 'home':
         window.LibApp.ViewHome.render(main, state, actions, 'physical');
         break;
@@ -196,7 +199,7 @@ window.LibApp.App = (function () {
         window.LibApp.ViewStats.render(main, state, actions);
         break;
       default:
-        window.LibApp.ViewHome.render(main, state, actions);
+        window.LibApp.ViewOverview.render(main, state, actions);
     }
   }
 
@@ -1816,6 +1819,80 @@ window.LibApp.App = (function () {
       actions.pinChecklistItem(itemId, !isPinned, false);
     },
 
+    openAnnualGoalModal(opts) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalAnnualGoal.render(dialog, state, actions, opts || {});
+      openModal();
+    },
+
+    savePrimaryAnnualGoal({ existingGoalId, title, targetBooks, mandatoryBookIds }) {
+      const curYear = new Date().getFullYear();
+      const yKey = String(curYear);
+      const cleanMandatory = Array.isArray(mandatoryBookIds) ? [...new Set(mandatoryBookIds)] : [];
+      const existing = (state.goals || []).find(g => g.id === existingGoalId) || null;
+      const baseCycle = {
+        durationType: 'recurring_annual',
+        periodType: 'current_year',
+        lastCycleKey: yKey,
+        startDate: `${yKey}-01-01`,
+        deadlineDate: `${yKey}-12-31`
+      };
+
+      const nextGoal = existing
+        ? {
+            ...existing,
+            ...baseCycle,
+            title: title || existing.title || `Meta de Leitura ${curYear}`,
+            targetBooks: Math.max(1, Number(targetBooks) || 1),
+            autoCountPeriod: true,
+            isPrimaryAnnual: true,
+            mandatoryBookIds: cleanMandatory,
+            mandatoryByYear: {
+              ...(existing.mandatoryByYear || {}),
+              [yKey]: cleanMandatory
+            }
+          }
+        : {
+            id: 'goal_annual_primary',
+            ...baseCycle,
+            title: title || `Meta de Leitura ${curYear}`,
+            targetBooks: Math.max(1, Number(targetBooks) || 1),
+            targetPages: 0,
+            autoCountPeriod: true,
+            linkedBookIds: [],
+            cycleHistory: [],
+            isPrimaryAnnual: true,
+            mandatoryBookIds: cleanMandatory,
+            mandatoryByYear: { [yKey]: cleanMandatory }
+          };
+
+      if (existing) {
+        state.goals = (state.goals || []).map(g => (g.id === existing.id ? nextGoal : { ...g, isPrimaryAnnual: false }));
+        showToast(`Meta de ${curYear} atualizada (${nextGoal.targetBooks} livros)!`);
+      } else {
+        state.goals = [
+          nextGoal,
+          ...(state.goals || []).map(g => ({ ...g, isPrimaryAnnual: false }))
+        ];
+        showToast(`Meta de ${curYear} definida: ${nextGoal.targetBooks} livros!`);
+      }
+      Storage.saveGoals(state.goals);
+      renderActiveView();
+    },
+
+    quickToggleMandatoryBookRead(bookId) {
+      const target = (state.books || []).find(b => b.id === bookId);
+      if (!target) return;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (target.status === 'read') {
+        actions.updateBook(bookId, { status: 'unread', readDate: '' }, false);
+        showToast(`"${target.title}" voltou para pendente.`);
+      } else {
+        actions.updateBook(bookId, { status: 'read', readDate: target.readDate || todayIso }, false);
+        showToast(`"${target.title}" marcado como lido!`);
+      }
+    },
+
     saveGoal(goalObj, isEdit) {
       if (isEdit) {
         state.goals = state.goals.map(g => (g.id === goalObj.id ? goalObj : g));
@@ -2137,12 +2214,20 @@ window.LibApp.App = (function () {
             completed: prevEval.booksCount >= prevEval.targetBooks
           });
         }
+        const prevMandatory = Array.isArray(g.mandatoryBookIds) ? [...g.mandatoryBookIds] : [];
+        const nextMandatoryByYear = { ...(g.mandatoryByYear || {}) };
+        if (prevMandatory.length > 0 && g.lastCycleKey) {
+          nextMandatoryByYear[g.lastCycleKey] = prevMandatory;
+        }
         return {
           ...g,
+          title: g.isPrimaryAnnual ? `Meta de Leitura ${cycle.cycleKey}` : g.title,
           lastCycleKey: cycle.cycleKey,
           startDate: cycle.startDate,
           deadlineDate: cycle.deadlineDate,
           linkedBookIds: [],
+          mandatoryBookIds: [],
+          mandatoryByYear: nextMandatoryByYear,
           cycleHistory: history
         };
       }

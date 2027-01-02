@@ -8361,3 +8361,30 @@ h1, h2, h3 {
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
+
+.book-picker-panel.is-compact {
+  padding: 11px;
+  margin-bottom: 10px;
+}
+
+.book-picker-panel.is-compact .book-picker-grid {
+  max-height: 230px;
+}
+
+.book-picker-pick-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.series-slot-link-btn {
+  width: 100%;
+  justify-content: center;
+  border: 1px solid var(--border);
+}

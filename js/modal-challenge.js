@@ -18,15 +18,15 @@ window.LibApp.ModalChallenge = (function () {
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
           <div class="form-section-title" style="margin:0">${icon('bookOpen', 16)} Livros Vinculados (${linkedBooks.length})</div>
           ${available.length > 0 ? `
-            <select class="form-select" style="font-size:0.82rem;padding:5px 9px;max-width:260px" id="${onAddAttr}">
-              <option value="">+ Vincular livro do acervo...</option>
-              ${available.map(b => `<option value="${b.id}">${M.escapeHtml(b.title)} — ${M.escapeHtml(b.author)}</option>`).join('')}
-            </select>
+            <button type="button" class="btn btn-secondary btn-xs" id="${onAddAttr}">
+              ${icon('plus', 13)} Vincular livro do acervo
+            </button>
           ` : ''}
         </div>
+        <div id="${onAddAttr}-slot" class="hidden"></div>
 
         ${linkedBooks.length === 0 ? `
-          <p class="text-muted" style="font-size:0.84rem;margin:0">Nenhum livro vinculado ou contabilizado ainda. Use o seletor acima ou marque livros como Lido.</p>
+          <p class="text-muted" style="font-size:0.84rem;margin:0">Nenhum livro vinculado ou contabilizado ainda. Use o botão acima ou marque livros como Lido.</p>
         ` : `
           <div class="author-profile-books-grid">
             ${linkedBooks.map(b => {
@@ -50,6 +50,36 @@ window.LibApp.ModalChallenge = (function () {
         `}
       </div>
     `;
+  }
+
+  function bindBookLinkPicker(dialogEl, onAddAttr, linkedBooks, allCandidateBooks, onPickBook) {
+    const toggleBtn = dialogEl.querySelector(`#${onAddAttr}`);
+    const slotEl = dialogEl.querySelector(`#${onAddAttr}-slot`);
+    if (!toggleBtn || !slotEl || !window.LibApp.BookPicker) return;
+    const linkedIds = new Set(linkedBooks.map(b => b.id));
+    const available = allCandidateBooks.filter(b => !linkedIds.has(b.id));
+    let mounted = false;
+
+    toggleBtn.addEventListener('click', () => {
+      const willOpen = slotEl.classList.contains('hidden');
+      slotEl.classList.toggle('hidden', !willOpen);
+      if (willOpen && !mounted) {
+        mounted = true;
+        const api = window.LibApp.BookPicker.mount(slotEl, {
+          books: available,
+          multi: false,
+          compact: true,
+          pageSize: 30,
+          pickLabel: 'Vincular',
+          placeholder: 'Buscar livro por título, autor ou saga...',
+          onPick: book => onPickBook(book)
+        });
+        if (api) api.focusSearch();
+      } else if (willOpen) {
+        const inp = slotEl.querySelector('[data-bp-search]');
+        if (inp) inp.focus();
+      }
+    });
   }
 
   // ---- 1. Modal de Detalhe de Meta por Período (com Histórico de Ciclos Recorrentes) ----
@@ -153,13 +183,9 @@ window.LibApp.ModalChallenge = (function () {
       }
     });
 
-    const addSel = dialogEl.querySelector('#sel-add-goal-book');
-    if (addSel) {
-      addSel.addEventListener('change', () => {
-        if (!addSel.value) return;
-        actions.toggleGoalBook(goal.id, addSel.value, true);
-      });
-    }
+    bindBookLinkPicker(dialogEl, 'sel-add-goal-book', ev.matchedBooks, candidates, book => {
+      actions.toggleGoalBook(goal.id, book.id, true);
+    });
 
     dialogEl.querySelectorAll('[data-rm-goal-book]').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -316,13 +342,9 @@ window.LibApp.ModalChallenge = (function () {
       });
     });
 
-    const addSel = dialogEl.querySelector('#sel-add-preset-book');
-    if (addSel) {
-      addSel.addEventListener('change', () => {
-        if (!addSel.value) return;
-        actions.togglePresetBook(presetId, addSel.value, true);
-      });
-    }
+    bindBookLinkPicker(dialogEl, 'sel-add-preset-book', p.books, candidates, book => {
+      actions.togglePresetBook(presetId, book.id, true);
+    });
 
     dialogEl.querySelectorAll('[data-rm-preset-book]').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -430,13 +452,9 @@ window.LibApp.ModalChallenge = (function () {
       });
     });
 
-    const addSel = dialogEl.querySelector('#sel-add-custom-book');
-    if (addSel) {
-      addSel.addEventListener('change', () => {
-        if (!addSel.value) return;
-        actions.toggleCustomChallengeBook(ch.id, addSel.value, true);
-      });
-    }
+    bindBookLinkPicker(dialogEl, 'sel-add-custom-book', ev.books, candidates, book => {
+      actions.toggleCustomChallengeBook(ch.id, book.id, true);
+    });
 
     dialogEl.querySelectorAll('[data-rm-custom-book]').forEach(btn => {
       btn.addEventListener('click', e => {

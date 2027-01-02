@@ -685,6 +685,12 @@ window.LibApp.App = (function () {
       openModal();
     },
 
+    openBookPickerModal(config) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.BookPicker.renderModal(dialog, config, actions);
+      openModal();
+    },
+
     createCustomShelf(name, description, initialBookId) {
       const clean = String(name || '').trim();
       if (!clean) return null;

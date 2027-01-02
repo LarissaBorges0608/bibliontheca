@@ -114,15 +114,9 @@ window.LibApp.ModalChallengeBank = (function () {
             </div>
 
             ${showInlineBookPicker ? `
-              <div class="form-section" style="width:100%;max-width:520px;text-align:left;margin-bottom:0">
-                <div class="form-section-title" style="font-size:0.94rem">${icon('book', 15)} Vincular livro a este desafio</div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                  <select class="form-select" id="raf-inline-book-sel" style="flex:1;min-width:200px">
-                    <option value="">Escolher livro do acervo (Físico ou Digital)...</option>
-                    ${libraryBooks.map(b => `<option value="${b.id}" ${linkedBook && linkedBook.id === b.id ? 'selected' : ''}>${M.escapeHtml(b.title)} — ${M.escapeHtml(b.author)}</option>`).join('')}
-                  </select>
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-raf-confirm-book">${icon('check', 14)} Vincular</button>
-                </div>
+              <div class="form-section" style="width:100%;max-width:560px;text-align:left;margin-bottom:0">
+                <div class="form-section-title" style="font-size:0.94rem;margin-bottom:8px">${icon('book', 15)} Vincular livro a este desafio</div>
+                <div id="raf-inline-book-picker-slot"></div>
                 <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
                   <span class="table-meta">Não sabe qual livro escolher?</span>
                   <button type="button" class="btn btn-secondary btn-xs" id="btn-raf-open-jar">
@@ -202,17 +196,21 @@ window.LibApp.ModalChallengeBank = (function () {
       });
     }
 
-    const confirmBookBtn = dialogEl.querySelector('#btn-raf-confirm-book');
-    const bookSel = dialogEl.querySelector('#raf-inline-book-sel');
-    if (confirmBookBtn && bookSel && raffleDrawnItem) {
-      confirmBookBtn.addEventListener('click', () => {
-        if (!bookSel.value) {
-          actions.showToast('Selecione um livro do acervo.');
-          return;
+    const inlinePickerSlot = dialogEl.querySelector('#raf-inline-book-picker-slot');
+    if (inlinePickerSlot && raffleDrawnItem && window.LibApp.BookPicker) {
+      window.LibApp.BookPicker.mount(inlinePickerSlot, {
+        books: libraryBooks,
+        multi: false,
+        compact: true,
+        pageSize: 30,
+        selectedIds: linkedBook ? [linkedBook.id] : [],
+        pickLabel: 'Vincular',
+        placeholder: 'Buscar livro do acervo por título, autor ou saga...',
+        onPick: book => {
+          actions.pinChecklistItem(raffleDrawnItem.id, true, true);
+          actions.linkBookToChecklistItem(raffleDrawnItem.id, book.id);
+          actions.closeModal();
         }
-        actions.pinChecklistItem(raffleDrawnItem.id, true, true);
-        actions.linkBookToChecklistItem(raffleDrawnItem.id, bookSel.value);
-        actions.closeModal();
       });
     }
 

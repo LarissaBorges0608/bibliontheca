@@ -1003,14 +1003,7 @@ window.LibApp.ViewTools = (function () {
             ${standaloneBooks.length > 0 ? `
               <div class="form-group" style="grid-column:1 / -1">
                 <label class="form-label">Vincular livros já cadastrados (opcional)</label>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:130px;overflow-y:auto;padding:4px 0">
-                  ${standaloneBooks.map(b => `
-                    <label class="format-check-pill" style="padding:4px 9px;font-size:0.78rem">
-                      <input type="checkbox" name="linkBookIds" value="${b.id}" />
-                      <span>${M.escapeHtml(b.title)}${b.author ? ` (${M.escapeHtml(b.author)})` : ''}</span>
-                    </label>
-                  `).join('')}
-                </div>
+                <div id="ns-books-picker-slot"></div>
               </div>
             ` : ''}
           </div>
@@ -1280,10 +1273,22 @@ window.LibApp.ViewTools = (function () {
       });
     });
 
-    container.querySelectorAll('[data-link-partner-book]').forEach(sel => {
-      sel.addEventListener('change', () => {
-        if (!sel.value) return;
-        actions.linkPartnerToBook(sel.dataset.linkPartnerBook, sel.value, true);
+    container.querySelectorAll('[data-open-partner-book-picker]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const partnerName = btn.dataset.openPartnerBookPicker;
+        const available = state.books
+          .filter(b => !M.isFormer(b) && !(b.readingPartners || []).includes(partnerName))
+          .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+        actions.openBookPickerModal({
+          badge: 'Leitura Conjunta',
+          icon: 'users',
+          title: `Vincular livro com ${partnerName}`,
+          subtitle: 'Busque por título, autor ou saga e clique no livro para vincular.',
+          books: available,
+          multi: false,
+          pickLabel: 'Vincular',
+          onPick: book => actions.linkPartnerToBook(partnerName, book.id, true)
+        });
       });
     });
 
@@ -1336,6 +1341,17 @@ window.LibApp.ViewTools = (function () {
 
     const newSagaForm = container.querySelector('#new-saga-form');
     if (newSagaForm) {
+      const nsPickerSlot = newSagaForm.querySelector('#ns-books-picker-slot');
+      if (nsPickerSlot && window.LibApp.BookPicker) {
+        window.LibApp.BookPicker.mount(nsPickerSlot, {
+          books: standaloneBooks,
+          multi: true,
+          hiddenInputName: 'linkBookIds',
+          placeholder: 'Buscar livro já cadastrado para vincular à nova saga...',
+          pageSize: 40,
+          compact: true
+        });
+      }
       const nsType = newSagaForm.querySelector('#ns-type');
       const nsTotal = newSagaForm.querySelector('#ns-total');
       if (nsType && nsTotal) {
@@ -1355,6 +1371,7 @@ window.LibApp.ViewTools = (function () {
         e.preventDefault();
         const fd = new FormData(newSagaForm);
         const linkedIds = fd.getAll('linkBookIds');
+        showNewSagaForm = false;
         const ok = actions.createSeries({
           name: fd.get('name'),
           type: fd.get('type'),
@@ -1364,7 +1381,10 @@ window.LibApp.ViewTools = (function () {
           releaseStatus: fd.get('releaseStatus'),
           nextVolumeYear: fd.get('nextVolumeYear')
         }, linkedIds);
-        if (ok) showNewSagaForm = false;
+        if (!ok) {
+          showNewSagaForm = true;
+          renderSeries(container, state, actions);
+        }
       });
     }
 
@@ -1597,40 +1617,26 @@ window.LibApp.ViewTools = (function () {
         });
       });
 
-      function populateSlotLinkSelect(sel) {
-        if (!sel || sel.dataset.populated === '1') return;
-        sel.dataset.populated = '1';
-        const [sKey] = (sel.dataset.linkBookToSlot || '').split('||');
-        const sagaAuthorNorm = (sel.dataset.sagaAuthor || '').trim().toLowerCase();
-        const linkableBooks = state.books
-          .filter(b => !M.isFormer(b) && M.normalizeSeriesKey(b.seriesName) !== sKey)
-          .sort((a, b) => {
-            const aSame = sagaAuthorNorm && (a.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
-            const bSame = sagaAuthorNorm && (b.author || '').trim().toLowerCase() === sagaAuthorNorm ? 0 : 1;
-            if (aSame !== bSame) return aSame - bSame;
-            const aFree = !a.seriesName ? 0 : 1;
-            const bFree = !b.seriesName ? 0 : 1;
-            if (aFree !== bFree) return aFree - bFree;
-            return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+      scopeEl.querySelectorAll('[data-link-book-to-slot]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const [sKey, volRaw] = btn.dataset.linkBookToSlot.split('||');
+          const sagaAuthor = btn.dataset.sagaAuthor || '';
+          const sagaName = btn.dataset.sagaName || 'esta saga';
+          const linkableBooks = state.books.filter(b =>
+            !M.isFormer(b) && (!b.seriesName || M.normalizeSeriesKey(b.seriesName) !== sKey)
+          );
+          actions.openBookPickerModal({
+            badge: `Vol. ${volRaw}`,
+            icon: 'layers',
+            title: `Vincular livro existente — ${sagaName}`,
+            subtitle: `Escolha qual livro já cadastrado corresponde ao Vol. ${volRaw}. Livros do mesmo autor aparecem primeiro.`,
+            books: linkableBooks,
+            multi: false,
+            priorityAuthor: sagaAuthor,
+            pickLabel: `Vincular Vol. ${volRaw}`,
+            onPick: book => actions.linkExistingBookToSeries(book.id, sKey, Number(volRaw))
           });
-        const frag = document.createDocumentFragment();
-        linkableBooks.forEach(lb => {
-          const opt = document.createElement('option');
-          opt.value = lb.id;
-          opt.textContent = `${lb.title}${lb.author ? ` — ${lb.author}` : ''}`;
-          frag.appendChild(opt);
-        });
-        sel.appendChild(frag);
-      }
-
-      scopeEl.querySelectorAll('[data-link-book-to-slot]').forEach(sel => {
-        sel.addEventListener('click', e => e.stopPropagation());
-        sel.addEventListener('mousedown', () => populateSlotLinkSelect(sel));
-        sel.addEventListener('focus', () => populateSlotLinkSelect(sel));
-        sel.addEventListener('change', () => {
-          if (!sel.value) return;
-          const [sKey, volRaw] = sel.dataset.linkBookToSlot.split('||');
-          actions.linkExistingBookToSeries(sel.value, sKey, Number(volRaw));
         });
       });
 
@@ -1654,12 +1660,22 @@ window.LibApp.ViewTools = (function () {
           }
         });
       });
-      scopeEl.querySelectorAll('[data-add-book-to-col]').forEach(sel => {
-        sel.addEventListener('change', () => {
-          const bookId = sel.value;
-          const colName = sel.dataset.addBookToCol;
-          if (!bookId) return;
-          actions.toggleBookInCollection(bookId, colName, true);
+      scopeEl.querySelectorAll('[data-open-col-picker]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const colName = btn.dataset.openColPicker;
+          const ownedAll = state.books.filter(M.isOwned);
+          const currentIds = ownedAll.filter(b => (b.collections || []).includes(colName)).map(b => b.id);
+          actions.openBookPickerModal({
+            badge: 'Coleção',
+            icon: 'folder',
+            title: `Livros em "${colName}"`,
+            subtitle: 'Marque ou desmarque os livros que pertencem a esta coleção.',
+            books: ownedAll,
+            multi: true,
+            selectedIds: currentIds,
+            closeOnPick: false,
+            onToggle: (book, willAdd) => actions.toggleBookInCollection(book.id, colName, willAdd)
+          });
         });
       });
       scopeEl.querySelectorAll('[data-remove-book-col]').forEach(btn => {
@@ -1932,9 +1948,14 @@ window.LibApp.ViewTools = (function () {
                             ${icon('plus', 12)} Cadastrar Vol. ${slot.volume}
                           </button>
                           ${hasAnyLinkable ? `
-                            <select class="form-select series-slot-link-select" data-link-book-to-slot="${M.escapeHtml(g.key)}||${slot.volume}" data-saga-author="${M.escapeHtml(g.author || '')}" aria-label="Vincular livro já cadastrado como Vol. ${slot.volume}">
-                              <option value="">Vincular livro existente...</option>
-                            </select>
+                            <button type="button"
+                                    class="btn btn-ghost btn-xs series-slot-link-btn"
+                                    data-link-book-to-slot="${M.escapeHtml(g.key)}||${slot.volume}"
+                                    data-saga-author="${M.escapeHtml(g.author || '')}"
+                                    data-saga-name="${M.escapeHtml(g.name || '')}"
+                                    aria-label="Vincular livro já cadastrado como Vol. ${slot.volume}">
+                              ${icon('link', 12)} Vincular existente
+                            </button>
                           ` : ''}
                         </div>
                       </div>
@@ -2041,11 +2062,10 @@ window.LibApp.ViewTools = (function () {
                     <div class="text-secondary" style="font-size:0.84rem">${members.length} ${members.length === 1 ? 'livro' : 'livros'} nesta coleção</div>
                   </div>
                   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                    ${availableToAdd.length > 0 ? `
-                      <select class="form-select" style="font-size:0.82rem;padding:6px 9px" data-add-book-to-col="${M.escapeHtml(colName)}">
-                        <option value="">+ Adicionar livro...</option>
-                        ${availableToAdd.map(b => `<option value="${b.id}">${M.escapeHtml(b.title)}</option>`).join('')}
-                      </select>
+                    ${owned.length > 0 ? `
+                      <button type="button" class="btn btn-secondary btn-xs" data-open-col-picker="${M.escapeHtml(colName)}">
+                        ${icon('plus', 13)} Adicionar / Gerenciar livros
+                      </button>
                     ` : ''}
                     <button type="button" class="btn btn-danger btn-xs" data-del-col="${M.escapeHtml(colName)}" title="Excluir coleção">${icon('trash', 13)}</button>
                   </div>
@@ -2186,10 +2206,9 @@ window.LibApp.ViewTools = (function () {
                   </div>
                   <div style="flex:1;min-width:210px">
                     <label class="form-label" style="display:block;margin-bottom:4px">Vincular livro único ou volume específico</label>
-                    <select class="form-select" style="width:100%;font-size:0.83rem" data-link-partner-book="${M.escapeHtml(p.name)}" ${availableBooks.length === 0 ? 'disabled' : ''}>
-                      <option value="">${availableBooks.length === 0 ? 'Todos os livros já estão vinculados' : '+ Escolher livro único ou volume...'}</option>
-                      ${availableBooks.map(b => `<option value="${b.id}">${M.escapeHtml(b.title)}${b.seriesName ? ` (${M.escapeHtml(b.seriesName)})` : ' (Volume único)'}</option>`).join('')}
-                    </select>
+                    <button type="button" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center" data-open-partner-book-picker="${M.escapeHtml(p.name)}" ${availableBooks.length === 0 ? 'disabled' : ''}>
+                      ${icon('plus', 14)} ${availableBooks.length === 0 ? 'Todos os livros já estão vinculados' : 'Buscar e vincular livro...'}
+                    </button>
                   </div>
                 </div>
 

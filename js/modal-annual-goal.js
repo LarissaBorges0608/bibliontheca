@@ -34,6 +34,7 @@ window.LibApp.ModalAnnualGoal = (function () {
 
     let searchQuery = '';
     let filterMode = 'unread'; // 'all' | 'unread' | 'physical' | 'digital' | 'planned'
+    let pickerLimit = 80;
 
     function getFilteredBooks() {
       const q = M.normalizeForSearch(searchQuery);
@@ -130,7 +131,7 @@ window.LibApp.ModalAnnualGoal = (function () {
         listEl.innerHTML = `<div class="ag-picker-empty">Nenhum livro encontrado nesse filtro.</div>`;
         return;
       }
-      listEl.innerHTML = filtered.slice(0, 80).map(b => {
+      listEl.innerHTML = filtered.slice(0, pickerLimit).map(b => {
         const checked = selectedIds.has(b.id);
         const bg = b.spineColor || '#3a2d24';
         const st = M.getStatusMeta(b.status);
@@ -150,7 +151,22 @@ window.LibApp.ModalAnnualGoal = (function () {
             <span class="badge badge-${b.status}" style="font-size:0.68rem;flex-shrink:0">${M.escapeHtml(spaceTag)}</span>
           </label>
         `;
-      }).join('') + (filtered.length > 80 ? `<div class="table-meta" style="text-align:center;padding:8px">Mostrando 80 de ${filtered.length} livros — use a busca acima para filtrar.</div>` : '');
+      }).join('') + (filtered.length > pickerLimit ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px">
+          <span class="table-meta tabular">Mostrando ${pickerLimit} de ${filtered.length} livros</span>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-ag-show-more">${icon('plus', 12)} Mostrar mais (${Math.min(80, filtered.length - pickerLimit)})</button>
+        </div>
+      ` : '');
+
+      const moreBtn = listEl.querySelector('#btn-ag-show-more');
+      if (moreBtn) {
+        moreBtn.addEventListener('click', () => {
+          const prevScroll = listEl.scrollTop;
+          pickerLimit += 80;
+          renderPickerRows();
+          listEl.scrollTop = prevScroll;
+        });
+      }
 
       listEl.querySelectorAll('[data-ag-toggle]').forEach(cb => {
         cb.addEventListener('change', () => {
@@ -170,7 +186,7 @@ window.LibApp.ModalAnnualGoal = (function () {
     }
 
     dialogEl.innerHTML = `
-      <form id="annual-goal-form" novalidate>
+      <form id="annual-goal-form" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden" novalidate>
         <div class="modal-header">
           <div style="display:flex;align-items:center;gap:8px">
             <span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('trophy', 13)} Meta de ${curYear}</span>
@@ -293,6 +309,7 @@ window.LibApp.ModalAnnualGoal = (function () {
     dialogEl.querySelectorAll('[data-ag-flt]').forEach(btn => {
       btn.addEventListener('click', () => {
         filterMode = btn.dataset.agFlt;
+        pickerLimit = 80;
         dialogEl.querySelectorAll('[data-ag-flt]').forEach(b => b.classList.toggle('active', b === btn));
         renderPickerRows();
       });
@@ -300,6 +317,7 @@ window.LibApp.ModalAnnualGoal = (function () {
 
     searchInp.addEventListener('input', () => {
       searchQuery = searchInp.value;
+      pickerLimit = 80;
       renderPickerRows();
     });
 

@@ -10,16 +10,16 @@ window.LibApp.Charts = (function () {
 
   // Exclusivamente paleta Dark Academia: Dourado, Bordô, Verde-Musgo, Bronze e Marfim
   const DARK_ACADEMIA_PALETTE = [
-    '#c9a227', // Dourado Antigo
+    '#c5a059', // Dourado Antigo
     '#7f1d1d', // Bordô Clássico
     '#3f6212', // Verde-Musgo
     '#92400e', // Bronze Escuro
-    '#d6c7ae', // Marfim Envelhecido
+    '#6d4c3d', // Mogno Quente
     '#b45309', // Bronze Dourado
     '#881337', // Bordô Vinho
     '#4d7c0f', // Musgo Claro
     '#a16207', // Ocre Dourado
-    '#e7dcc8'  // Marfim Pergaminho
+    '#57534e'  // Ardósia Quente
   ];
 
   function bindTooltips(root) {
@@ -83,7 +83,7 @@ window.LibApp.Charts = (function () {
       return `
         <div class="legend-item" data-tip="<strong>${M.escapeHtml(item.label)}</strong>: ${item.value} (${pct}%)">
           <div class="legend-left">
-            <span class="legend-swatch" style="background:${color};border:1px solid rgba(255,255,255,0.18)"></span>
+            <span class="legend-swatch" style="background:${color};border:1px solid var(--border)"></span>
             <span>${M.escapeHtml(item.label)}</span>
           </div>
           <span class="tabular" style="font-weight:700">${item.value} <span style="opacity:0.7;font-weight:500">(${pct}%)</span></span>
@@ -94,10 +94,10 @@ window.LibApp.Charts = (function () {
     return `
       <div class="donut-wrap">
         <svg width="168" height="168" viewBox="0 0 168 168" role="img" aria-label="${M.escapeHtml(centerLabel || 'Gráfico de rosca')}">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(214,199,174,0.14)" stroke-width="24"></circle>
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border)" stroke-width="24"></circle>
           ${segments}
           <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="currentColor" font-family="var(--font-serif)" font-size="24" font-weight="700">${M.escapeHtml(String(centerValue ?? total))}</text>
-          <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#b8aa96" font-size="11" font-weight="600">${M.escapeHtml(centerLabel || 'livros')}</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">${M.escapeHtml(centerLabel || 'livros')}</text>
         </svg>
         <div class="chart-legend">${legend}</div>
       </div>
@@ -172,9 +172,9 @@ window.LibApp.Charts = (function () {
       const dots = items.map((item, idx) => {
         const x = padLeft + idx * step + step / 2;
         const y = padTop + plotH - ((item.cumulative || 0) / maxCum) * plotH;
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#c9a227" stroke="#1b1613" stroke-width="2" data-tip="<strong>${M.escapeHtml(item.label)}</strong><br>+${item.value} aquisição(ões) • Acervo acumulado: <strong>${item.cumulative}</strong>"></circle>`;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg-surface)" stroke-width="2" data-tip="<strong>${M.escapeHtml(item.label)}</strong><br>+${item.value} aquisição(ões) • Acervo acumulado: <strong>${item.cumulative}</strong>"></circle>`;
       }).join('');
-      lineSvg = `<polyline fill="none" stroke="#c9a227" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" opacity="0.95"></polyline>${dots}`;
+      lineSvg = `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" opacity="0.95"></polyline>${dots}`;
     }
 
     const cols = items.map((item, idx) => {
@@ -190,7 +190,7 @@ window.LibApp.Charts = (function () {
         <g data-tip="${tipText}" style="cursor:pointer">
           <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="5" fill="${color}" opacity="${item.value > 0 ? 0.92 : 0.22}"></rect>
           ${item.value > 0 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">${item.value}</text>` : ''}
-          <text x="${(x + barW / 2).toFixed(1)}" y="${(height - 10).toFixed(1)}" text-anchor="middle" fill="#b8aa96" font-size="11" font-weight="600">${M.escapeHtml(item.shortLabel || item.label)}</text>
+          <text x="${(x + barW / 2).toFixed(1)}" y="${(height - 10).toFixed(1)}" text-anchor="middle" fill="var(--text-secondary)" font-size="11" font-weight="600">${M.escapeHtml(item.shortLabel || item.label)}</text>
         </g>
       `;
     }).join('');
@@ -198,7 +198,7 @@ window.LibApp.Charts = (function () {
     return `
       <div style="overflow-x:auto">
         <svg viewBox="0 0 ${width} ${height}" style="width:100%;min-width:${Math.min(width, 320)}px;height:auto;display:block">
-          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" stroke="rgba(201,162,39,0.28)" stroke-width="1"></line>
+          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" stroke="var(--border-strong)" stroke-width="1"></line>
           ${cols}
           ${lineSvg}
         </svg>

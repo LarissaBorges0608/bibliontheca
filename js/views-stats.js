@@ -273,8 +273,8 @@ window.LibApp.ViewStats = (function () {
         <div class="page-header da-header">
           <div>
             <span class="da-eyebrow">${icon('barChart', 13)} ${spaceLabelMap[statsSpace]}</span>
-            <h1 class="page-title" style="color:#f5ede0">Estatísticas</h1>
-            <p class="page-subtitle" style="color:#c7bba8;display:flex;align-items:center;gap:7px">
+            <h1 class="page-title">Estatísticas</h1>
+            <p class="page-subtitle" style="display:flex;align-items:center;gap:7px">
               <span>${totalTitles} ${totalTitles === 1 ? 'título neste recorte' : 'títulos neste recorte'}</span>
             </p>
           </div>
@@ -501,8 +501,8 @@ window.LibApp.ViewStats = (function () {
               <h2 class="chart-title da-title">Origem e Países</h2>
             </div>
             ${C.renderDonut(originData, 'títulos', totalTitles)}
-            <div style="border-top:1px solid rgba(201,162,39,0.2);padding-top:12px">
-              <div style="font-size:0.75rem;font-weight:700;color:#c9a227;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">Países</div>
+            <div style="border-top:1px solid var(--border);padding-top:12px">
+              <div style="font-size:0.75rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">Países</div>
               ${C.renderHorizontalBars(countryData, 'livro(s)')}
             </div>
           </article>
@@ -518,7 +518,7 @@ window.LibApp.ViewStats = (function () {
             <div class="chart-header">
               <div>
                 <h2 class="chart-title da-title">Avaliações</h2>
-                <div class="chart-subtitle da-detail">Média: <strong style="color:#c9a227">${avgRating} ★</strong></div>
+                <div class="chart-subtitle da-detail">Média: <strong style="color:var(--accent)">${avgRating} ★</strong></div>
               </div>
             </div>
             ${C.renderColumnChart(ratingCols, { height: 185, minColWidth: 56 })}
@@ -612,7 +612,7 @@ window.LibApp.ViewStats = (function () {
     const statsMapSlot = container.querySelector('#stats-world-map-slot');
     if (statsMapSlot && window.LibApp.WorldMap) {
       window.LibApp.WorldMap.renderWidget(statsMapSlot, state, actions, {
-        darkAcademia: true,
+        darkAcademia: state.prefs.theme === 'dark',
         books: owned,
         selectedCountryCode: statsMapCountryCode,
         onSelectCountry: code => {

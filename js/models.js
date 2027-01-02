@@ -674,8 +674,17 @@ window.LibApp.Models = (function () {
   }
 
   // ---- Smart Raffle Eligibility (Mandatory Series Prerequisite Rule) ----
-  function evaluateRaffleEligibility(allBooks) {
+  function evaluateRaffleEligibility(allBooks, options) {
+    const opts = options || {};
+    const source = opts.source || 'unread'; // 'unread' | 'someday' | 'unread_and_someday' | 'custom_shelf'
     const unreadBooks = allBooks.filter(b => b.status === 'unread');
+    const candidateBooks = allBooks.filter(b => {
+      if (isFormer(b)) return false;
+      if (source === 'someday') return b.status === 'someday';
+      if (source === 'unread_and_someday') return b.status === 'unread' || b.status === 'someday';
+      if (source === 'custom_shelf') return b.status !== 'read' && b.status !== 'abandoned';
+      return b.status === 'unread';
+    });
     const eligible = [];
     const excluded = [];
 
@@ -689,7 +698,7 @@ window.LibApp.Models = (function () {
       }
     });
 
-    unreadBooks.forEach(book => {
+    candidateBooks.forEach(book => {
       const hasSeries = book.seriesName && book.seriesName.trim() && book.seriesType !== 'standalone';
       const vol = Number(book.volumeNumber) || 0;
       const isMainIntegerVol = vol > 1 && Number.isInteger(vol);
@@ -725,7 +734,7 @@ window.LibApp.Models = (function () {
       eligible.push(book);
     });
 
-    return { unreadBooks, eligible, excluded };
+    return { unreadBooks, candidateBooks, eligible, excluded };
   }
 
   // ---- Series, Universes & Authors Grouping ----

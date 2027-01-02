@@ -50,10 +50,16 @@ window.LibApp.ViewTools = (function () {
   }
 
   const raffleFilters = {
+    source: 'unread',        // 'unread' | 'someday' | 'unread_and_someday' | 'custom_shelf'
+    somedayPriority: 'all',  // 'all' | 'asap' | 'next_semester' | 'this_year' | 'someday'
+    customShelf: 'all',      // 'all' | shelfId
     onlyStale: false,
     onlyTijolao: false,
+    onlyShort: false,
     format: 'all',
     genre: 'all',
+    author: 'all',
+    series: 'all',
     color: 'all'
   };
   let lastWinnerId = null;
@@ -418,9 +424,16 @@ window.LibApp.ViewTools = (function () {
       const raffleStaleBtn = scopeEl.querySelector('#btn-raffle-stale');
       if (raffleStaleBtn) {
         raffleStaleBtn.addEventListener('click', () => {
+          raffleFilters.source = 'unread';
+          raffleFilters.somedayPriority = 'all';
+          raffleFilters.customShelf = 'all';
           raffleFilters.onlyStale = true;
+          raffleFilters.onlyTijolao = false;
+          raffleFilters.onlyShort = false;
           raffleFilters.format = 'all';
           raffleFilters.genre = 'all';
+          raffleFilters.author = 'all';
+          raffleFilters.series = 'all';
           raffleFilters.color = 'all';
           lastWinnerId = null;
           actions.navigate('raffle');
@@ -719,14 +732,23 @@ window.LibApp.ViewTools = (function () {
   // ==========================================================
   function renderRaffle(container, state, actions) {
     const staleMonths = state.prefs.staleMonths || 12;
-    const { eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books);
+    const customShelves = Array.isArray(state.customShelves) ? state.customShelves : [];
+    if (raffleFilters.customShelf !== 'all' && !customShelves.some(s => s.id === raffleFilters.customShelf)) {
+      raffleFilters.customShelf = 'all';
+    }
+    const source = raffleFilters.source || 'unread';
+    const { eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books, { source });
     const genres = [...new Set(baseEligible.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const authors = [...new Set(baseEligible.map(b => (b.author || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const seriesList = [...new Set(baseEligible.map(b => (b.seriesName || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const unreadCount = state.books.filter(b => b.status === 'unread').length;
+    const somedayCount = state.books.filter(b => b.status === 'someday').length;
 
     container.innerHTML = `
       <div class="page-header">
         <div>
           <h1 class="page-title">O Pote das Leituras</h1>
-          <p class="page-subtitle">Sacuda o pote para descobrir sua próxima leitura.</p>
+          <p class="page-subtitle">Sacuda o pote para sortear no acervo, em Quero Ler ou nas suas estantes personalizadas.</p>
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-jar-overlay">
@@ -742,10 +764,54 @@ window.LibApp.ViewTools = (function () {
           </div>
 
           <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="form-group">
+              <label class="form-label" for="raf-source">Onde sortear</label>
+              <select class="form-select" id="raf-source">
+                <option value="unread" ${source === 'unread' ? 'selected' : ''}>Não lidos do acervo (${unreadCount})</option>
+                <option value="someday" ${source === 'someday' ? 'selected' : ''}>Quero Ler (${somedayCount})</option>
+                <option value="unread_and_someday" ${source === 'unread_and_someday' ? 'selected' : ''}>Acervo + Quero Ler (${unreadCount + somedayCount})</option>
+                <option value="custom_shelf" ${source === 'custom_shelf' ? 'selected' : ''}>Estantes Personalizadas (${customShelves.length})</option>
+              </select>
+            </div>
+
+            ${(source === 'someday' || source === 'unread_and_someday') ? `
+              <div class="form-group">
+                <label class="form-label" for="raf-someday-prio">Estante do Quero Ler</label>
+                <select class="form-select" id="raf-someday-prio">
+                  <option value="all" ${raffleFilters.somedayPriority === 'all' ? 'selected' : ''}>Todas as estantes do Quero Ler</option>
+                  ${M.SOMEDAY_PRIORITIES.map(p => {
+                    const cnt = state.books.filter(b => b.status === 'someday' && (b.somedayPriority || 'someday') === p.id).length;
+                    return `<option value="${p.id}" ${raffleFilters.somedayPriority === p.id ? 'selected' : ''}>${M.escapeHtml(p.label)} (${cnt})</option>`;
+                  }).join('')}
+                </select>
+              </div>
+            ` : ''}
+
+            ${(customShelves.length > 0 || source === 'custom_shelf') ? `
+              <div class="form-group">
+                <label class="form-label" for="raf-custom-shelf">Estante Personalizada</label>
+                <select class="form-select" id="raf-custom-shelf" ${customShelves.length === 0 ? 'disabled' : ''}>
+                  <option value="all">${customShelves.length === 0 ? 'Nenhuma estante criada ainda' : (source === 'custom_shelf' ? 'Todas as estantes personalizadas' : 'Qualquer estante')}</option>
+                  ${customShelves.map(sh => {
+                    const cnt = (sh.bookIds || []).length;
+                    return `<option value="${sh.id}" ${raffleFilters.customShelf === sh.id ? 'selected' : ''}>${M.escapeHtml(sh.name)} (${cnt})</option>`;
+                  }).join('')}
+                </select>
+              </div>
+            ` : ''}
+
+            ${source !== 'someday' ? `
+              <label class="format-check-pill">
+                <input type="checkbox" id="raf-only-stale" ${raffleFilters.onlyStale ? 'checked' : ''} />
+                ${icon('clock', 15)}
+                <span>Apenas encalhados (+${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`})</span>
+              </label>
+            ` : ''}
+
             <label class="format-check-pill">
-              <input type="checkbox" id="raf-only-stale" ${raffleFilters.onlyStale ? 'checked' : ''} />
-              ${icon('clock', 15)}
-              <span>Apenas encalhados (+${staleMonths >= 12 ? `${staleMonths / 12} ano(s)` : `${staleMonths} meses`})</span>
+              <input type="checkbox" id="raf-only-short" ${raffleFilters.onlyShort ? 'checked' : ''} />
+              ${icon('book', 15)}
+              <span>Apenas curtos (até 250 págs.)</span>
             </label>
 
             <label class="format-check-pill">
@@ -754,22 +820,42 @@ window.LibApp.ViewTools = (function () {
               <span>Apenas tijolões (500+ páginas)</span>
             </label>
 
-            <div class="form-group">
-              <label class="form-label" for="raf-format">Formato</label>
-              <select class="form-select" id="raf-format">
-                <option value="all">Qualquer formato</option>
-                <option value="group_physical" ${raffleFilters.format === 'group_physical' ? 'selected' : ''}>Apenas Físicos</option>
-                <option value="group_digital" ${raffleFilters.format === 'group_digital' ? 'selected' : ''}>Apenas Digitais / Áudio</option>
-                <option value="group_audio" ${raffleFilters.format === 'group_audio' ? 'selected' : ''}>Apenas Audiolivros</option>
-                ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${raffleFilters.format === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
-              </select>
-            </div>
+            ${source !== 'someday' ? `
+              <div class="form-group">
+                <label class="form-label" for="raf-format">Formato</label>
+                <select class="form-select" id="raf-format">
+                  <option value="all">Qualquer formato</option>
+                  <option value="group_physical" ${raffleFilters.format === 'group_physical' ? 'selected' : ''}>Apenas Físicos</option>
+                  <option value="group_digital" ${raffleFilters.format === 'group_digital' ? 'selected' : ''}>Apenas Digitais / Áudio</option>
+                  <option value="group_audio" ${raffleFilters.format === 'group_audio' ? 'selected' : ''}>Apenas Audiolivros</option>
+                  ${M.FORMAT_OPTIONS.map(f => `<option value="${f.id}" ${raffleFilters.format === f.id ? 'selected' : ''}>${f.label}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
 
             <div class="form-group">
               <label class="form-label" for="raf-genre">Gênero</label>
               <select class="form-select" id="raf-genre">
                 <option value="all">Qualquer gênero</option>
                 ${genres.map(g => `<option value="${M.escapeHtml(g)}" ${raffleFilters.genre === g ? 'selected' : ''}>${M.escapeHtml(g)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="raf-author">Autor(a)</label>
+              <select class="form-select" id="raf-author">
+                <option value="all">Qualquer autor(a)</option>
+                ${authors.map(a => `<option value="${M.escapeHtml(a.toLowerCase())}" ${raffleFilters.author === a.toLowerCase() ? 'selected' : ''}>${M.escapeHtml(a)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="raf-series">Saga / Volume único</label>
+              <select class="form-select" id="raf-series">
+                <option value="all">Qualquer livro</option>
+                <option value="__standalone__" ${raffleFilters.series === '__standalone__' ? 'selected' : ''}>Apenas volumes únicos</option>
+                <option value="__in_series__" ${raffleFilters.series === '__in_series__' ? 'selected' : ''}>Apenas livros de sagas</option>
+                ${seriesList.map(s => `<option value="${M.escapeHtml(s)}" ${raffleFilters.series === s ? 'selected' : ''}>${M.escapeHtml(s)}</option>`).join('')}
               </select>
             </div>
 
@@ -823,16 +909,55 @@ window.LibApp.ViewTools = (function () {
       actions.openRaffleModal({ ...raffleFilters });
     });
 
-    container.querySelector('#raf-only-stale').addEventListener('change', e => { raffleFilters.onlyStale = e.target.checked; renderRaffle(container, state, actions); });
-    container.querySelector('#raf-only-tijolao').addEventListener('change', e => { raffleFilters.onlyTijolao = e.target.checked; renderRaffle(container, state, actions); });
-    container.querySelector('#raf-format').addEventListener('change', e => { raffleFilters.format = e.target.value; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-source').addEventListener('change', e => {
+      raffleFilters.source = e.target.value;
+      if (raffleFilters.source !== 'someday' && raffleFilters.source !== 'unread_and_someday') {
+        raffleFilters.somedayPriority = 'all';
+      }
+      if (raffleFilters.source === 'someday') {
+        raffleFilters.onlyStale = false;
+        raffleFilters.format = 'all';
+      }
+      renderRaffle(container, state, actions);
+    });
+
+    const sdPrioEl = container.querySelector('#raf-someday-prio');
+    if (sdPrioEl) sdPrioEl.addEventListener('change', e => { raffleFilters.somedayPriority = e.target.value; renderRaffle(container, state, actions); });
+
+    const csEl = container.querySelector('#raf-custom-shelf');
+    if (csEl) csEl.addEventListener('change', e => { raffleFilters.customShelf = e.target.value; renderRaffle(container, state, actions); });
+
+    const staleEl = container.querySelector('#raf-only-stale');
+    if (staleEl) staleEl.addEventListener('change', e => { raffleFilters.onlyStale = e.target.checked; renderRaffle(container, state, actions); });
+
+    container.querySelector('#raf-only-short').addEventListener('change', e => {
+      raffleFilters.onlyShort = e.target.checked;
+      if (raffleFilters.onlyShort) raffleFilters.onlyTijolao = false;
+      renderRaffle(container, state, actions);
+    });
+    container.querySelector('#raf-only-tijolao').addEventListener('change', e => {
+      raffleFilters.onlyTijolao = e.target.checked;
+      if (raffleFilters.onlyTijolao) raffleFilters.onlyShort = false;
+      renderRaffle(container, state, actions);
+    });
+
+    const fmtEl = container.querySelector('#raf-format');
+    if (fmtEl) fmtEl.addEventListener('change', e => { raffleFilters.format = e.target.value; renderRaffle(container, state, actions); });
     container.querySelector('#raf-genre').addEventListener('change', e => { raffleFilters.genre = e.target.value; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-author').addEventListener('change', e => { raffleFilters.author = e.target.value; renderRaffle(container, state, actions); });
+    container.querySelector('#raf-series').addEventListener('change', e => { raffleFilters.series = e.target.value; renderRaffle(container, state, actions); });
     container.querySelector('#raf-color').addEventListener('change', e => { raffleFilters.color = e.target.value; renderRaffle(container, state, actions); });
     container.querySelector('#raf-reset-filters').addEventListener('click', () => {
+      raffleFilters.source = 'unread';
+      raffleFilters.somedayPriority = 'all';
+      raffleFilters.customShelf = 'all';
       raffleFilters.onlyStale = false;
       raffleFilters.onlyTijolao = false;
+      raffleFilters.onlyShort = false;
       raffleFilters.format = 'all';
       raffleFilters.genre = 'all';
+      raffleFilters.author = 'all';
+      raffleFilters.series = 'all';
       raffleFilters.color = 'all';
       renderRaffle(container, state, actions);
     });
@@ -2444,9 +2569,16 @@ window.LibApp.ViewTools = (function () {
                     <span class="split-pill tabular">${shelfList.length} ${shelfList.length === 1 ? 'livro' : 'livros'}</span>
                     ${prio.sendsToTbr ? `<span class="badge badge-autographed">${icon('pin', 11)} Vai p/ Próximas Leituras</span>` : ''}
                   </div>
-                  <button type="button" class="btn btn-ghost btn-xs" data-someday-add-prio="${prio.id}">
-                    ${icon('plus', 12)} Adicionar aqui
-                  </button>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    ${shelfList.length > 0 ? `
+                      <button type="button" class="btn btn-secondary btn-xs" data-someday-raffle-prio="${prio.id}" title="Sortear um livro desta estante">
+                        ${icon('shuffle', 12)} Sortear
+                      </button>
+                    ` : ''}
+                    <button type="button" class="btn btn-ghost btn-xs" data-someday-add-prio="${prio.id}">
+                      ${icon('plus', 12)} Adicionar aqui
+                    </button>
+                  </div>
                 </div>
 
                 ${shelfList.length === 0 ? `
@@ -2474,7 +2606,12 @@ window.LibApp.ViewTools = (function () {
           <h1 class="page-title">Quero Ler</h1>
           <p class="page-subtitle">Livros que você tem interesse em ler em algum momento, sem precisar colocar na lista de compras.</p>
         </div>
-        <div class="page-actions">
+        <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+          ${somedayBooks.length > 0 ? `
+            <button type="button" class="btn btn-secondary" id="someday-raffle-btn">
+              ${icon('shuffle', 15)} Sortear do Quero Ler
+            </button>
+          ` : ''}
           <button type="button" class="btn btn-primary" id="someday-add-btn">
             ${icon('plus', 16)} Adicionar ao Quero Ler
           </button>
@@ -2552,6 +2689,14 @@ window.LibApp.ViewTools = (function () {
       scopeEl.querySelectorAll('[data-acquire-id]').forEach(btn => {
         btn.addEventListener('click', () => actions.acquireWishlistBook(btn.dataset.acquireId));
       });
+      scopeEl.querySelectorAll('[data-someday-raffle-prio]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          actions.openRaffleModal({
+            source: 'someday',
+            somedayPriority: btn.dataset.somedayRafflePrio
+          });
+        });
+      });
       scopeEl.querySelectorAll('[data-someday-add-prio]').forEach(btn => {
         btn.addEventListener('click', () => actions.openAddBook({ status: 'someday', somedayPriority: btn.dataset.somedayAddPrio }));
       });
@@ -2595,6 +2740,19 @@ window.LibApp.ViewTools = (function () {
 
     const addBtn = container.querySelector('#someday-add-btn');
     if (addBtn) addBtn.addEventListener('click', () => actions.openAddBook({ status: 'someday' }));
+
+    const sdRaffleBtn = container.querySelector('#someday-raffle-btn');
+    if (sdRaffleBtn) {
+      sdRaffleBtn.addEventListener('click', () => {
+        actions.openRaffleModal({
+          source: 'someday',
+          somedayPriority: somedayPriorityFilter !== 'all' ? somedayPriorityFilter : 'all',
+          author: somedayAuthorFilter !== 'all' ? somedayAuthorFilter : 'all',
+          genre: somedayGenreFilter !== 'all' ? somedayGenreFilter : 'all',
+          series: somedaySeriesFilter !== 'all' ? somedaySeriesFilter : 'all'
+        });
+      });
+    }
 
     container.querySelectorAll('[data-someday-prio]').forEach(btn => {
       btn.addEventListener('click', () => {

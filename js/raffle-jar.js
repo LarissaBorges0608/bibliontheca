@@ -137,18 +137,44 @@ window.LibApp.RaffleJar = (function () {
     }).join('');
   }
 
-  function applyFilters(eligibleBooks, filters, staleMonths) {
+  function applyFilters(eligibleBooks, filters, staleMonths, state) {
+    const f = filters || {};
+    const source = f.source || 'unread';
+    const shelves = (state && Array.isArray(state.customShelves)) ? state.customShelves : [];
+    let customShelfSet = null;
+    if (f.customShelf && f.customShelf !== 'all') {
+      const sh = shelves.find(s => s.id === f.customShelf);
+      customShelfSet = new Set(sh ? (sh.bookIds || []) : []);
+    } else if (source === 'custom_shelf') {
+      customShelfSet = new Set(shelves.flatMap(s => s.bookIds || []));
+    }
+
     return eligibleBooks.filter(b => {
-      if (filters.onlyStale && !M.isBookStale(b, staleMonths)) return false;
-      if (filters.onlyTijolao && (Number(b.pages) || 0) < 500) return false;
-      if (filters.format && filters.format !== 'all') {
-        if (filters.format === 'group_physical' && !M.hasFormatGroup(b, 'physical')) return false;
-        else if (filters.format === 'group_digital' && !(M.hasFormatGroup(b, 'digital') || M.hasFormatGroup(b, 'audio'))) return false;
-        else if (filters.format === 'group_audio' && !M.hasFormatGroup(b, 'audio')) return false;
-        else if (!filters.format.startsWith('group_') && !(b.formats || []).includes(filters.format)) return false;
+      if (customShelfSet && !customShelfSet.has(b.id)) return false;
+      if (f.somedayPriority && f.somedayPriority !== 'all') {
+        if (source === 'someday') {
+          if ((b.somedayPriority || 'someday') !== f.somedayPriority) return false;
+        } else if (source === 'unread_and_someday' && b.status === 'someday') {
+          if ((b.somedayPriority || 'someday') !== f.somedayPriority) return false;
+        }
       }
-      if (filters.genre && filters.genre !== 'all' && b.genre !== filters.genre) return false;
-      if (filters.color && filters.color !== 'all' && M.getColorFamily(b.spineColor) !== filters.color) return false;
+      if (f.onlyStale && source !== 'someday' && !M.isBookStale(b, staleMonths)) return false;
+      if (f.onlyTijolao && (Number(b.pages) || 0) < 500) return false;
+      if (f.onlyShort && !((Number(b.pages) || 0) > 0 && (Number(b.pages) || 0) <= 250)) return false;
+      if (f.format && f.format !== 'all' && source !== 'someday') {
+        if (f.format === 'group_physical' && !M.hasFormatGroup(b, 'physical')) return false;
+        else if (f.format === 'group_digital' && !(M.hasFormatGroup(b, 'digital') || M.hasFormatGroup(b, 'audio'))) return false;
+        else if (f.format === 'group_audio' && !M.hasFormatGroup(b, 'audio')) return false;
+        else if (!f.format.startsWith('group_') && !(b.formats || []).includes(f.format)) return false;
+      }
+      if (f.genre && f.genre !== 'all' && b.genre !== f.genre) return false;
+      if (f.author && f.author !== 'all' && (b.author || '').trim().toLowerCase() !== f.author) return false;
+      if (f.series && f.series !== 'all') {
+        if (f.series === '__standalone__' && b.seriesName) return false;
+        else if (f.series === '__in_series__' && !b.seriesName) return false;
+        else if (f.series !== '__standalone__' && f.series !== '__in_series__' && b.seriesName !== f.series) return false;
+      }
+      if (f.color && f.color !== 'all' && M.getColorFamily(b.spineColor) !== f.color) return false;
       return true;
     });
   }
@@ -179,10 +205,12 @@ window.LibApp.RaffleJar = (function () {
 
     function getPoolData() {
       const staleMonths = (state.prefs && state.prefs.staleMonths) || 12;
-      const { unreadBooks, eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books);
-      const pool = applyFilters(baseEligible, filters, staleMonths);
+      const source = filters.source || 'unread';
+      const { unreadBooks, candidateBooks, eligible: baseEligible, excluded } = M.evaluateRaffleEligibility(state.books, { source });
+      const pool = applyFilters(baseEligible, filters, staleMonths, state);
       const genres = [...new Set(baseEligible.map(b => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-      return { unreadBooks, baseEligible, excluded, pool, genres };
+      const customShelves = Array.isArray(state.customShelves) ? state.customShelves : [];
+      return { unreadBooks, candidateBooks, baseEligible, excluded, pool, genres, customShelves, source };
     }
 
     function startDraw() {
@@ -234,17 +262,47 @@ window.LibApp.RaffleJar = (function () {
     }
 
     function draw() {
-      const { unreadBooks, pool, genres } = getPoolData();
+      const { candidateBooks, pool, genres, customShelves, source } = getPoolData();
       const bg = winnerBook ? (winnerBook.spineColor || '#881337') : '#881337';
       const fg = M.getContrastText(bg);
+      const activeShelfObj = filters.customShelf && filters.customShelf !== 'all'
+        ? customShelves.find(s => s.id === filters.customShelf)
+        : null;
+      const sourceDenominatorLabel = source === 'someday'
+        ? `${candidateBooks.length} em Quero Ler`
+        : source === 'unread_and_someday'
+          ? `${candidateBooks.length} (Acervo + Quero Ler)`
+          : source === 'custom_shelf'
+            ? (activeShelfObj ? `estante "${activeShelfObj.name}"` : `${customShelves.length} estante(s)`)
+            : `${candidateBooks.length} não lidos`;
 
       const overlayFiltersHtml = isOverlay ? `
         <div class="jar-quick-filters" aria-label="Filtros rápidos do sorteio">
-          <div class="segmented-group" role="group">
-            <button type="button" class="seg-btn ${filters.format === 'all' ? 'active' : ''}" data-jar-fmt="all">Todos</button>
-            <button type="button" class="seg-btn ${filters.format === 'group_physical' ? 'active' : ''}" data-jar-fmt="group_physical">${icon('book', 13)} Físicos</button>
-            <button type="button" class="seg-btn ${filters.format === 'group_digital' ? 'active' : ''}" data-jar-fmt="group_digital">${icon('tablet', 13)} Digitais</button>
+          <div class="segmented-group" role="group" aria-label="Onde sortear">
+            <button type="button" class="seg-btn ${source === 'unread' ? 'active' : ''}" data-jar-src="unread">Acervo</button>
+            <button type="button" class="seg-btn ${source === 'someday' ? 'active' : ''}" data-jar-src="someday">${icon('bookmark', 12)} Quero Ler</button>
+            <button type="button" class="seg-btn ${source === 'unread_and_someday' ? 'active' : ''}" data-jar-src="unread_and_someday">Ambos</button>
+            ${customShelves.length > 0 ? `<button type="button" class="seg-btn ${source === 'custom_shelf' ? 'active' : ''}" data-jar-src="custom_shelf">${icon('folder', 12)} Estantes</button>` : ''}
           </div>
+          ${(source === 'someday' || source === 'unread_and_someday') ? `
+            <select class="form-select jar-genre-select" id="jar-flt-someday-prio" aria-label="Filtrar estante do Quero Ler">
+              <option value="all">Quero Ler: Todas as estantes</option>
+              ${M.SOMEDAY_PRIORITIES.map(p => `<option value="${p.id}" ${filters.somedayPriority === p.id ? 'selected' : ''}>${M.escapeHtml(p.label)}</option>`).join('')}
+            </select>
+          ` : ''}
+          ${customShelves.length > 0 ? `
+            <select class="form-select jar-genre-select" id="jar-flt-custom-shelf" aria-label="Filtrar por estante personalizada">
+              <option value="all">${source === 'custom_shelf' ? 'Todas as estantes' : 'Estante: Qualquer'}</option>
+              ${customShelves.map(sh => `<option value="${sh.id}" ${filters.customShelf === sh.id ? 'selected' : ''}>${M.escapeHtml(sh.name)}</option>`).join('')}
+            </select>
+          ` : ''}
+          ${source !== 'someday' ? `
+            <div class="segmented-group" role="group">
+              <button type="button" class="seg-btn ${filters.format === 'all' ? 'active' : ''}" data-jar-fmt="all">Todos</button>
+              <button type="button" class="seg-btn ${filters.format === 'group_physical' ? 'active' : ''}" data-jar-fmt="group_physical">${icon('book', 13)} Físicos</button>
+              <button type="button" class="seg-btn ${filters.format === 'group_digital' ? 'active' : ''}" data-jar-fmt="group_digital">${icon('tablet', 13)} Digitais</button>
+            </div>
+          ` : ''}
           <button type="button" class="toggle-chip ${filters.onlyTijolao ? 'active' : ''}" id="jar-flt-tijolao">
             ${icon('bookOpen', 13)} Tijolões (500+ p.)
           </button>
@@ -268,7 +326,7 @@ window.LibApp.RaffleJar = (function () {
           ${overlayFiltersHtml}
           <div class="raffle-counter-pill tabular">
             ${icon('sparkles', 15)}
-            <span><strong>${pool.length} elegíveis</strong> de ${unreadBooks.length} não lidos</span>
+            <span><strong>${pool.length} elegíveis</strong> de ${M.escapeHtml(sourceDenominatorLabel)}</span>
           </div>
 
           ${renderJarSvg(pool.length, phase)}
@@ -333,9 +391,12 @@ window.LibApp.RaffleJar = (function () {
                 <div class="cover-climax-author">${M.escapeHtml(winnerBook.author)}</div>
 
                 <div class="cover-climax-meta">
-                  ${formatSummaryPills(winnerBook)}
+                  ${winnerBook.status === 'someday'
+                    ? `<span class="format-pill">${icon('bookmark', 12)} Quero Ler • ${M.escapeHtml(M.getSomedayPriorityMeta(winnerBook.somedayPriority).shortLabel)}</span>`
+                    : formatSummaryPills(winnerBook)}
                   ${winnerBook.pages ? `<span class="format-pill">${winnerBook.pages} págs.</span>` : ''}
                   ${winnerBook.genre ? `<span class="format-pill">${M.escapeHtml(winnerBook.genre)}</span>` : ''}
+                  ${customShelves.filter(sh => (sh.bookIds || []).includes(winnerBook.id)).slice(0, 2).map(sh => `<span class="format-pill">${icon('folder', 11)} ${M.escapeHtml(sh.name)}</span>`).join('')}
                 </div>
 
                 ${winnerBook.location ? `
@@ -367,6 +428,32 @@ window.LibApp.RaffleJar = (function () {
 
       // Bindings da etapa atual
       if (isOverlay) {
+        hostEl.querySelectorAll('[data-jar-src]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            filters.source = btn.dataset.jarSrc;
+            if (filters.source !== 'someday' && filters.source !== 'unread_and_someday') {
+              filters.somedayPriority = 'all';
+            }
+            if (onFiltersChange) onFiltersChange();
+            resetToJar();
+          });
+        });
+        const sdPrioSel = hostEl.querySelector('#jar-flt-someday-prio');
+        if (sdPrioSel) {
+          sdPrioSel.addEventListener('change', () => {
+            filters.somedayPriority = sdPrioSel.value;
+            if (onFiltersChange) onFiltersChange();
+            resetToJar();
+          });
+        }
+        const csSel = hostEl.querySelector('#jar-flt-custom-shelf');
+        if (csSel) {
+          csSel.addEventListener('change', () => {
+            filters.customShelf = csSel.value;
+            if (onFiltersChange) onFiltersChange();
+            resetToJar();
+          });
+        }
         hostEl.querySelectorAll('[data-jar-fmt]').forEach(btn => {
           btn.addEventListener('click', () => {
             filters.format = btn.dataset.jarFmt;
@@ -452,10 +539,16 @@ window.LibApp.RaffleJar = (function () {
 
   function renderModal(dialogEl, state, actions, initialFilters) {
     const filters = {
+      source: 'unread',
+      somedayPriority: 'all',
+      customShelf: 'all',
       onlyStale: false,
       onlyTijolao: false,
+      onlyShort: false,
       format: 'all',
       genre: 'all',
+      author: 'all',
+      series: 'all',
       color: 'all',
       ...(initialFilters || {})
     };

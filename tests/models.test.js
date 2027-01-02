@@ -162,3 +162,20 @@ test('Models.groupSeries e resolveSeriesReadingStatus suportam exatamente 4 stat
   // Sem livros lidos sem meta explícita vira 'not_started'
   assert.equal(M.resolveSeriesReadingStatus({}, 0, 3), 'not_started');
 });
+
+test('Models.evaluateRaffleEligibility suporta fontes Quero Ler, Acervo+Quero Ler e Estantes Personalizadas', () => {
+  const M = loadModels();
+  const books = [
+    M.normalizeBook({ id: 'u1', title: 'Nao Lido', status: 'unread' }),
+    M.normalizeBook({ id: 'sd1', title: 'Quero Ler Vol 1', status: 'someday', seriesType: 'trilogy', seriesName: 'Saga Q', volumeNumber: 1 }),
+    M.normalizeBook({ id: 'sd2', title: 'Quero Ler Vol 2', status: 'someday', seriesType: 'trilogy', seriesName: 'Saga Q', volumeNumber: 2 }),
+    M.normalizeBook({ id: 'r1', title: 'Ja Lido', status: 'read' })
+  ];
+
+  const onlySomeday = M.evaluateRaffleEligibility(books, { source: 'someday' });
+  assert.deepEqual([...onlySomeday.eligible.map(b => b.id)], ['sd1']);
+  assert.deepEqual([...onlySomeday.excluded.map(e => e.book.id)], ['sd2']);
+
+  const both = M.evaluateRaffleEligibility(books, { source: 'unread_and_someday' });
+  assert.deepEqual([...both.eligible.map(b => b.id)].sort(), ['sd1', 'u1']);
+});

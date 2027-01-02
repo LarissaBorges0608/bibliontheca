@@ -285,6 +285,11 @@ window.LibApp.ViewShelves = (function () {
                     </div>
 
                     <div class="custom-shelf-head-actions">
+                      ${shelfBooks.length > 0 ? `
+                        <button type="button" class="btn btn-secondary btn-xs" data-cs-raffle="${sh.id}" title="Sortear um livro desta estante">
+                          ${icon('shuffle', 12)} Sortear
+                        </button>
+                      ` : ''}
                       <button type="button" class="btn btn-secondary btn-xs" data-cs-picker-toggle="${sh.id}">
                         ${icon(isPickerOpen ? 'x' : 'plus', 12)} ${isPickerOpen ? 'Fechar lista' : 'Adicionar livros'}
                       </button>
@@ -584,6 +589,15 @@ window.LibApp.ViewShelves = (function () {
         if (editingShelfId === sid) editingShelfId = null;
         if (openPickerShelfId === sid) openPickerShelfId = null;
         actions.deleteCustomShelf(sid);
+      });
+    });
+
+    container.querySelectorAll('[data-cs-raffle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        actions.openRaffleModal({
+          source: 'custom_shelf',
+          customShelf: btn.dataset.csRaffle
+        });
       });
     });
 

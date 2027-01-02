@@ -1501,6 +1501,7 @@ h1, h2, h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+  align-items: start;
 }
 
 .chart-card {
@@ -1512,6 +1513,12 @@ h1, h2, h3 {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.chart-card .hbar-list {
+  max-height: 270px;
+  overflow-y: auto;
+  padding-right: 6px;
 }
 
 .chart-card.full-span {
@@ -2955,12 +2962,14 @@ h1, h2, h3 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 16px;
+  align-items: start;
 }
 
 .da-challenges-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
   gap: 16px;
+  align-items: start;
 }
 
 .da-goal-card,
@@ -8166,4 +8175,50 @@ h1, h2, h3 {
   font-size: 0.76rem;
   padding: 4px 8px;
   max-width: 200px;
+}
+
+/* Destaque Hero do Mapa-Múndi Literário em Estatísticas */
+.world-map-hero {
+  border: 1.5px solid rgba(197, 160, 89, 0.45) !important;
+  padding: 22px 24px;
+  box-shadow: var(--shadow-md);
+}
+
+.world-map-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.world-map-hero-title {
+  font-size: 1.38rem !important;
+}
+
+.world-map-hero .world-map-svg-wrap {
+  padding: 14px;
+}
+
+.world-map-quick-countries {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.world-map-quick-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-right: 4px;
 }

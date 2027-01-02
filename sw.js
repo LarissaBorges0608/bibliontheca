@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20270102f';
+const CACHE_NAME = 'bibliontheca-pwa-v20270102g';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './css/styles.css?v=20270102f',
+  './css/styles.css?v=20270102g',
   './vendor/d3-array.min.js',
   './vendor/d3-geo.min.js',
   './vendor/topojson-client.min.js',
@@ -28,9 +28,9 @@ const CORE_ASSETS = [
   './js/author-import.js?v=20261229',
   './js/goodreads-skoob-import.js?v=20261230a',
   './js/charts.js?v=20270102d',
-  './js/world-map.js?v=20261229ab',
+  './js/world-map.js?v=20270102g',
   './js/raffle-jar.js?v=20270102b',
-  './js/views-overview.js?v=20270102f',
+  './js/views-overview.js?v=20270102g',
   './js/views-home.js?v=20270102c',
   './js/views-catalog.js?v=20270102b',
   './js/views-shelves.js?v=20270102e',
@@ -38,7 +38,7 @@ const CORE_ASSETS = [
   './js/views-tools.js?v=20270102f',
   './js/views-authors.js?v=20261229aa',
   './js/views-challenges.js?v=20270102a',
-  './js/views-stats.js?v=20270102d',
+  './js/views-stats.js?v=20270102g',
   './js/modal-book.js?v=20270102f',
   './js/modal-author.js?v=20261229z',
   './js/modal-challenge.js?v=20261229',

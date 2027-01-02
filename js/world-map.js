@@ -351,6 +351,7 @@ window.LibApp.WorldMap = (function () {
   function renderWidget(container, state, actions, options) {
     const opts = options || {};
     const isDarkPanel = Boolean(opts.darkAcademia);
+    const isHero = Boolean(opts.hero);
     const selectedRaw = opts.selectedCountryCode || null;
     const selectedCode = selectedRaw ? (resolveCountryCode(selectedRaw) || selectedRaw) : null;
     const onSelectCountry = opts.onSelectCountry || (() => {});
@@ -378,19 +379,28 @@ window.LibApp.WorldMap = (function () {
       else if (entry.unreadOwnedBooks.length > 0) unreadOnlyCountriesCount++;
     });
 
+    const totalWorldCountries = getTotalMapCountriesCount();
+    const exploredCount = readCountriesCount + unreadOnlyCountriesCount;
+    const readWorldPct = totalWorldCountries > 0 ? Math.min(100, Math.round((readCountriesCount / totalWorldCountries) * 100)) : 0;
+    const topCountries = [...countryMap.values()]
+      .filter(e => e.readBooks.length > 0 || e.unreadOwnedBooks.length > 0)
+      .sort((a, b) => (b.readBooks.length + b.unreadOwnedBooks.length) - (a.readBooks.length + a.unreadOwnedBooks.length) || a.name.localeCompare(b.name, 'pt-BR'))
+      .slice(0, 10);
+
     const selectedEntry = selectedCode ? countryMap.get(selectedCode) : null;
     const selectedInfo = selectedCode ? getCountryByCode(selectedCode) : null;
 
     container.innerHTML = `
-      <div class="world-map-card ${isDarkPanel ? 'da-card' : ''}">
+      <div class="world-map-card ${isDarkPanel ? 'da-card' : ''} ${isHero ? 'world-map-hero' : ''}">
         <div class="world-map-header">
           <div>
-            <h2 class="chart-title ${isDarkPanel ? 'da-title' : ''}" style="display:flex;align-items:center;gap:8px">
-              ${icon('globe', 19)} Mapa-Múndi Literário
+            ${isHero ? `<div class="world-map-eyebrow">${icon('compass', 12)} Atlas Literário • ${readCountriesCount} de ${totalWorldCountries} países (${readWorldPct}%)</div>` : ''}
+            <h2 class="chart-title ${isDarkPanel ? 'da-title' : ''} ${isHero ? 'world-map-hero-title' : ''}" style="display:flex;align-items:center;gap:8px">
+              ${icon('globe', isHero ? 22 : 19)} Mapa-Múndi Literário
               <span class="info-tip-icon" title="Clique em qualquer país para ver autores e livros daquela origem. Use zoom ou arraste para explorar.">${icon('info', 13)}</span>
             </h2>
             <div class="chart-subtitle ${isDarkPanel ? 'da-detail' : ''}">
-              <strong>${readCountriesCount}</strong> ${readCountriesCount === 1 ? 'país lido' : 'países lidos'} • <strong>${unreadOnlyCountriesCount}</strong> na estante
+              <strong>${readCountriesCount}</strong> ${readCountriesCount === 1 ? 'país lido' : 'países lidos'} • <strong>${unreadOnlyCountriesCount}</strong> na estante${isHero ? ` • <strong>${exploredCount}</strong> no total` : ''}
             </div>
           </div>
 
@@ -544,6 +554,22 @@ window.LibApp.WorldMap = (function () {
             </aside>
           ` : ''}
         </div>
+
+        ${isHero && topCountries.length > 0 ? `
+          <div class="world-map-quick-countries" aria-label="Países mais presentes na sua estante">
+            <span class="world-map-quick-label">Destaques do mapa:</span>
+            ${topCountries.map(entry => {
+              const total = entry.readBooks.length + entry.unreadOwnedBooks.length;
+              const isSel = selectedCode === entry.code;
+              return `
+                <button type="button" class="toggle-chip ${isSel ? 'active' : ''}" data-map-chip-code="${entry.code}">
+                  <span>${M.escapeHtml(entry.name)}</span>
+                  <span class="tabular" style="opacity:0.75">(${total})</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
 
@@ -708,6 +734,12 @@ window.LibApp.WorldMap = (function () {
 
     container.querySelectorAll('[data-map-open-book]').forEach(btn => {
       btn.addEventListener('click', () => actions.openBookDetail(btn.dataset.mapOpenBook));
+    });
+    container.querySelectorAll('[data-map-chip-code]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.dataset.mapChipCode;
+        onSelectCountry(selectedCode === code ? null : code);
+      });
     });
     container.querySelectorAll('[data-map-open-author]').forEach(btn => {
       btn.addEventListener('click', () => actions.openAuthorProfile(btn.dataset.mapOpenAuthor));

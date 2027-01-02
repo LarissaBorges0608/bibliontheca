@@ -13,6 +13,8 @@ window.LibApp.ViewShelves = (function () {
   let editingShelfId = null;
   let openPickerShelfId = null;
   let pickerSearchQuery = '';
+  let pickerFilterMode = 'all'; // 'all' | 'selected' | 'unread' | 'read' | 'someday'
+  let pickerVisibleLimit = 60;
 
   const QUICK_SUGGESTIONS = [
     { name: 'Para ler nas férias', description: 'Leituras leves e envolventes para descansar' },
@@ -236,12 +238,16 @@ window.LibApp.ViewShelves = (function () {
             const isEditing = editingShelfId === sh.id;
             const isPickerOpen = openPickerShelfId === sh.id;
 
-            const pickerCandidates = isPickerOpen
+            const pickerMatches = isPickerOpen
               ? activeBooks
                 .filter(b => {
+                  if (pickerFilterMode === 'selected' && !shelfBookSet.has(b.id)) return false;
+                  if (pickerFilterMode === 'unread' && b.status !== 'unread') return false;
+                  if (pickerFilterMode === 'read' && b.status !== 'read') return false;
+                  if (pickerFilterMode === 'someday' && b.status !== 'someday') return false;
                   if (!pickerSearchQuery.trim()) return true;
                   const q = pickerSearchQuery.trim().toLowerCase();
-                  return (b.title || '').toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q);
+                  return (b.title || '').toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q) || (b.seriesName || '').toLowerCase().includes(q);
                 })
                 .sort((a, b) => {
                   const ia = shelfBookSet.has(a.id) ? 0 : 1;
@@ -249,8 +255,9 @@ window.LibApp.ViewShelves = (function () {
                   if (ia !== ib) return ia - ib;
                   return (a.title || '').localeCompare(b.title || '', 'pt-BR');
                 })
-                .slice(0, 24)
               : [];
+            const pickerCandidates = pickerMatches.slice(0, pickerVisibleLimit);
+            const pickerHasMore = pickerMatches.length > pickerCandidates.length;
 
             const spineRows = viewMode === 'spine' && shelfBooks.length > 0
               ? packSpinesIntoRows(shelfBooks, realProportion, container)
@@ -295,24 +302,53 @@ window.LibApp.ViewShelves = (function () {
                 </div>
 
                 ${isPickerOpen ? `
-                  <div class="tbr-picker-panel" data-cs-picker-panel="${sh.id}">
-                    <div class="search-input-wrap" style="margin-bottom:8px">
-                      <span class="search-icon">${icon('search', 14)}</span>
-                      <input type="search" class="form-input" id="cs-picker-search" placeholder="Buscar livro para adicionar ou remover desta estante..." value="${M.escapeHtml(pickerSearchQuery)}" />
+                  <div class="book-picker-panel" data-cs-picker-panel="${sh.id}">
+                    <div class="book-picker-toolbar">
+                      <div class="search-input-wrap" style="flex:1;min-width:200px">
+                        <span class="search-icon">${icon('search', 14)}</span>
+                        <input type="search" class="form-input" id="cs-picker-search" placeholder="Buscar por título, autor ou saga..." value="${M.escapeHtml(pickerSearchQuery)}" />
+                      </div>
+                      <div class="book-picker-filters" role="group" aria-label="Filtrar lista de livros">
+                        <button type="button" class="toggle-chip ${pickerFilterMode === 'all' ? 'active' : ''}" data-cs-picker-flt="all">Todos (${activeBooks.length})</button>
+                        <button type="button" class="toggle-chip ${pickerFilterMode === 'selected' ? 'active' : ''}" data-cs-picker-flt="selected">Nesta estante (${shelfBooks.length})</button>
+                        <button type="button" class="toggle-chip ${pickerFilterMode === 'unread' ? 'active' : ''}" data-cs-picker-flt="unread">Não lidos</button>
+                        <button type="button" class="toggle-chip ${pickerFilterMode === 'read' ? 'active' : ''}" data-cs-picker-flt="read">Lidos</button>
+                        <button type="button" class="toggle-chip ${pickerFilterMode === 'someday' ? 'active' : ''}" data-cs-picker-flt="someday">Quero ler</button>
+                      </div>
                     </div>
+
                     ${pickerCandidates.length === 0 ? `
-                      <div class="table-meta" style="padding:6px 2px">Nenhum livro encontrado no acervo.</div>
+                      <div class="book-picker-empty">Nenhum livro encontrado para este filtro.</div>
                     ` : `
-                      <div class="tbr-picker-chips">
+                      <div class="book-picker-grid" id="cs-picker-scroll-box">
                         ${pickerCandidates.map(b => {
                           const inShelf = shelfBookSet.has(b.id);
+                          const st = M.getStatusMeta(b.status);
+                          const bg = b.spineColor || '#4a3a2c';
+                          const fg = M.getContrastText(bg);
                           return `
-                            <button type="button" class="toggle-chip ${inShelf ? 'active' : ''}" data-cs-toggle-book="${sh.id}|${b.id}">
-                              ${icon(inShelf ? 'check' : 'plus', 11)}
-                              <span>${M.escapeHtml(b.title)}</span>
+                            <button type="button" class="book-picker-item ${inShelf ? 'is-selected' : ''}" data-cs-toggle-book="${sh.id}|${b.id}">
+                              <span class="book-picker-check ${inShelf ? 'is-checked' : ''}" aria-hidden="true">
+                                ${inShelf ? icon('check', 12) : ''}
+                              </span>
+                              <span class="book-picker-thumb" style="background:${bg};color:${fg}">
+                                ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : icon('bookOpen', 13)}
+                              </span>
+                              <span class="book-picker-info">
+                                <span class="book-picker-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</span>
+                                <span class="book-picker-sub">${M.escapeHtml(b.author || 'Autor não inf.')} • ${M.escapeHtml(st.shortLabel)}</span>
+                              </span>
                             </button>
                           `;
                         }).join('')}
+                      </div>
+                      <div class="book-picker-foot">
+                        <span class="table-meta tabular">Mostrando <strong>${pickerCandidates.length}</strong> de ${pickerMatches.length} ${pickerMatches.length === 1 ? 'livro' : 'livros'}</span>
+                        ${pickerHasMore ? `
+                          <button type="button" class="btn btn-secondary btn-xs" id="btn-cs-picker-more">
+                            ${icon('plus', 12)} Mostrar mais (${Math.min(60, pickerMatches.length - pickerCandidates.length)})
+                          </button>
+                        ` : ''}
                       </div>
                     `}
                   </div>
@@ -448,6 +484,8 @@ window.LibApp.ViewShelves = (function () {
         const sid = btn.dataset.csPickerToggle;
         openPickerShelfId = openPickerShelfId === sid ? null : sid;
         pickerSearchQuery = '';
+        pickerFilterMode = 'all';
+        pickerVisibleLimit = 60;
         render(container, state, actions);
         if (openPickerShelfId) {
           const inp = container.querySelector('#cs-picker-search');
@@ -456,10 +494,30 @@ window.LibApp.ViewShelves = (function () {
       });
     });
 
+    container.querySelectorAll('[data-cs-picker-flt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pickerFilterMode = btn.dataset.csPickerFlt;
+        pickerVisibleLimit = 60;
+        render(container, state, actions);
+      });
+    });
+
+    const moreBtn = container.querySelector('#btn-cs-picker-more');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        const prevScroll = (container.querySelector('#cs-picker-scroll-box') || {}).scrollTop || 0;
+        pickerVisibleLimit += 60;
+        render(container, state, actions);
+        const box = container.querySelector('#cs-picker-scroll-box');
+        if (box) box.scrollTop = prevScroll;
+      });
+    }
+
     const pickerInp = container.querySelector('#cs-picker-search');
     if (pickerInp) {
       pickerInp.addEventListener('input', () => {
         pickerSearchQuery = pickerInp.value;
+        pickerVisibleLimit = 60;
         const pos = pickerInp.selectionStart || pickerSearchQuery.length;
         render(container, state, actions);
         const nextInp = container.querySelector('#cs-picker-search');
@@ -472,8 +530,11 @@ window.LibApp.ViewShelves = (function () {
 
     container.querySelectorAll('[data-cs-toggle-book]').forEach(btn => {
       btn.addEventListener('click', () => {
+        const prevScroll = (container.querySelector('#cs-picker-scroll-box') || {}).scrollTop || 0;
         const [sid, bid] = btn.dataset.csToggleBook.split('|');
         actions.toggleBookInCustomShelf(sid, bid, false);
+        const box = container.querySelector('#cs-picker-scroll-box');
+        if (box) box.scrollTop = prevScroll;
       });
     });
 

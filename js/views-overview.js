@@ -10,6 +10,7 @@ window.LibApp.ViewOverview = (function () {
 
   let tbrPickerOpen = false;
   let tbrPickerQuery = '';
+  let tbrPickerLimit = 40;
   let favShuffledIds = null;
   let overviewTowerMode = 'read_year'; // 'read_year' | 'unread'
 
@@ -353,19 +354,20 @@ window.LibApp.ViewOverview = (function () {
       .sort((a, b) => String(b._latestReadDate || b.readDate || '').localeCompare(String(a._latestReadDate || a.readDate || '')))
       .slice(0, 6);
 
-    const tbrCandidates = activeBooks
+    const tbrMatches = activeBooks
       .filter(b => {
         if (!tbrPickerQuery.trim()) return true;
         const q = tbrPickerQuery.trim().toLowerCase();
-        return (b.title || '').toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q);
+        return (b.title || '').toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q) || (b.seriesName || '').toLowerCase().includes(q);
       })
       .sort((a, b) => {
         const pa = pinnedSet.has(a.id) ? 0 : (a.status !== 'read' ? 1 : 2);
         const pb = pinnedSet.has(b.id) ? 0 : (b.status !== 'read' ? 1 : 2);
         if (pa !== pb) return pa - pb;
         return (a.title || '').localeCompare(b.title || '', 'pt-BR');
-      })
-      .slice(0, 14);
+      });
+    const tbrCandidates = tbrMatches.slice(0, tbrPickerLimit);
+    const tbrHasMore = tbrMatches.length > tbrCandidates.length;
 
     const annualGoalHtml = primaryGoal && goalEval ? `
       <section class="annual-goal-hero" id="annual-goal-hero" aria-label="Meta de leitura de ${curYear}">
@@ -579,26 +581,45 @@ window.LibApp.ViewOverview = (function () {
         </div>
 
         ${tbrPickerOpen ? `
-          <div class="tbr-picker-panel" id="overview-tbr-picker">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <div class="book-picker-panel" id="overview-tbr-picker" style="margin-bottom:14px">
+            <div class="book-picker-toolbar">
               <div class="search-input-wrap" style="flex:1">
                 <span class="search-icon">${icon('search', 14)}</span>
-                <input type="search" class="form-input" id="tbr-picker-search" placeholder="Buscar livro para fixar ou desafixar na Fila Imediata..." value="${M.escapeHtml(tbrPickerQuery)}" />
+                <input type="search" class="form-input" id="tbr-picker-search" placeholder="Buscar livro por título, autor ou saga para fixar na Fila Imediata..." value="${M.escapeHtml(tbrPickerQuery)}" />
               </div>
             </div>
             ${tbrCandidates.length === 0 ? `
-              <div class="table-meta" style="padding:8px 2px">Nenhum livro encontrado.</div>
+              <div class="book-picker-empty">Nenhum livro encontrado.</div>
             ` : `
-              <div class="tbr-picker-chips">
+              <div class="book-picker-grid" id="tbr-picker-scroll-box">
                 ${tbrCandidates.map(b => {
                   const isPinned = pinnedSet.has(b.id);
+                  const st = M.getStatusMeta(b.status);
+                  const bg = b.spineColor || '#4a3a2c';
+                  const fg = M.getContrastText(bg);
                   return `
-                    <button type="button" class="toggle-chip ${isPinned ? 'active' : ''}" data-tbr-toggle="${b.id}" title="${isPinned ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}">
-                      ${icon(isPinned ? 'check' : 'pin', 11)}
-                      <span>${M.escapeHtml(b.title)}</span>
+                    <button type="button" class="book-picker-item ${isPinned ? 'is-selected' : ''}" data-tbr-toggle="${b.id}" title="${isPinned ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}">
+                      <span class="book-picker-check ${isPinned ? 'is-checked' : ''}" aria-hidden="true">
+                        ${isPinned ? icon('check', 12) : ''}
+                      </span>
+                      <span class="book-picker-thumb" style="background:${bg};color:${fg}">
+                        ${b.coverUrl ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="" loading="lazy" />` : icon('bookOpen', 13)}
+                      </span>
+                      <span class="book-picker-info">
+                        <span class="book-picker-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</span>
+                        <span class="book-picker-sub">${M.escapeHtml(b.author || 'Autor não inf.')} • ${M.escapeHtml(st.shortLabel)}</span>
+                      </span>
                     </button>
                   `;
                 }).join('')}
+              </div>
+              <div class="book-picker-foot">
+                <span class="table-meta tabular">Mostrando <strong>${tbrCandidates.length}</strong> de ${tbrMatches.length} ${tbrMatches.length === 1 ? 'livro' : 'livros'}</span>
+                ${tbrHasMore ? `
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-tbr-picker-more">
+                    ${icon('plus', 12)} Mostrar mais (${Math.min(40, tbrMatches.length - tbrCandidates.length)})
+                  </button>
+                ` : ''}
               </div>
             `}
           </div>
@@ -904,6 +925,7 @@ window.LibApp.ViewOverview = (function () {
     if (tbrSearchInp) {
       tbrSearchInp.addEventListener('input', () => {
         tbrPickerQuery = tbrSearchInp.value;
+        tbrPickerLimit = 40;
         const pos = tbrSearchInp.selectionStart || tbrPickerQuery.length;
         render(container, state, actions);
         const nextInp = container.querySelector('#tbr-picker-search');
@@ -914,10 +936,24 @@ window.LibApp.ViewOverview = (function () {
       });
     }
 
+    const tbrMoreBtn = container.querySelector('#btn-tbr-picker-more');
+    if (tbrMoreBtn) {
+      tbrMoreBtn.addEventListener('click', () => {
+        const prevScroll = (container.querySelector('#tbr-picker-scroll-box') || {}).scrollTop || 0;
+        tbrPickerLimit += 40;
+        render(container, state, actions);
+        const box = container.querySelector('#tbr-picker-scroll-box');
+        if (box) box.scrollTop = prevScroll;
+      });
+    }
+
     container.querySelectorAll('[data-tbr-toggle]').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
+        const prevScroll = (container.querySelector('#tbr-picker-scroll-box') || {}).scrollTop || 0;
         if (actions.toggleTbrBook) actions.toggleTbrBook(btn.dataset.tbrToggle, false);
+        const box = container.querySelector('#tbr-picker-scroll-box');
+        if (box) box.scrollTop = prevScroll;
       });
     });
 

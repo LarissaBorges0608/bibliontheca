@@ -212,7 +212,60 @@ create policy "literary_challenges_owner_all" on public.literary_challenges for 
 drop policy if exists "bingo_boards_owner_all" on public.bingo_boards;
 create policy "bingo_boards_owner_all" on public.bingo_boards for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 drop policy if exists "library_extras_owner_all" on public.library_extras;
-create policy "library_extras_owner_all" on public.library_extras for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
+create policy "library_extras_owner_all" on public.library_extras for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 9. HISTÓRICO DE RELEITURAS (múltiplas sessões de leitura por livro)
+create table if not exists public.reading_sessions (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  book_id text not null,
+  start_date text default '',
+  end_date text default '',
+  format text default 'physical',
+  rating numeric(3,1) default 0,
+  notes text default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create index if not exists idx_reading_sessions_user_book on public.reading_sessions (user_id, book_id);
+create index if not exists idx_reading_sessions_user_end on public.reading_sessions (user_id, end_date);
+drop trigger if exists trg_reading_sessions_updated_at on public.reading_sessions;
+create trigger trg_reading_sessions_updated_at before update on public.reading_sessions for each row execute function public.set_updated_at();
+alter table public.reading_sessions enable row level security;
+drop policy if exists "reading_sessions_owner_select" on public.reading_sessions;
+create policy "reading_sessions_owner_select" on public.reading_sessions for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "reading_sessions_owner_insert" on public.reading_sessions;
+create policy "reading_sessions_owner_insert" on public.reading_sessions for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "reading_sessions_owner_update" on public.reading_sessions;
+create policy "reading_sessions_owner_update" on public.reading_sessions for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "reading_sessions_owner_delete" on public.reading_sessions;
+create policy "reading_sessions_owner_delete" on public.reading_sessions for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- 10. PRATELEIRAS PERSONALIZADAS / SUB-COLEÇÕES LIVRES
+create table if not exists public.custom_shelves (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  name text not null,
+  description text default '',
+  book_ids text[] not null default '{}',
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create index if not exists idx_custom_shelves_user_order on public.custom_shelves (user_id, sort_order);
+drop trigger if exists trg_custom_shelves_updated_at on public.custom_shelves;
+create trigger trg_custom_shelves_updated_at before update on public.custom_shelves for each row execute function public.set_updated_at();
+alter table public.custom_shelves enable row level security;
+drop policy if exists "custom_shelves_owner_select" on public.custom_shelves;
+create policy "custom_shelves_owner_select" on public.custom_shelves for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "custom_shelves_owner_insert" on public.custom_shelves;
+create policy "custom_shelves_owner_insert" on public.custom_shelves for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "custom_shelves_owner_update" on public.custom_shelves;
+create policy "custom_shelves_owner_update" on public.custom_shelves for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "custom_shelves_owner_delete" on public.custom_shelves;
+create policy "custom_shelves_owner_delete" on public.custom_shelves for delete to authenticated using ((select auth.uid()) = user_id);`;
 
   function notifyStatus(nextStatus, errMsg) {
     syncStatus = nextStatus || 'idle';
@@ -253,7 +306,9 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       challenges: 'literary_challenges',
       bingo: 'bingo_boards',
       extras: 'library_extras',
-      syncTokens: 'sync_tokens'
+      syncTokens: 'sync_tokens',
+      readingSessions: 'reading_sessions',
+      customShelves: 'custom_shelves'
     };
     const url = String(cfg.url || '').trim();
     return {
@@ -467,6 +522,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       tradeDetails: b.tradeDetails || '',
       arrivalCondition: b.arrivalCondition || b.acquisitionCondition || '',
       purchaseLocation: b.purchaseLocation || '',
+      readingSessions: Array.isArray(b.readingSessions) ? b.readingSessions : [],
       createdAt: b.createdAt || ''
     };
 
@@ -747,7 +803,39 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       prefs: d.prefs || {}
     };
 
-    return { bookRows, authorRows, loanRows, goalRows, challengeRows, bingoRows, extrasRow };
+    // 8. reading_sessions (histórico de releituras)
+    const readingSessionRows = [];
+    booksList.forEach(b => {
+      if (!b || !b.id || !Array.isArray(b.readingSessions)) return;
+      b.readingSessions.forEach(rs => {
+        if (!rs || !rs.id) return;
+        readingSessionRows.push({
+          user_id: userId,
+          id: String(rs.id),
+          book_id: String(b.id),
+          start_date: String(rs.startDate || ''),
+          end_date: String(rs.endDate || ''),
+          format: String(rs.format || 'physical'),
+          rating: Number(rs.rating) || 0,
+          notes: String(rs.notes || '')
+        });
+      });
+    });
+
+    // 9. custom_shelves (prateleiras personalizadas)
+    const shelvesList = Array.isArray(d.customShelves) ? d.customShelves : [];
+    const customShelfRows = shelvesList
+      .filter(sh => sh && sh.id && sh.name)
+      .map((sh, idx) => ({
+        user_id: userId,
+        id: String(sh.id),
+        name: String(sh.name || ''),
+        description: String(sh.description || ''),
+        book_ids: Array.isArray(sh.bookIds) ? sh.bookIds.filter(Boolean).map(String) : [],
+        sort_order: typeof sh.sortOrder === 'number' ? sh.sortOrder : idx
+      }));
+
+    return { bookRows, authorRows, loanRows, goalRows, challengeRows, bingoRows, extrasRow, readingSessionRows, customShelfRows };
   }
 
   function assembleSnapshotFromTables(tablesData) {
@@ -767,6 +855,59 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         if (!b.loanedDate && loan.lent_date) b.loanedDate = loan.lent_date;
       }
     });
+
+    // Mescla histórico relacional de releituras (reading_sessions) de volta nos livros
+    if (Array.isArray(tablesData.readingSessions) && tablesData.readingSessions.length > 0) {
+      const sessionsByBook = new Map();
+      tablesData.readingSessions.forEach(r => {
+        if (!r || !r.book_id) return;
+        const key = String(r.book_id);
+        if (!sessionsByBook.has(key)) sessionsByBook.set(key, []);
+        const norm = window.LibApp.Models && window.LibApp.Models.normalizeReadingSession
+          ? window.LibApp.Models.normalizeReadingSession({
+            id: r.id,
+            startDate: r.start_date || '',
+            endDate: r.end_date || '',
+            format: r.format || 'physical',
+            rating: Number(r.rating) || 0,
+            notes: r.notes || ''
+          })
+          : {
+            id: r.id,
+            startDate: r.start_date || '',
+            endDate: r.end_date || '',
+            format: r.format || 'physical',
+            rating: Number(r.rating) || 0,
+            notes: r.notes || ''
+          };
+        sessionsByBook.get(key).push(norm);
+      });
+      books.forEach(b => {
+        const list = sessionsByBook.get(String(b.id));
+        if (list && list.length > 0) {
+          b.readingSessions = window.LibApp.Models && window.LibApp.Models.sortReadingSessions
+            ? window.LibApp.Models.sortReadingSessions(list)
+            : list;
+        }
+      });
+    }
+
+    const customShelves = (tablesData.customShelves || [])
+      .map((r, idx) => {
+        const raw = {
+          id: r.id,
+          name: r.name || '',
+          description: r.description || '',
+          bookIds: Array.isArray(r.book_ids) ? r.book_ids.filter(Boolean).map(String) : [],
+          sortOrder: typeof r.sort_order === 'number' ? r.sort_order : idx,
+          createdAt: r.created_at || ''
+        };
+        return window.LibApp.Models && window.LibApp.Models.normalizeCustomShelf
+          ? window.LibApp.Models.normalizeCustomShelf(raw, idx)
+          : raw;
+      })
+      .filter(s => s.name)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
     const authorsMeta = {};
     (tablesData.authors || []).forEach(a => {
@@ -860,7 +1001,9 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
       ...(tablesData.loans || []).map(x => x.updated_at),
       ...(tablesData.challenges || []).map(x => x.updated_at),
       ...(tablesData.bingo || []).map(x => x.updated_at),
-      ...(tablesData.goals || []).map(x => x.updated_at)
+      ...(tablesData.goals || []).map(x => x.updated_at),
+      ...(tablesData.readingSessions || []).map(x => x.updated_at),
+      ...(tablesData.customShelves || []).map(x => x.updated_at)
     ].filter(Boolean).sort();
     const latestUpdatedAt = updatedCandidates[updatedCandidates.length - 1] || new Date().toISOString();
 
@@ -873,6 +1016,7 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         prefs: ex.prefs || {},
         seriesMeta: ex.series_meta || {},
         collections: Array.isArray(ex.collections) ? ex.collections : [],
+        customShelves,
         upcoming: Array.isArray(ex.upcoming_releases) ? ex.upcoming_releases : [],
         authorsMeta,
         goals,
@@ -948,6 +1092,8 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         syncTableRows(sb, t.goals, 'id', rows.goalRows, uid, 'user_id,id'),
         syncTableRows(sb, t.challenges, 'challenge_key', rows.challengeRows, uid, 'user_id,challenge_key'),
         syncTableRows(sb, t.bingo, 'cycle_year', rows.bingoRows, uid, 'user_id,cycle_year'),
+        syncTableRows(sb, t.readingSessions, 'id', rows.readingSessionRows, uid, 'user_id,id'),
+        syncTableRows(sb, t.customShelves, 'id', rows.customShelfRows, uid, 'user_id,id'),
         sb.from(t.extras).upsert(rows.extrasRow, { onConflict: 'user_id' }).then(r => r.error)
       ]);
 
@@ -1013,7 +1159,9 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         goalsRes,
         challengesRes,
         bingoRes,
-        extrasRes
+        extrasRes,
+        readingSessionsRes,
+        customShelvesRes
       ] = await Promise.all([
         fetchAllUserRows(sb, t.books, '*', uid),
         fetchAllUserRows(sb, t.authors, '*', uid),
@@ -1021,10 +1169,12 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         fetchAllUserRows(sb, t.goals, '*', uid),
         fetchAllUserRows(sb, t.challenges, '*', uid),
         fetchAllUserRows(sb, t.bingo, '*', uid),
-        sb.from(t.extras).select('*').eq('user_id', uid).maybeSingle()
+        sb.from(t.extras).select('*').eq('user_id', uid).maybeSingle(),
+        fetchAllUserRows(sb, t.readingSessions, '*', uid),
+        fetchAllUserRows(sb, t.customShelves, '*', uid)
       ]);
 
-      const firstErr = [booksRes, authorsRes, loansRes, goalsRes, challengesRes, bingoRes, extrasRes]
+      const firstErr = [booksRes, authorsRes, loansRes, goalsRes, challengesRes, bingoRes, extrasRes, readingSessionsRes, customShelvesRes]
         .map(r => r.error)
         .find(Boolean);
 
@@ -1041,13 +1191,17 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         goals: goalsRes.data || [],
         challenges: challengesRes.data || [],
         bingo: bingoRes.data || [],
-        extras: extrasRes.data || null
+        extras: extrasRes.data || null,
+        readingSessions: readingSessionsRes.data || [],
+        customShelves: customShelvesRes.data || []
       };
 
       const hasAnyCloudData = tablesData.books.length > 0 ||
         tablesData.authors.length > 0 ||
         tablesData.goals.length > 0 ||
         tablesData.bingo.length > 0 ||
+        tablesData.readingSessions.length > 0 ||
+        tablesData.customShelves.length > 0 ||
         tablesData.challenges.some(c => c.challenge_type === 'custom' || c.challenge_type === 'yearly');
 
       if (!hasAnyCloudData) {
@@ -1115,6 +1269,8 @@ create policy "library_extras_owner_all" on public.library_extras for all using 
         sb.from(t.goals).delete().eq('user_id', uid),
         sb.from(t.challenges).delete().eq('user_id', uid),
         sb.from(t.bingo).delete().eq('user_id', uid),
+        sb.from(t.readingSessions).delete().eq('user_id', uid),
+        sb.from(t.customShelves).delete().eq('user_id', uid),
         sb.from(t.extras).delete().eq('user_id', uid)
       ]);
       const firstErr = results.map(r => r.error).find(err => err && !isMissingTableError(err));

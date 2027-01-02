@@ -9,6 +9,8 @@
 --   6. public.bingo_boards        (Cartelas do Bingo Literário 5x5 por ano/ciclo)
 --   7. public.library_extras      (Sagas, coleções, lançamentos, parceiros e preferências)
 --   8. public.sync_tokens         (Tokens pessoais SHA-256 para integração com o app Estante)
+--   9. public.reading_sessions    (Histórico de múltiplas leituras e releituras por livro)
+--  10. public.custom_shelves      (Sub-coleções / Prateleiras personalizadas independentes das Sagas)
 --
 -- Cole no Supabase Dashboard → SQL Editor → New Query → Run
 -- ============================================================
@@ -315,3 +317,86 @@ begin
   end if;
 end;
 $$;
+
+-- ============================================================
+-- 9. HISTÓRICO DE RELEITURAS (múltiplas leituras por livro)
+-- ============================================================
+create table if not exists public.reading_sessions (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  book_id text not null,
+  start_date text not null default '',
+  end_date text not null default '',
+  format text not null default 'physical', -- 'physical' | 'ebook' | 'audiobook'
+  rating numeric not null default 0,
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create index if not exists idx_reading_sessions_user_book on public.reading_sessions (user_id, book_id);
+create index if not exists idx_reading_sessions_user_end on public.reading_sessions (user_id, end_date);
+
+drop trigger if exists trg_reading_sessions_updated_at on public.reading_sessions;
+create trigger trg_reading_sessions_updated_at
+  before update on public.reading_sessions
+  for each row execute function public.set_updated_at();
+
+alter table public.reading_sessions enable row level security;
+
+drop policy if exists "reading_sessions_owner_select" on public.reading_sessions;
+create policy "reading_sessions_owner_select" on public.reading_sessions
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+drop policy if exists "reading_sessions_owner_insert" on public.reading_sessions;
+create policy "reading_sessions_owner_insert" on public.reading_sessions
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+
+drop policy if exists "reading_sessions_owner_update" on public.reading_sessions;
+create policy "reading_sessions_owner_update" on public.reading_sessions
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "reading_sessions_owner_delete" on public.reading_sessions;
+create policy "reading_sessions_owner_delete" on public.reading_sessions
+  for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- ============================================================
+-- 10. PRATELEIRAS PERSONALIZADAS / SUB-COLEÇÕES LIVRES
+-- ============================================================
+create table if not exists public.custom_shelves (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  name text not null default '',
+  description text not null default '',
+  book_ids text[] not null default '{}',
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create index if not exists idx_custom_shelves_user_order on public.custom_shelves (user_id, sort_order);
+
+drop trigger if exists trg_custom_shelves_updated_at on public.custom_shelves;
+create trigger trg_custom_shelves_updated_at
+  before update on public.custom_shelves
+  for each row execute function public.set_updated_at();
+
+alter table public.custom_shelves enable row level security;
+
+drop policy if exists "custom_shelves_owner_select" on public.custom_shelves;
+create policy "custom_shelves_owner_select" on public.custom_shelves
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+drop policy if exists "custom_shelves_owner_insert" on public.custom_shelves;
+create policy "custom_shelves_owner_insert" on public.custom_shelves
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+
+drop policy if exists "custom_shelves_owner_update" on public.custom_shelves;
+create policy "custom_shelves_owner_update" on public.custom_shelves
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "custom_shelves_owner_delete" on public.custom_shelves;
+create policy "custom_shelves_owner_delete" on public.custom_shelves
+  for delete to authenticated using ((select auth.uid()) = user_id);

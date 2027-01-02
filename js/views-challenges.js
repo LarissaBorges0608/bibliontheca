@@ -168,28 +168,47 @@ window.LibApp.ViewChallenges = (function () {
     const cycle = resolveGoalCycle(goal);
     const linkedSet = new Set(goal.linkedBookIds || []);
     const matched = [];
-    const seen = new Set();
+    const matchedUniqueBookIds = new Set();
+    let totalReadingsCount = 0;
+    let totalPagesRead = 0;
 
     allBooks.filter(b => !M.isFormer(b)).forEach(b => {
       const isLinked = linkedSet.has(b.id);
-      const inRange = cycle.durationType === 'continuous'
-        ? true
-        : isBookInDateRange(b, cycle.startDate, cycle.deadlineDate);
-      const autoMatch = goal.autoCountPeriod && b.status === 'read' && inRange;
-      if (isLinked || autoMatch) {
-        if (!seen.has(b.id)) {
-          seen.add(b.id);
+      let bookMatchedCount = 0;
+
+      if (goal.autoCountPeriod) {
+        const entries = M.getBookReadingEntries(b);
+        entries.forEach(entry => {
+          const refDate = entry.endDate || (entry.isSynthetic ? b.acquisitionDate : '');
+          const inRange = cycle.durationType === 'continuous'
+            ? true
+            : M.isDateStrInRange(refDate, cycle.startDate, cycle.deadlineDate);
+          if (inRange) {
+            bookMatchedCount += 1;
+          }
+        });
+      }
+
+      if (bookMatchedCount === 0 && isLinked) {
+        bookMatchedCount = 1;
+      }
+
+      if (bookMatchedCount > 0) {
+        totalReadingsCount += bookMatchedCount;
+        totalPagesRead += (Number(b.pages) || 0) * bookMatchedCount;
+        if (!matchedUniqueBookIds.has(b.id)) {
+          matchedUniqueBookIds.add(b.id);
           matched.push(b);
         }
       }
     });
 
-    const booksCount = matched.length;
+    const booksCount = totalReadingsCount;
     const targetBooks = Math.max(1, Number(goal.targetBooks) || 1);
     const booksPct = Math.min(100, Math.round((booksCount / targetBooks) * 100));
     const booksRemaining = Math.max(0, targetBooks - booksCount);
 
-    const pagesCount = matched.reduce((s, b) => s + (Number(b.pages) || 0), 0);
+    const pagesCount = totalPagesRead;
     const targetPages = Number(goal.targetPages) || 0;
     const pagesPct = targetPages > 0 ? Math.min(100, Math.round((pagesCount / targetPages) * 100)) : 0;
 

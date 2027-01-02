@@ -1169,6 +1169,92 @@ window.LibApp.Models = (function () {
     return Number.isNaN(n) ? null : n;
   }
 
+  function normalizeReadingSession(raw, fallbackFormat) {
+    const obj = (raw && typeof raw === 'object') ? raw : {};
+    const rawFmt = normalizeFormatId(obj.format);
+    const validFmt = ['physical', 'ebook', 'audiobook'].includes(rawFmt)
+      ? rawFmt
+      : (['physical', 'ebook', 'audiobook'].includes(normalizeFormatId(fallbackFormat)) ? normalizeFormatId(fallbackFormat) : 'physical');
+    return {
+      id: obj.id || generateId('rs_'),
+      startDate: String(obj.startDate || obj.start_date || '').trim(),
+      endDate: String(obj.endDate || obj.end_date || '').trim(),
+      format: validFmt,
+      rating: obj.rating ? Math.round(Math.min(5, Math.max(0, Number(obj.rating))) * 2) / 2 : 0,
+      notes: String(obj.notes || '').trim(),
+      createdAt: obj.createdAt || obj.created_at || ''
+    };
+  }
+
+  function sortReadingSessions(list) {
+    return [...(list || [])].sort((a, b) => {
+      const da = a.endDate || a.startDate || a.createdAt || '';
+      const db = b.endDate || b.startDate || b.createdAt || '';
+      if (da && db && da !== db) return da.localeCompare(db);
+      if (da && !db) return -1;
+      if (!da && db) return 1;
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
+  }
+
+  function getBookReadingEntries(book) {
+    if (!book || isFormer(book)) return [];
+    const sessions = Array.isArray(book.readingSessions) ? book.readingSessions : [];
+    if (sessions.length > 0) {
+      return sortReadingSessions(sessions).map(s => ({
+        ...s,
+        book,
+        isSynthetic: false
+      }));
+    }
+    if (book.status === 'read') {
+      const primaryFmt = (Array.isArray(book.formats) && book.formats.find(f => ['physical', 'ebook', 'audiobook'].includes(normalizeFormatId(f)))) || 'physical';
+      return [{
+        id: `legacy_${book.id}`,
+        startDate: '',
+        endDate: String(book.readDate || '').trim(),
+        format: normalizeFormatId(primaryFmt) || 'physical',
+        rating: Number(book.rating) || 0,
+        notes: '',
+        createdAt: book.createdAt || '',
+        book,
+        isSynthetic: true
+      }];
+    }
+    return [];
+  }
+
+  function isDateStrInRange(dateStr, startDate, endDate) {
+    const ref = String(dateStr || '').trim();
+    if (!ref) return false;
+    if (/^\d{4}$/.test(ref)) {
+      const yrStart = `${ref}-01-01`;
+      const yrEnd = `${ref}-12-31`;
+      if (startDate && yrEnd < startDate) return false;
+      if (endDate && yrStart > endDate) return false;
+      return true;
+    }
+    if (startDate && ref < startDate) return false;
+    if (endDate && ref > endDate) return false;
+    return true;
+  }
+
+  function normalizeCustomShelf(raw, idx) {
+    const obj = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      id: obj.id || generateId('shf_'),
+      name: String(obj.name || '').trim(),
+      description: String(obj.description || '').trim(),
+      bookIds: Array.isArray(obj.bookIds)
+        ? [...new Set(obj.bookIds.map(String).filter(Boolean))]
+        : (Array.isArray(obj.book_ids) ? [...new Set(obj.book_ids.map(String).filter(Boolean))] : []),
+      sortOrder: typeof obj.sortOrder === 'number'
+        ? obj.sortOrder
+        : (typeof obj.sort_order === 'number' ? obj.sort_order : (typeof idx === 'number' ? idx : 0)),
+      createdAt: obj.createdAt || obj.created_at || new Date().toISOString()
+    };
+  }
+
   function normalizeBook(raw) {
     const vol = parseOptionalNumber(raw.volumeNumber);
     return {
@@ -1234,6 +1320,9 @@ window.LibApp.Models = (function () {
       price: parseOptionalNumber(raw.price),
       purchaseLocation: (raw.purchaseLocation || '').trim(),
       readDate: raw.readDate || '',
+      readingSessions: Array.isArray(raw.readingSessions)
+        ? sortReadingSessions(raw.readingSessions.map(s => normalizeReadingSession(s, (normalizeFormatsList(raw.formats)[0] || 'physical'))))
+        : [],
       readingMode: raw.readingMode === 'shared' ? 'shared' : 'individual',
       readingPartners: Array.isArray(raw.readingPartners)
         ? raw.readingPartners.map(p => String(p).trim()).filter(Boolean)
@@ -1326,6 +1415,11 @@ window.LibApp.Models = (function () {
     exportToJSON,
     exportToCSV,
     importFromCSV,
-    normalizeBook
+    normalizeBook,
+    normalizeReadingSession,
+    sortReadingSessions,
+    getBookReadingEntries,
+    isDateStrInRange,
+    normalizeCustomShelf
   };
 })();

@@ -9,6 +9,7 @@ window.LibApp.Storage = (function () {
     PREFS: 'bibliotheca_v1_prefs',
     SERIES_META: 'bibliotheca_v2_series_meta',
     COLLECTIONS: 'bibliotheca_v2_collections',
+    CUSTOM_SHELVES: 'bibliotheca_v7_custom_shelves',
     UPCOMING: 'bibliotheca_v2_upcoming',
     AUTHORS_META: 'bibliotheca_v3_authors_meta',
     GOALS: 'bibliotheca_v4_goals',
@@ -337,6 +338,36 @@ window.LibApp.Storage = (function () {
     }
   }
 
+  function loadCustomShelves() {
+    ensureCleanSlateOnce();
+    try {
+      const raw = localStorage.getItem(KEYS.CUSTOM_SHELVES);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      const M = window.LibApp.Models;
+      return parsed
+        .map((s, idx) => (M && M.normalizeCustomShelf ? M.normalizeCustomShelf(s, idx) : s))
+        .filter(s => s && s.name)
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name, 'pt-BR'));
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomShelves(list) {
+    try {
+      const M = window.LibApp.Models;
+      const clean = (Array.isArray(list) ? list : [])
+        .map((s, idx) => (M && M.normalizeCustomShelf ? M.normalizeCustomShelf({ ...s, sortOrder: idx }, idx) : s))
+        .filter(s => s && s.name);
+      localStorage.setItem(KEYS.CUSTOM_SHELVES, JSON.stringify(clean));
+      recordLocalSave(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function loadCollections() {
     ensureCleanSlateOnce();
     try {
@@ -521,6 +552,7 @@ window.LibApp.Storage = (function () {
         prefs: loadPrefs(),
         seriesMeta: loadSeriesMeta(),
         collections: loadCollections(),
+        customShelves: loadCustomShelves(),
         upcoming: loadUpcoming(),
         authorsMeta: loadAuthorsMeta(),
         goals: loadGoals(),
@@ -652,6 +684,12 @@ window.LibApp.Storage = (function () {
     if (Array.isArray(src.collections)) {
       writes.push([KEYS.COLLECTIONS, JSON.stringify(src.collections)]);
     }
+    if (Array.isArray(src.customShelves)) {
+      const normShelves = src.customShelves
+        .map((s, idx) => window.LibApp.Models.normalizeCustomShelf(s, idx))
+        .filter(s => s && s.name);
+      writes.push([KEYS.CUSTOM_SHELVES, JSON.stringify(normShelves)]);
+    }
     if (Array.isArray(src.upcoming)) {
       writes.push([KEYS.UPCOMING, JSON.stringify(src.upcoming)]);
     } else if (Array.isArray(src.upcomingReleases)) {
@@ -705,6 +743,7 @@ window.LibApp.Storage = (function () {
       prefs: loadPrefs(),
       seriesMeta: loadSeriesMeta(),
       collections: loadCollections(),
+      customShelves: loadCustomShelves(),
       upcoming: loadUpcoming(),
       authorsMeta: loadAuthorsMeta(),
       goals: loadGoals(),
@@ -762,6 +801,7 @@ window.LibApp.Storage = (function () {
       books: [],
       seriesMeta: {},
       collections: [],
+      customShelves: [],
       upcoming: [],
       authorsMeta: {},
       goals: [],
@@ -773,6 +813,7 @@ window.LibApp.Storage = (function () {
     localStorage.setItem(KEYS.BOOKS, JSON.stringify(empty.books));
     localStorage.setItem(KEYS.SERIES_META, JSON.stringify(empty.seriesMeta));
     localStorage.setItem(KEYS.COLLECTIONS, JSON.stringify(empty.collections));
+    localStorage.setItem(KEYS.CUSTOM_SHELVES, JSON.stringify(empty.customShelves));
     localStorage.setItem(KEYS.UPCOMING, JSON.stringify(empty.upcoming));
     localStorage.setItem(KEYS.AUTHORS_META, JSON.stringify(empty.authorsMeta));
     localStorage.setItem(KEYS.GOALS, JSON.stringify(empty.goals));
@@ -795,6 +836,8 @@ window.LibApp.Storage = (function () {
     saveSeriesMeta,
     loadCollections,
     saveCollections,
+    loadCustomShelves,
+    saveCustomShelves,
     loadUpcoming,
     saveUpcoming,
     loadAuthorsMeta,

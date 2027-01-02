@@ -165,8 +165,27 @@ window.LibApp.ViewStats = (function () {
       color: val >= 4.5 ? '#c9a227' : (val >= 4 ? '#4d7c0f' : (val >= 3 ? '#b45309' : (val >= 2 ? '#92400e' : '#7f1d1d')))
     }));
 
-    // 10. Acquisitions timeline
+    // 10. Acquisitions timeline + Leituras & Releituras por ano (considerando cada leitura individual)
     const timelineData = buildTimeline(owned, timelineMode);
+    const allReadingEntries = owned.flatMap(b => M.getBookReadingEntries(b));
+    const totalRereads = owned.reduce((sum, b) => {
+      const cnt = M.getBookReadingEntries(b).length;
+      return sum + (cnt > 1 ? cnt - 1 : 0);
+    }, 0);
+    const readingsYearMap = new Map();
+    allReadingEntries.forEach(entry => {
+      const end = String(entry.endDate || '').trim();
+      const ym = end.match(/^(\d{4})/);
+      if (!ym) return;
+      const yr = ym[1];
+      readingsYearMap.set(yr, (readingsYearMap.get(yr) || 0) + 1);
+    });
+    const readingsByYearCols = [...readingsYearMap.keys()].sort().map((yr, idx) => ({
+      label: `Ano ${yr}`,
+      shortLabel: yr,
+      value: readingsYearMap.get(yr),
+      color: idx % 2 === 0 ? '#c9a227' : '#3f6212'
+    }));
 
     // 11. Progresso de completude das sagas no escopo selecionado
     const seriesGroups = M.groupSeries(owned, state.seriesMeta, 'reading');
@@ -262,7 +281,7 @@ window.LibApp.ViewStats = (function () {
               <span class="kpi-icon da-icon">${icon('checkCircle', 16)}</span>
             </div>
             <div class="kpi-value da-val">${readBooks.length} <span style="font-size:1rem;opacity:0.6;font-family:var(--font-sans)">/ ${unreadBooks.length}</span></div>
-            <div class="kpi-detail da-detail">${readPct}% do acervo já lido</div>
+            <div class="kpi-detail da-detail">${readPct}% do acervo já lido${totalRereads > 0 ? ` • +${totalRereads} releitura${totalRereads === 1 ? '' : 's'}` : ''}</div>
           </div>
 
           <div class="kpi-card da-card">
@@ -404,6 +423,20 @@ window.LibApp.ViewStats = (function () {
           </article>
 
           <article class="chart-card da-card full-span" id="stats-world-map-slot" style="padding:0;border:none;background:transparent !important;box-shadow:none !important"></article>
+
+          <article class="chart-card da-card full-span">
+            <div class="chart-header">
+              <div>
+                <h2 class="chart-title da-title">Leituras & Releituras por Ano</h2>
+                <div class="chart-subtitle da-detail">
+                  ${allReadingEntries.length} ${allReadingEntries.length === 1 ? 'leitura concluída' : 'leituras concluídas'}${totalRereads > 0 ? ` (inclui ${totalRereads} releitura${totalRereads === 1 ? '' : 's'})` : ''}
+                </div>
+              </div>
+            </div>
+            ${readingsByYearCols.length > 0
+              ? C.renderColumnChart(readingsByYearCols, { height: 195, minColWidth: 62 })
+              : '<p class="da-detail" style="text-align:center;padding:24px 0">Registre a data de término nas suas leituras ou releituras para visualizar a evolução anual.</p>'}
+          </article>
 
           <article class="chart-card da-card full-span">
             <div class="chart-header">

@@ -14,6 +14,7 @@ window.LibApp.App = (function () {
     prefs: {},
     seriesMeta: {},
     collections: [],
+    customShelves: [],
     upcomingReleases: [],
     authorsMeta: {},
     goals: [],
@@ -242,7 +243,7 @@ window.LibApp.App = (function () {
       if (!book) return;
       state.modalBookId = bookId;
       const dialog = document.getElementById('modal-dialog');
-      window.LibApp.ModalBook.renderDetail(dialog, book, actions);
+      window.LibApp.ModalBook.renderDetail(dialog, book, actions, state);
       openModal();
     },
 
@@ -548,15 +549,177 @@ window.LibApp.App = (function () {
       renderActiveView();
       if (keepDetailOpen && updated) {
         const dialog = document.getElementById('modal-dialog');
-        window.LibApp.ModalBook.renderDetail(dialog, updated, actions);
+        window.LibApp.ModalBook.renderDetail(dialog, updated, actions, state);
       }
       if (updated) showToast(`"${updated.title}" atualizado!`);
+    },
+
+    addReadingSession(bookId, sessionData) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return null;
+      const existing = Array.isArray(book.readingSessions) ? [...book.readingSessions] : [];
+      // Se o livro já foi lido anteriormente sem sessões explícitas, preserva a leitura original como #1
+      if (existing.length === 0 && book.status === 'read') {
+        const primaryFmt = M.hasFormatGroup(book, 'audio')
+          ? 'audiobook'
+          : (M.hasFormatGroup(book, 'digital') && !M.hasFormatGroup(book, 'physical') ? 'ebook' : 'physical');
+        existing.push(M.normalizeReadingSession({
+          startDate: '',
+          endDate: book.readDate || '',
+          format: primaryFmt,
+          rating: Number(book.rating) || 0,
+          notes: ''
+        }));
+      }
+      const nextSession = M.normalizeReadingSession(sessionData);
+      const merged = M.sortReadingSessions([...existing, nextSession]);
+      const latest = merged[merged.length - 1] || nextSession;
+      const nextReadDate = latest.endDate || book.readDate || '';
+      const nextRating = nextSession.rating > 0 ? nextSession.rating : (Number(book.rating) || 0);
+
+      let updated = null;
+      state.books = state.books.map(b => {
+        if (b.id !== bookId) return b;
+        updated = {
+          ...b,
+          status: 'read',
+          readingSessions: merged,
+          readDate: nextReadDate,
+          rating: nextRating
+        };
+        return updated;
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (updated) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalBook.renderDetail(dialog, updated, actions, state);
+      }
+      showToast(existing.length > 0 ? 'Releitura registrada no histórico!' : 'Leitura registrada no histórico!');
+      return nextSession;
+    },
+
+    deleteReadingSession(bookId, sessionId) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      const prev = Array.isArray(book.readingSessions) ? book.readingSessions : [];
+      const next = prev.filter(s => s.id !== sessionId);
+      const latest = next.length > 0 ? next[next.length - 1] : null;
+      let updated = null;
+      state.books = state.books.map(b => {
+        if (b.id !== bookId) return b;
+        updated = {
+          ...b,
+          readingSessions: next,
+          readDate: latest ? (latest.endDate || b.readDate) : b.readDate
+        };
+        return updated;
+      });
+      Storage.saveBooks(state.books);
+      renderActiveView();
+      if (updated) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalBook.renderDetail(dialog, updated, actions, state);
+      }
+      showToast('Registro de leitura removido.');
+    },
+
+    openCustomShelvesModal(opts) {
+      const dialog = document.getElementById('modal-dialog');
+      window.LibApp.ModalCustomShelves.render(dialog, state, actions, opts || {});
+      openModal();
+    },
+
+    createCustomShelf(name, description, initialBookId) {
+      const clean = String(name || '').trim();
+      if (!clean) return null;
+      const existing = (state.customShelves || []).find(s => s.name.toLowerCase() === clean.toLowerCase());
+      if (existing) {
+        if (initialBookId && !(existing.bookIds || []).includes(initialBookId)) {
+          actions.toggleBookInCustomShelf(existing.id, initialBookId, false);
+        } else {
+          showToast(`A prateleira "${existing.name}" já existe.`);
+        }
+        return existing;
+      }
+      const created = M.normalizeCustomShelf({
+        name: clean,
+        description: String(description || '').trim(),
+        bookIds: initialBookId ? [initialBookId] : [],
+        sortOrder: (state.customShelves || []).length
+      }, (state.customShelves || []).length);
+      state.customShelves = [...(state.customShelves || []), created];
+      Storage.saveCustomShelves(state.customShelves);
+      renderActiveView();
+      showToast(`Prateleira "${created.name}" criada!`);
+      return created;
+    },
+
+    renameCustomShelf(shelfId, name, description) {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      state.customShelves = (state.customShelves || []).map(s =>
+        s.id === shelfId ? { ...s, name: clean, description: String(description || '').trim() } : s
+      );
+      Storage.saveCustomShelves(state.customShelves);
+      renderActiveView();
+      showToast(`Prateleira atualizada para "${clean}"!`);
+    },
+
+    deleteCustomShelf(shelfId) {
+      const target = (state.customShelves || []).find(s => s.id === shelfId);
+      state.customShelves = (state.customShelves || []).filter(s => s.id !== shelfId);
+      Storage.saveCustomShelves(state.customShelves);
+      renderActiveView();
+      if (target) showToast(`Prateleira "${target.name}" excluída.`);
+    },
+
+    toggleBookInCustomShelf(shelfId, bookId, reopenDetail) {
+      let added = false;
+      let shelfName = '';
+      state.customShelves = (state.customShelves || []).map(s => {
+        if (s.id !== shelfId) return s;
+        shelfName = s.name;
+        const cur = Array.isArray(s.bookIds) ? s.bookIds : [];
+        if (cur.includes(bookId)) {
+          added = false;
+          return { ...s, bookIds: cur.filter(id => id !== bookId) };
+        }
+        added = true;
+        return { ...s, bookIds: [...cur, bookId] };
+      });
+      Storage.saveCustomShelves(state.customShelves);
+      renderActiveView();
+      if (reopenDetail) {
+        const book = state.books.find(b => b.id === bookId);
+        if (book) {
+          const dialog = document.getElementById('modal-dialog');
+          window.LibApp.ModalBook.renderDetail(dialog, book, actions, state);
+        }
+      }
+      if (shelfName) {
+        showToast(added ? `Adicionado à prateleira "${shelfName}"!` : `Removido da prateleira "${shelfName}".`);
+      }
+    },
+
+    openCatalogWithCustomShelf(shelfId) {
+      if (window.LibApp.ViewCatalog && window.LibApp.ViewCatalog.setCustomShelfFilter) {
+        window.LibApp.ViewCatalog.setCustomShelfFilter(shelfId || 'all');
+      }
+      actions.navigate('catalog');
     },
 
     deleteBook(bookId) {
       const target = state.books.find(b => b.id === bookId);
       state.books = state.books.filter(b => b.id !== bookId);
       Storage.saveBooks(state.books);
+      let shelvesChanged = false;
+      state.customShelves = (state.customShelves || []).map(s => {
+        if (!(s.bookIds || []).includes(bookId)) return s;
+        shelvesChanged = true;
+        return { ...s, bookIds: s.bookIds.filter(id => id !== bookId) };
+      });
+      if (shelvesChanged) Storage.saveCustomShelves(state.customShelves);
       pruneOrphanAuthors();
       renderActiveView();
       if (target) showToast(`"${target.title}" removido da biblioteca.`);
@@ -602,6 +765,14 @@ window.LibApp.App = (function () {
       const removed = before - state.books.length;
       if (removed > 0) {
         Storage.saveBooks(state.books);
+        let shelvesChanged = false;
+        state.customShelves = (state.customShelves || []).map(s => {
+          const nextIds = (s.bookIds || []).filter(id => !idSet.has(id));
+          if (nextIds.length === (s.bookIds || []).length) return s;
+          shelvesChanged = true;
+          return { ...s, bookIds: nextIds };
+        });
+        if (shelvesChanged) Storage.saveCustomShelves(state.customShelves);
         pruneOrphanAuthors();
         renderActiveView();
         showToast(`${removed} livro${removed === 1 ? '' : 's'} excluído${removed === 1 ? '' : 's'}.`);
@@ -2107,6 +2278,7 @@ window.LibApp.App = (function () {
       state.prefs = restored.prefs;
       state.seriesMeta = restored.seriesMeta;
       state.collections = restored.collections;
+      state.customShelves = restored.customShelves || [];
       state.upcomingReleases = restored.upcoming;
       state.authorsMeta = restored.authorsMeta;
       state.goals = restored.goals;
@@ -2132,6 +2304,7 @@ window.LibApp.App = (function () {
       state.books = reset.books;
       state.seriesMeta = reset.seriesMeta;
       state.collections = reset.collections;
+      state.customShelves = reset.customShelves || [];
       state.upcomingReleases = reset.upcoming;
       state.authorsMeta = reset.authorsMeta;
       state.goals = reset.goals;
@@ -2150,6 +2323,7 @@ window.LibApp.App = (function () {
       state.books = reset.books;
       state.seriesMeta = reset.seriesMeta;
       state.collections = reset.collections;
+      state.customShelves = reset.customShelves || [];
       state.upcomingReleases = reset.upcoming;
       state.authorsMeta = reset.authorsMeta;
       state.goals = reset.goals;
@@ -2182,6 +2356,7 @@ window.LibApp.App = (function () {
     state.prefs = Storage.loadPrefs();
     state.seriesMeta = Storage.loadSeriesMeta();
     state.collections = Storage.loadCollections();
+    state.customShelves = Storage.loadCustomShelves();
     state.upcomingReleases = Storage.loadUpcoming();
     state.authorsMeta = Storage.loadAuthorsMeta();
     pruneOrphanAuthors();
@@ -2452,6 +2627,7 @@ window.LibApp.App = (function () {
       state.prefs = Storage.loadPrefs();
       state.seriesMeta = Storage.loadSeriesMeta();
       state.collections = Storage.loadCollections();
+      state.customShelves = Storage.loadCustomShelves();
       state.upcomingReleases = Storage.loadUpcoming();
       state.authorsMeta = Storage.loadAuthorsMeta();
       pruneOrphanAuthors();

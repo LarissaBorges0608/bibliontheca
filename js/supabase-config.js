@@ -15,7 +15,9 @@ window.LibApp.SupabaseConfig = {
     challenges: 'literary_challenges',
     bingo: 'bingo_boards',
     extras: 'library_extras',
-    syncTokens: 'sync_tokens'
+    syncTokens: 'sync_tokens',
+    readingSessions: 'reading_sessions',
+    customShelves: 'custom_shelves'
   },
   estanteWebhookUrl: 'https://yjofvtnesngcjnexyjzp.supabase.co/functions/v1/sync-estante'
 };

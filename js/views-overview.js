@@ -44,15 +44,22 @@ window.LibApp.ViewOverview = (function () {
     const physBooks = owned.filter(M.isPhysicalBook);
     const digBooks = owned.filter(M.isDigitalAudioBook);
 
-    // Todos os livros lidos (únicos, sem duplicar títulos em múltiplos formatos)
+    // Todos os livros lidos (únicos) + sessões individuais de leitura (incluindo releituras por data de término)
     const allRead = activeBooks.filter(b => b.status === 'read');
     const ownedRead = owned.filter(b => b.status === 'read');
     const ownedUnread = owned.filter(b => b.status === 'unread' || b.status === 'loaned');
     const readPct = owned.length > 0 ? Math.round((ownedRead.length / owned.length) * 100) : 0;
     const unreadPct = owned.length > 0 ? Math.round((ownedUnread.length / owned.length) * 100) : 0;
 
-    const readThisYear = allRead.filter(b => matchesYear(b.readDate, curYear));
-    const totalPagesRead = allRead.reduce((sum, b) => sum + (Number(b.pages) || 0), 0);
+    const allReadingEntries = activeBooks.flatMap(b => M.getBookReadingEntries(b));
+    const readingsThisYear = allReadingEntries.filter(e => matchesYear(e.endDate, curYear));
+    const readThisYearCount = readingsThisYear.length;
+    const readThisYear = [...new Map(
+      readingsThisYear
+        .sort((a, b) => String(b.endDate || '').localeCompare(String(a.endDate || '')))
+        .map(e => [e.book.id, { ...e.book, _latestReadDate: e.endDate, _latestRating: e.rating || e.book.rating }])
+    ).values()];
+    const totalPagesRead = allReadingEntries.reduce((sum, e) => sum + (Number(e.book.pages) || 0), 0);
     const totalFavs = activeBooks.filter(b => b.favorite).length;
     const ratedRead = allRead.filter(b => (Number(b.rating) || 0) > 0);
     const avgRating = ratedRead.length > 0
@@ -91,9 +98,9 @@ window.LibApp.ViewOverview = (function () {
       ? Math.round((mandatoryDoneCount / mandatoryBooks.length) * 100)
       : 0;
 
-    // Recentes concluídos no ano
+    // Recentes concluídos no ano (usando data da leitura individual mais recente)
     const recentReads = [...readThisYear]
-      .sort((a, b) => String(b.readDate || '').localeCompare(String(a.readDate || '')))
+      .sort((a, b) => String(b._latestReadDate || b.readDate || '').localeCompare(String(a._latestReadDate || a.readDate || '')))
       .slice(0, 6);
 
     const annualGoalHtml = primaryGoal && goalEval ? `
@@ -254,7 +261,7 @@ window.LibApp.ViewOverview = (function () {
             <span class="kpi-icon green">${icon('checkCircle', 17)}</span>
           </div>
           <div class="kpi-value">${allRead.length}</div>
-          <div class="kpi-detail">${readPct}% do acervo • <strong>${readThisYear.length} em ${curYear}</strong></div>
+          <div class="kpi-detail">${readPct}% do acervo • <strong>${readThisYearCount} em ${curYear}</strong></div>
         </div>
 
         <div class="kpi-card">
@@ -321,7 +328,7 @@ window.LibApp.ViewOverview = (function () {
           </div>
           <div class="overview-col-bar"><div class="overview-col-bar-fill" style="width:${readPct}%"></div></div>
           <div class="overview-col-foot">
-            <span><strong>${readThisYear.length}</strong> em ${curYear}</span>
+            <span><strong>${readThisYearCount}</strong> em ${curYear}</span>
             <span>Média ${avgRating} ★</span>
           </div>
         </button>
@@ -354,8 +361,8 @@ window.LibApp.ViewOverview = (function () {
                     <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
                     <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
                     <div class="read-card-rating-row">
-                      ${renderGoldStarsMini(b.rating)}
-                      ${b.readDate ? `<span class="table-meta" style="font-size:0.72rem">${M.escapeHtml(formatReadDateShort(b.readDate))}</span>` : ''}
+                      ${renderGoldStarsMini(b._latestRating || b.rating)}
+                      ${(b._latestReadDate || b.readDate) ? `<span class="table-meta" style="font-size:0.72rem">${M.escapeHtml(formatReadDateShort(b._latestReadDate || b.readDate))}</span>` : ''}
                     </div>
                   </div>
                 </article>

@@ -20,6 +20,7 @@ window.LibApp.ViewCatalog = (function () {
     acqSource: 'all',
     condition: 'all',
     collection: 'all',
+    customShelf: 'all',
     readingMode: 'all',
     partner: 'all',
     onlySpecial: false,
@@ -44,6 +45,7 @@ window.LibApp.ViewCatalog = (function () {
     filters.acqSource = 'all';
     filters.condition = 'all';
     filters.collection = 'all';
+    filters.customShelf = 'all';
     filters.readingMode = 'all';
     filters.partner = 'all';
     filters.onlySpecial = false;
@@ -87,11 +89,20 @@ window.LibApp.ViewCatalog = (function () {
     }
   }
 
-  function applyFilters(books, catalogSpace) {
+  function setCustomShelfFilter(shelfId) {
+    filters.customShelf = shelfId || 'all';
+  }
+
+  function applyFilters(books, catalogSpace, customShelves) {
     const q = filters.query.trim().toLowerCase();
+    const activeShelf = filters.customShelf !== 'all'
+      ? (Array.isArray(customShelves) ? customShelves.find(s => s.id === filters.customShelf) : null)
+      : null;
+    const activeShelfSet = activeShelf ? new Set(activeShelf.bookIds || []) : null;
     return books.filter(b => {
       if (catalogSpace === 'physical' && !M.isPhysicalBook(b)) return false;
       if (catalogSpace === 'digital' && !M.isDigitalAudioBook(b)) return false;
+      if (activeShelfSet && !activeShelfSet.has(b.id)) return false;
       if (q) {
         const hay = [
           b.title, b.author, b.publisher, b.location, b.isbn,
@@ -155,12 +166,16 @@ window.LibApp.ViewCatalog = (function () {
     const languages = [...new Set(books.map(b => b.language).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const seriesNames = [...new Set(books.map(b => b.seriesName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const collectionNames = [...new Set([...(state.collections || []), ...books.flatMap(b => b.collections || [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const customShelves = Array.isArray(state.customShelves) ? state.customShelves : [];
+    if (filters.customShelf !== 'all' && !customShelves.some(s => s.id === filters.customShelf)) {
+      filters.customShelf = 'all';
+    }
     const partnerNames = M.getPartnerNames(state.readingPartners, books, state.seriesMeta);
     const viewMode = state.prefs.catalogViewMode || 'table';
     const catalogSpace = ['physical', 'digital', 'all'].includes(state.prefs.catalogSpace) ? state.prefs.catalogSpace : 'all';
     const physCount = books.filter(M.isPhysicalBook).length;
     const digCount = books.filter(M.isDigitalAudioBook).length;
-    const filtered = sortCatalogBooks(applyFilters(books, catalogSpace), filters.sortBy);
+    const filtered = sortCatalogBooks(applyFilters(books, catalogSpace, customShelves), filters.sortBy);
 
     const validIdSet = new Set(books.map(b => b.id));
     [...selectedIds].forEach(id => { if (!validIdSet.has(id)) selectedIds.delete(id); });
@@ -169,7 +184,7 @@ window.LibApp.ViewCatalog = (function () {
       filters.query, filters.status !== 'all', filters.author !== 'all', filters.format !== 'all', filters.genre !== 'all',
       filters.color !== 'all', filters.language !== 'all', filters.origin !== 'all',
       filters.series !== 'all', filters.acqSource !== 'all', filters.condition !== 'all', filters.collection !== 'all',
-      filters.readingMode !== 'all', filters.partner !== 'all',
+      filters.customShelf !== 'all', filters.readingMode !== 'all', filters.partner !== 'all',
       filters.onlySpecial, filters.onlyFavorites, filters.onlyDeclutter, filters.onlyNoCover
     ].filter(Boolean).length;
 
@@ -213,6 +228,26 @@ window.LibApp.ViewCatalog = (function () {
           <span class="space-tab-count">${books.length}</span>
         </button>
       </div>
+
+      <!-- Prateleiras Personalizadas (agrupamentos livres independentes das Sagas) -->
+      <section class="catalog-shelves-strip" aria-label="Prateleiras personalizadas">
+        <span class="catalog-shelves-label">${icon('bookmark', 13)} Prateleiras:</span>
+        <div class="catalog-shelves-pills">
+          <button type="button" class="toggle-chip ${filters.customShelf === 'all' ? 'active' : ''}" data-cat-shelf="all">Todas</button>
+          ${customShelves.map(sh => {
+            const cnt = (sh.bookIds || []).filter(id => validIdSet.has(id)).length;
+            return `
+              <button type="button" class="toggle-chip ${filters.customShelf === sh.id ? 'active' : ''}" data-cat-shelf="${sh.id}" title="${M.escapeHtml(sh.description || sh.name)}">
+                ${M.escapeHtml(sh.name)} <span class="tabular" style="opacity:0.75">(${cnt})</span>
+              </button>
+            `;
+          }).join('')}
+          ${customShelves.length === 0 ? `<span class="table-meta" style="align-self:center">Crie agrupamentos livres (ex.: Férias, Clássicos para reler)</span>` : ''}
+        </div>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-cat-manage-shelves" style="flex-shrink:0">
+          ${icon('plus', 12)} ${customShelves.length === 0 ? 'Criar prateleira' : 'Gerenciar'}
+        </button>
+      </section>
 
       <!-- Barra de Busca e Filtros -->
       <section class="filter-bar">
@@ -301,6 +336,11 @@ window.LibApp.ViewCatalog = (function () {
             ${collectionNames.map(c => `<option value="${M.escapeHtml(c)}" ${filters.collection === c ? 'selected' : ''}>${M.escapeHtml(c)}</option>`).join('')}
           </select>
 
+          <select class="form-select" id="flt-custom-shelf" aria-label="Filtrar por prateleira personalizada">
+            <option value="all">Prateleira: Todas</option>
+            ${customShelves.map(sh => `<option value="${sh.id}" ${filters.customShelf === sh.id ? 'selected' : ''}>${M.escapeHtml(sh.name)}</option>`).join('')}
+          </select>
+
           <select class="form-select" id="flt-reading-mode" aria-label="Filtrar por tipo de leitura">
             <option value="all">Leitura: Todas</option>
             <option value="individual" ${filters.readingMode === 'individual' ? 'selected' : ''}>Individual</option>
@@ -357,11 +397,23 @@ window.LibApp.ViewCatalog = (function () {
       });
     });
 
+    // Bind Custom Shelves strip
+    container.querySelectorAll('[data-cat-shelf]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filters.customShelf = btn.dataset.catShelf;
+        render(container, state, actions);
+      });
+    });
+    const manageShelvesBtn = container.querySelector('#btn-cat-manage-shelves');
+    if (manageShelvesBtn && actions.openCustomShelvesModal) {
+      manageShelvesBtn.addEventListener('click', () => actions.openCustomShelvesModal());
+    }
+
     // Bind Search (without losing focus!)
     const searchInp = container.querySelector('#cat-search');
     searchInp.addEventListener('input', () => {
       filters.query = searchInp.value;
-      const res = applyFilters(state.books, state.prefs.catalogSpace || 'all');
+      const res = sortCatalogBooks(applyFilters(state.books, state.prefs.catalogSpace || 'all', state.customShelves), filters.sortBy);
       container.querySelector('#catalog-results').innerHTML = renderResults(res, state.prefs.catalogViewMode || 'table');
       const countEl = container.querySelector('#cat-result-count');
       if (countEl) {
@@ -389,6 +441,7 @@ window.LibApp.ViewCatalog = (function () {
     bindSelect('#flt-acq', 'acqSource');
     bindSelect('#flt-condition', 'condition');
     bindSelect('#flt-collection', 'collection');
+    bindSelect('#flt-custom-shelf', 'customShelf');
     bindSelect('#flt-reading-mode', 'readingMode');
     bindSelect('#flt-partner', 'partner');
 
@@ -708,7 +761,7 @@ window.LibApp.ViewCatalog = (function () {
     const thCb = container.querySelector('#cat-select-all-th');
     if (thCb) {
       thCb.addEventListener('change', () => {
-        const vis = applyFilters(state.books, state.prefs.catalogSpace || 'all');
+        const vis = applyFilters(state.books, state.prefs.catalogSpace || 'all', state.customShelves);
         if (thCb.checked) vis.forEach(b => selectedIds.add(b.id));
         else vis.forEach(b => selectedIds.delete(b.id));
         render(container, state, actions);
@@ -750,5 +803,5 @@ window.LibApp.ViewCatalog = (function () {
     });
   }
 
-  return { render };
+  return { render, setCustomShelfFilter };
 })();

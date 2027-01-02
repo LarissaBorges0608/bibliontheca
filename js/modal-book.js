@@ -13,7 +13,16 @@ window.LibApp.ModalBook = (function () {
     return M.renderStarsHtml(rating, 15);
   }
 
-  function renderDetail(dialogEl, book, actions) {
+  function renderDetail(dialogEl, book, actions, state) {
+    const appState = state || (window.LibApp.App && window.LibApp.App.state) || {};
+    const customShelves = Array.isArray(appState.customShelves) ? appState.customShelves : [];
+    const readingEntries = M.getBookReadingEntries(book);
+    const rereadCount = readingEntries.length > 1 ? readingEntries.length - 1 : 0;
+    const defaultSessionFormat = ['physical', 'ebook', 'audiobook'].includes(M.normalizeFormatId((book.formats || [])[0]))
+      ? M.normalizeFormatId(book.formats[0])
+      : 'physical';
+    const todayIso = new Date().toISOString().slice(0, 10);
+
     const statusMeta = M.getStatusMeta(book.status);
     const acqMeta = M.getAcquisitionSourceMeta(book.acquisitionSource);
     const bg = book.spineColor || '#92400e';
@@ -247,6 +256,124 @@ window.LibApp.ModalBook = (function () {
           </div>
         ` : ''}
 
+        <!-- Prateleiras Personalizadas (Sub-coleções livres) -->
+        <div class="detail-subcard" id="detail-custom-shelves-box">
+          <div class="detail-subcard-head">
+            <div class="detail-field-label" style="margin:0;display:inline-flex;align-items:center;gap:6px">
+              ${icon('bookmark', 13)} Prateleiras Personalizadas
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-detail-quick-new-shelf">${icon('plus', 12)} Nova</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-detail-manage-shelves">${icon('settings', 12)} Gerenciar</button>
+            </div>
+          </div>
+          ${customShelves.length === 0 ? `
+            <p class="table-meta" style="margin:6px 0 0">Nenhuma prateleira criada ainda. Clique em <strong>+ Nova</strong> para criar (ex.: <em>Para ler nas férias</em>, <em>Favoritos da vida</em>).</p>
+          ` : `
+            <div class="detail-shelves-chips">
+              ${customShelves.map(sh => {
+                const active = (sh.bookIds || []).includes(book.id);
+                return `
+                  <button type="button" class="toggle-chip ${active ? 'active' : ''}" data-toggle-book-shelf="${sh.id}" title="${active ? 'Remover desta prateleira' : 'Adicionar a esta prateleira'}">
+                    ${icon(active ? 'check' : 'plus', 12)} ${M.escapeHtml(sh.name)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `}
+          <form id="detail-quick-shelf-form" class="detail-quick-shelf-form hidden">
+            <input type="text" class="form-input" id="detail-quick-shelf-name" placeholder="Nome da prateleira (ex.: Para ler nas férias)" maxlength="60" style="flex:1;min-width:160px" />
+            <button type="submit" class="btn btn-primary btn-xs">${icon('check', 12)} Criar e adicionar</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-detail-quick-shelf-cancel">Cancelar</button>
+          </form>
+        </div>
+
+        <!-- Histórico de Leituras & Releituras -->
+        <div class="detail-subcard" id="detail-reading-history-box">
+          <div class="detail-subcard-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="detail-field-label" style="margin:0;display:inline-flex;align-items:center;gap:6px">
+                ${icon('clock', 13)} Histórico de Leituras
+              </div>
+              ${readingEntries.length > 0 ? `
+                <span class="split-pill tabular">${readingEntries.length} ${readingEntries.length === 1 ? 'leitura' : 'leituras'}${rereadCount > 0 ? ` • ${rereadCount} releitura${rereadCount === 1 ? '' : 's'}` : ''}</span>
+              ` : ''}
+            </div>
+            <button type="button" class="btn btn-primary btn-xs" id="btn-open-reread-form">
+              ${icon('rotateCcw', 12)} Registrar Releitura
+            </button>
+          </div>
+
+          <form id="reread-inline-form" class="reread-form hidden">
+            <div class="reread-form-grid">
+              <div class="form-group" style="margin:0">
+                <label class="form-label" for="rr-start-date">Data de início</label>
+                <input type="date" class="form-input" id="rr-start-date" name="startDate" />
+              </div>
+              <div class="form-group" style="margin:0">
+                <label class="form-label" for="rr-end-date">Data de término *</label>
+                <input type="date" class="form-input" id="rr-end-date" name="endDate" value="${todayIso}" required />
+              </div>
+              <div class="form-group" style="margin:0">
+                <label class="form-label" for="rr-format">Formato usado</label>
+                <select class="form-select" id="rr-format" name="format">
+                  <option value="physical" ${defaultSessionFormat === 'physical' ? 'selected' : ''}>Físico</option>
+                  <option value="ebook" ${defaultSessionFormat === 'ebook' ? 'selected' : ''}>eBook</option>
+                  <option value="audiobook" ${defaultSessionFormat === 'audiobook' ? 'selected' : ''}>Audiolivro</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0">
+                <label class="form-label" for="rr-rating">Nota desta leitura</label>
+                <select class="form-select" id="rr-rating" name="rating">
+                  ${[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map(val => `
+                    <option value="${val}" ${Number(book.rating || 0) === val ? 'selected' : ''}>${val === 0 ? 'Sem nota' : `${M.formatRating(val)} ★`}</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="form-group" style="margin:8px 0">
+              <label class="form-label" for="rr-notes">Impressões desta leitura (opcional)</label>
+              <input type="text" class="form-input" id="rr-notes" name="notes" placeholder="Ex.: relido em audiolivro, percebi detalhes novos..." maxlength="240" />
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:6px">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-cancel-reread">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-xs" id="btn-save-reread">${icon('check', 12)} Salvar Leitura</button>
+            </div>
+          </form>
+
+          ${readingEntries.length === 0 ? `
+            <p class="table-meta" style="margin:6px 0 0">Nenhuma leitura registrada ainda. Use <strong>Registrar Releitura</strong> para salvar datas, formato e nota de cada leitura.</p>
+          ` : `
+            <ol class="reading-timeline" aria-label="Linha do tempo de leituras">
+              ${readingEntries.map((entry, idx) => {
+                const fmtMeta = M.getFormatMeta(entry.format || 'physical');
+                const dateRange = entry.startDate && entry.endDate
+                  ? `${M.formatDateBR(entry.startDate)} → ${M.formatDateBR(entry.endDate)}`
+                  : (entry.endDate ? `Concluído em ${M.formatDateBR(entry.endDate)}` : (entry.startDate ? `Iniciado em ${M.formatDateBR(entry.startDate)}` : 'Sem data'));
+                return `
+                  <li class="reading-timeline-item">
+                    <span class="reading-timeline-dot">${idx + 1}</span>
+                    <div class="reading-timeline-body">
+                      <div class="reading-timeline-top">
+                        <strong>${idx === 0 ? '1ª leitura' : `${idx + 1}ª leitura (Releitura)`}</strong>
+                        <span class="format-pill" style="font-size:0.7rem">${icon(fmtMeta.icon, 11)} ${M.escapeHtml(fmtMeta.shortLabel)}</span>
+                        ${entry.rating > 0 ? `<span class="reading-timeline-stars">${M.renderStarsHtml(entry.rating, 12)}</span>` : ''}
+                        ${!entry.isSynthetic ? `
+                          <button type="button" class="reading-timeline-del" data-del-session="${entry.id}" title="Remover este registro de leitura" aria-label="Remover leitura">
+                            ${icon('x', 12)}
+                          </button>
+                        ` : ''}
+                      </div>
+                      <div class="reading-timeline-dates tabular">${M.escapeHtml(dateRange)}</div>
+                      ${entry.notes ? `<div class="reading-timeline-notes">${M.escapeHtml(entry.notes)}</div>` : ''}
+                    </div>
+                  </li>
+                `;
+              }).join('')}
+            </ol>
+          `}
+        </div>
+
         ${book.tags && book.tags.length > 0 ? `
           <div style="margin-top:14px">
             <div class="detail-field-label" style="margin-bottom:6px">Tags secundárias</div>
@@ -356,6 +483,78 @@ window.LibApp.ModalBook = (function () {
         actions.deleteBook(book.id);
         actions.closeModal();
       }
+    });
+
+    // ---- Prateleiras Personalizadas na Ficha ----
+    dialogEl.querySelectorAll('[data-toggle-book-shelf]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (actions.toggleBookInCustomShelf) {
+          actions.toggleBookInCustomShelf(btn.dataset.toggleBookShelf, book.id, true);
+        }
+      });
+    });
+
+    const quickShelfBtn = dialogEl.querySelector('#btn-detail-quick-new-shelf');
+    const quickShelfForm = dialogEl.querySelector('#detail-quick-shelf-form');
+    const quickShelfInp = dialogEl.querySelector('#detail-quick-shelf-name');
+    const quickShelfCancel = dialogEl.querySelector('#btn-detail-quick-shelf-cancel');
+    if (quickShelfBtn && quickShelfForm) {
+      quickShelfBtn.addEventListener('click', () => {
+        quickShelfForm.classList.toggle('hidden');
+        if (!quickShelfForm.classList.contains('hidden') && quickShelfInp) quickShelfInp.focus();
+      });
+    }
+    if (quickShelfCancel && quickShelfForm) {
+      quickShelfCancel.addEventListener('click', () => quickShelfForm.classList.add('hidden'));
+    }
+    if (quickShelfForm) {
+      quickShelfForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = (quickShelfInp && quickShelfInp.value || '').trim();
+        if (!name) return;
+        actions.createCustomShelf(name, '', book.id);
+        actions.openBookDetail(book.id);
+      });
+    }
+    const manageShelvesBtn = dialogEl.querySelector('#btn-detail-manage-shelves');
+    if (manageShelvesBtn && actions.openCustomShelvesModal) {
+      manageShelvesBtn.addEventListener('click', () => actions.openCustomShelvesModal({ returnToBookId: book.id }));
+    }
+
+    // ---- Histórico de Releituras na Ficha ----
+    const openRereadBtn = dialogEl.querySelector('#btn-open-reread-form');
+    const rereadForm = dialogEl.querySelector('#reread-inline-form');
+    const cancelRereadBtn = dialogEl.querySelector('#btn-cancel-reread');
+    if (openRereadBtn && rereadForm) {
+      openRereadBtn.addEventListener('click', () => {
+        rereadForm.classList.toggle('hidden');
+        if (!rereadForm.classList.contains('hidden')) {
+          const endInp = rereadForm.querySelector('#rr-end-date');
+          if (endInp) endInp.focus();
+        }
+      });
+    }
+    if (cancelRereadBtn && rereadForm) {
+      cancelRereadBtn.addEventListener('click', () => rereadForm.classList.add('hidden'));
+    }
+    if (rereadForm) {
+      rereadForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(rereadForm);
+        actions.addReadingSession(book.id, {
+          startDate: String(fd.get('startDate') || '').trim(),
+          endDate: String(fd.get('endDate') || '').trim(),
+          format: String(fd.get('format') || defaultSessionFormat),
+          rating: Number(fd.get('rating')) || 0,
+          notes: String(fd.get('notes') || '').trim()
+        });
+      });
+    }
+    dialogEl.querySelectorAll('[data-del-session]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('Remover este registro do histórico de leituras?')) return;
+        actions.deleteReadingSession(book.id, btn.dataset.delSession);
+      });
     });
   }
 
@@ -1814,6 +2013,7 @@ window.LibApp.ModalBook = (function () {
         arrivalCondition: M.hasFormatGroup(selectedFormats, 'physical') ? fd.get('arrivalCondition') : '',
         acquisitionDate: fd.get('acquisitionDate') || '',
         readDate: finalReadDate,
+        readingSessions: Array.isArray(data.readingSessions) ? data.readingSessions : [],
         readingMode: data.readingMode || 'individual',
         readingPartners: data.readingPartners || [],
         price: fd.get('price'),

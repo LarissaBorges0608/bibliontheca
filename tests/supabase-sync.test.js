@@ -66,6 +66,10 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
     price: 129.9,
     purchaseLocation: 'Bienal SP',
     readDate: '2025-01-20',
+    readingSessions: [
+      { id: 'rs_1', startDate: '2025-01-01', endDate: '2025-01-20', format: 'physical', rating: 4.5, notes: 'Primeira leitura' },
+      { id: 'rs_2', startDate: '2026-06-01', endDate: '2026-06-18', format: 'audiobook', rating: 5, notes: 'Releitura em áudio' }
+    ],
     readingMode: 'shared',
     readingPartners: ['Clube Cosmere'],
     specialEdition: true,
@@ -84,9 +88,15 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
     createdAt: '2024-05-10T10:00:00.000Z'
   });
 
-  const rows = Sync.buildRelationalRows({ data: { books: [fullBook] } }, 'user-123');
+  const customShelves = [
+    M.normalizeCustomShelf({ id: 'sh_vac', name: 'Para ler nas férias', description: 'Leituras leves', bookIds: ['bk_full'], sortOrder: 0, createdAt: '2026-01-01T00:00:00.000Z' }, 0)
+  ];
+
+  const rows = Sync.buildRelationalRows({ data: { books: [fullBook], customShelves } }, 'user-123');
   assert.equal(rows.bookRows.length, 1);
   assert.equal(rows.loanRows.length, 1);
+  assert.equal(rows.readingSessionRows.length, 2);
+  assert.equal(rows.customShelfRows.length, 1);
 
   const assembled = Sync.assembleSnapshotFromTables({
     books: rows.bookRows,
@@ -95,11 +105,16 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
     goals: rows.goalRows,
     challenges: rows.challengeRows,
     bingo: rows.bingoRows,
+    readingSessions: rows.readingSessionRows,
+    customShelves: rows.customShelfRows,
     extras: rows.extrasRow
   });
 
   const restored = assembled.data.books[0];
   assert.deepEqual(restored, fullBook);
+  assert.equal(assembled.data.customShelves.length, 1);
+  assert.equal(assembled.data.customShelves[0].name, 'Para ler nas férias');
+  assert.deepEqual(Array.from(assembled.data.customShelves[0].bookIds), ['bk_full']);
 });
 
 test('SupabaseSync mantém compatibilidade retroativa com registros legados da nuvem', () => {
@@ -265,10 +280,14 @@ test('SupabaseSync.SCHEMA_SQL inclui triggers de updated_at e índices de perfor
     'trg_annual_goals_updated_at',
     'trg_literary_challenges_updated_at',
     'trg_bingo_boards_updated_at',
-    'trg_library_extras_updated_at'
+    'trg_library_extras_updated_at',
+    'trg_reading_sessions_updated_at',
+    'trg_custom_shelves_updated_at'
   ]) {
     assert.ok(sql.includes(trigger), `Trigger ausente no SCHEMA_SQL: ${trigger}`);
   }
   assert.ok(sql.includes('idx_books_user_space'));
   assert.ok(sql.includes('idx_challenges_user_type_year'));
+  assert.ok(sql.includes('idx_reading_sessions_user_book'));
+  assert.ok(sql.includes('idx_custom_shelves_user_order'));
 });

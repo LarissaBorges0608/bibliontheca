@@ -93,6 +93,11 @@ window.LibApp.ViewCatalog = (function () {
     filters.customShelf = shelfId || 'all';
   }
 
+  function setOnlyFavoritesFilter(enabled) {
+    resetFilters();
+    filters.onlyFavorites = Boolean(enabled);
+  }
+
   function applyFilters(books, catalogSpace, customShelves) {
     const q = filters.query.trim().toLowerCase();
     const activeShelf = filters.customShelf !== 'all'
@@ -803,5 +808,5 @@ window.LibApp.ViewCatalog = (function () {
     });
   }
 
-  return { render, setCustomShelfFilter };
+  return { render, setCustomShelfFilter, setOnlyFavoritesFilter };
 })();

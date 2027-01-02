@@ -537,14 +537,24 @@ window.LibApp.App = (function () {
 
     updateBook(bookId, patch, keepDetailOpen) {
       let updated = null;
+      let prevFavorite = false;
       state.books = state.books.map(b => {
         if (b.id === bookId) {
+          prevFavorite = Boolean(b.favorite);
           updated = { ...b, ...patch };
           return updated;
         }
         return b;
       });
       Storage.saveBooks(state.books);
+      if (updated && patch && typeof patch.favorite === 'boolean' && patch.favorite !== prevFavorite) {
+        const prevFavIds = Array.isArray(state.prefs.recentFavoriteIds) ? state.prefs.recentFavoriteIds : [];
+        const nextFavIds = patch.favorite
+          ? [bookId, ...prevFavIds.filter(id => id !== bookId)].slice(0, 100)
+          : prevFavIds.filter(id => id !== bookId);
+        state.prefs = { ...state.prefs, recentFavoriteIds: nextFavIds };
+        Storage.savePrefs(state.prefs);
+      }
       if (patch && patch.author !== undefined) pruneOrphanAuthors();
       renderActiveView();
       if (keepDetailOpen && updated) {
@@ -552,6 +562,50 @@ window.LibApp.App = (function () {
         window.LibApp.ModalBook.renderDetail(dialog, updated, actions, state);
       }
       if (updated) showToast(`"${updated.title}" atualizado!`);
+    },
+
+    toggleTbrBook(bookId, reopenDetail) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return false;
+      const cur = Array.isArray(state.prefs.tbrQueueIds) ? state.prefs.tbrQueueIds : [];
+      const exists = cur.includes(bookId);
+      const next = exists ? cur.filter(id => id !== bookId) : [bookId, ...cur];
+      const nextRaffles = exists
+        ? (Array.isArray(state.prefs.recentRaffleIds) ? state.prefs.recentRaffleIds.filter(id => id !== bookId) : [])
+        : (Array.isArray(state.prefs.recentRaffleIds) ? state.prefs.recentRaffleIds : []);
+      state.prefs = { ...state.prefs, tbrQueueIds: next, recentRaffleIds: nextRaffles };
+      Storage.savePrefs(state.prefs);
+      renderActiveView();
+      if (reopenDetail) {
+        const dialog = document.getElementById('modal-dialog');
+        window.LibApp.ModalBook.renderDetail(dialog, book, actions, state);
+      }
+      showToast(exists ? `"${book.title}" removido da Fila Imediata.` : `"${book.title}" fixado nas Próximas Leituras!`);
+      return !exists;
+    },
+
+    dismissRaffledTbr(bookId) {
+      const cur = Array.isArray(state.prefs.recentRaffleIds) ? state.prefs.recentRaffleIds : [];
+      const next = cur.filter(id => id !== bookId);
+      state.prefs = { ...state.prefs, recentRaffleIds: next };
+      Storage.savePrefs(state.prefs);
+      renderActiveView();
+    },
+
+    recordRaffledBook(bookId) {
+      if (!bookId) return;
+      const cur = Array.isArray(state.prefs.recentRaffleIds) ? state.prefs.recentRaffleIds : [];
+      const next = [bookId, ...cur.filter(id => id !== bookId)].slice(0, 10);
+      state.prefs = { ...state.prefs, recentRaffleIds: next };
+      Storage.savePrefs(state.prefs);
+      if (state.activeTab === 'overview') renderActiveView();
+    },
+
+    openCatalogFavorites() {
+      if (window.LibApp.ViewCatalog && window.LibApp.ViewCatalog.setOnlyFavoritesFilter) {
+        window.LibApp.ViewCatalog.setOnlyFavoritesFilter(true);
+      }
+      actions.navigate('catalog');
     },
 
     addReadingSession(bookId, sessionData) {
@@ -720,6 +774,18 @@ window.LibApp.App = (function () {
         return { ...s, bookIds: s.bookIds.filter(id => id !== bookId) };
       });
       if (shelvesChanged) Storage.saveCustomShelves(state.customShelves);
+      const tbrCur = Array.isArray(state.prefs.tbrQueueIds) ? state.prefs.tbrQueueIds : [];
+      const rafCur = Array.isArray(state.prefs.recentRaffleIds) ? state.prefs.recentRaffleIds : [];
+      const favCur = Array.isArray(state.prefs.recentFavoriteIds) ? state.prefs.recentFavoriteIds : [];
+      if (tbrCur.includes(bookId) || rafCur.includes(bookId) || favCur.includes(bookId)) {
+        state.prefs = {
+          ...state.prefs,
+          tbrQueueIds: tbrCur.filter(id => id !== bookId),
+          recentRaffleIds: rafCur.filter(id => id !== bookId),
+          recentFavoriteIds: favCur.filter(id => id !== bookId)
+        };
+        Storage.savePrefs(state.prefs);
+      }
       pruneOrphanAuthors();
       renderActiveView();
       if (target) showToast(`"${target.title}" removido da biblioteca.`);

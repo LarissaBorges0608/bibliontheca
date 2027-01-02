@@ -7335,3 +7335,225 @@ h1, h2, h3 {
   flex: 1;
   min-width: 180px;
 }
+
+/* ============================================================
+   PRINCIPAL — PROJEÇÃO DA META ANUAL, FILA IMEDIATA (TBR) & FAVORITOS
+   ============================================================ */
+.annual-goal-projection {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.projection-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.projection-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.projection-pace.is-ahead .projection-icon,
+.projection-pace.is-ahead {
+  color: #7ab88f;
+}
+
+[data-theme="light"] .projection-pace.is-ahead,
+[data-theme="light"] .projection-pace.is-ahead .projection-icon {
+  color: #2f6f46;
+}
+
+.projection-pace.is-behind .projection-icon,
+.projection-pace.is-behind {
+  color: #d89b52;
+}
+
+[data-theme="light"] .projection-pace.is-behind,
+[data-theme="light"] .projection-pace.is-behind .projection-icon {
+  color: #9a5a14;
+}
+
+.projection-pace.is-ontrack .projection-icon {
+  color: var(--accent);
+}
+
+.projection-daily {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.projection-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+}
+
+@media (max-width: 640px) {
+  .projection-divider {
+    display: none;
+  }
+  .annual-goal-projection {
+    gap: 8px;
+  }
+}
+
+/* Seções horizontais compactas (Próximas Leituras TBR & Seus Favoritos) */
+.overview-strip-section {
+  margin-bottom: 22px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.overview-strip-empty {
+  padding: 14px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+.overview-tbr-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.overview-fav-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 1060px) {
+  .overview-tbr-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .overview-fav-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .overview-tbr-grid,
+  .overview-fav-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 440px) {
+  .overview-tbr-grid,
+  .overview-fav-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.overview-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.overview-source-tag {
+  font-size: 0.67rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  background: var(--bg-surface-alt);
+}
+
+.overview-source-tag.is-pinned {
+  border-color: rgba(197, 160, 89, 0.55);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.overview-source-tag.is-raffled {
+  border-color: rgba(197, 160, 89, 0.35);
+  color: var(--text-secondary);
+}
+
+.overview-mini-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.overview-mini-icon-btn:hover {
+  color: var(--accent);
+  border-color: rgba(197, 160, 89, 0.45);
+  background: var(--accent-soft);
+}
+
+.overview-mini-icon-btn.is-active {
+  color: var(--accent);
+}
+
+.overview-fav-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+/* Seletor rápido inline para fixar/desafixar livros na Fila Imediata */
+.tbr-picker-panel {
+  margin-bottom: 14px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface-alt);
+  border: 1px solid rgba(197, 160, 89, 0.4);
+}
+
+.tbr-picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+/* Botão discreto Fixar TBR no cabeçalho da ficha do livro */
+.tbr-pin-btn {
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.tbr-pin-btn:hover,
+.tbr-pin-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

@@ -16,6 +16,8 @@ window.LibApp.ModalBook = (function () {
   function renderDetail(dialogEl, book, actions, state) {
     const appState = state || (window.LibApp.App && window.LibApp.App.state) || {};
     const customShelves = Array.isArray(appState.customShelves) ? appState.customShelves : [];
+    const tbrQueueIds = Array.isArray(appState.prefs && appState.prefs.tbrQueueIds) ? appState.prefs.tbrQueueIds : [];
+    const isPinnedTbr = tbrQueueIds.includes(book.id);
     const readingEntries = M.getBookReadingEntries(book);
     const rereadCount = readingEntries.length > 1 ? readingEntries.length - 1 : 0;
     const defaultSessionFormat = ['physical', 'ebook', 'audiobook'].includes(M.normalizeFormatId((book.formats || [])[0]))
@@ -50,6 +52,10 @@ window.LibApp.ModalBook = (function () {
           ${book.forDeclutter && M.isOwned(book) ? `<span class="badge badge-declutter">${icon('tag', 12)} Para Desapego${book.declutterPrice ? ` • ${M.formatCurrencyBRL(book.declutterPrice)}` : ''}${book.declutterReservedTrade ? ' • Reservado p/ Troca' : ''}</span>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" class="btn btn-xs tbr-pin-btn ${isPinnedTbr ? 'active' : ''}" id="detail-toggle-tbr" title="${isPinnedTbr ? 'Remover da Fila Imediata (TBR)' : 'Fixar na Fila Imediata (Próximas Leituras)'}">
+            ${icon('pin', 13)}
+            <span>${isPinnedTbr ? 'Na Fila' : 'Fixar TBR'}</span>
+          </button>
           <button type="button" class="btn btn-xs fav-toggle-btn ${book.favorite ? 'active' : ''}" id="detail-toggle-fav" title="${book.favorite ? 'Remover dos favoritos' : 'Marcar como favoritado (independente das estrelas)'}">
             ${icon(book.favorite ? 'heartFilled' : 'heart', 14)}
             <span>${book.favorite ? 'Favoritado' : 'Favoritar'}</span>
@@ -434,6 +440,12 @@ window.LibApp.ModalBook = (function () {
     dialogEl.querySelector('#detail-toggle-fav').addEventListener('click', () => {
       actions.updateBook(book.id, { favorite: !book.favorite }, true);
     });
+    const detailTbrBtn = dialogEl.querySelector('#detail-toggle-tbr');
+    if (detailTbrBtn && actions.toggleTbrBook) {
+      detailTbrBtn.addEventListener('click', () => {
+        actions.toggleTbrBook(book.id, true);
+      });
+    }
 
     const toggleDeclutter = dialogEl.querySelector('#detail-toggle-declutter');
     if (toggleDeclutter) {

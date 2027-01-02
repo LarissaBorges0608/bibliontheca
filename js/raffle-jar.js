@@ -195,6 +195,9 @@ window.LibApp.RaffleJar = (function () {
         : pool;
       winnerBook = candidates[Math.floor(Math.random() * candidates.length)];
       lastWinnerId = winnerBook.id;
+      if (actions && typeof actions.recordRaffledBook === 'function') {
+        actions.recordRaffledBook(winnerBook.id);
+      }
 
       if (prefersReducedMotion()) {
         phase = 'unfolded';

@@ -1,11 +1,16 @@
 /* ============================================================
-   BIBLIONTHECA — Aba Principal (Visão Geral + Meta do Ano + Leituras Obrigatórias)
+   BIBLIONTHECA — Aba Principal
+   Visão Geral + Meta do Ano (com Projeção) + Fila Imediata (TBR) + Favoritos
    ============================================================ */
 window.LibApp = window.LibApp || {};
 
 window.LibApp.ViewOverview = (function () {
   const { icon } = window.LibApp.Icons;
   const M = window.LibApp.Models;
+
+  let tbrPickerOpen = false;
+  let tbrPickerQuery = '';
+  let favShuffledIds = null;
 
   function matchesYear(dateStr, yearNum) {
     const s = String(dateStr || '').trim();
@@ -35,6 +40,177 @@ window.LibApp.ViewOverview = (function () {
     }
     html += '</span>';
     return html;
+  }
+
+  function computeAnnualProjection(goalEval, activeBooks, mandatoryBooks, curYear, nowDate) {
+    const now = nowDate instanceof Date ? nowDate : new Date();
+    const year = Number(curYear) || now.getFullYear();
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+    const totalDays = isLeap ? 366 : 365;
+    const startOfYear = new Date(year, 0, 1);
+    const todayMid = new Date(year, now.getMonth(), now.getDate());
+    const dayOfYear = Math.max(1, Math.min(totalDays, Math.floor((todayMid - startOfYear) / 86400000) + 1));
+    const daysRemaining = Math.max(1, totalDays - dayOfYear + 1);
+
+    const targetBooks = Math.max(1, Number(goalEval.targetBooks) || 1);
+    const booksCount = Number(goalEval.booksCount) || 0;
+    const booksRemaining = Math.max(0, targetBooks - booksCount);
+    const expectedByToday = (targetBooks * dayOfYear) / totalDays;
+    const diffRounded = Math.round(booksCount - expectedByToday);
+
+    let paceTone = 'ontrack';
+    let paceText = `No ritmo ideal para ${year}`;
+    if (booksCount >= targetBooks) {
+      paceTone = 'ahead';
+      paceText = `Meta de ${year} alcançada!`;
+    } else if (diffRounded >= 1) {
+      paceTone = 'ahead';
+      paceText = `Você está ${diffRounded} ${diffRounded === 1 ? 'livro adiantada' : 'livros adiantada'}`;
+    } else if (diffRounded <= -1) {
+      paceTone = 'behind';
+      const behind = Math.abs(diffRounded);
+      paceText = `${behind} ${behind === 1 ? 'livro atrás' : 'livros atrás'} do ritmo ideal`;
+    }
+
+    const booksWithPages = (activeBooks || []).filter(b => Number(b.pages) > 0);
+    const avgPagesPerBook = booksWithPages.length > 0
+      ? Math.round(booksWithPages.reduce((sum, b) => sum + Number(b.pages), 0) / booksWithPages.length)
+      : 300;
+
+    let pagesPerDay = 0;
+    let dailyText = '';
+    let dailyHint = '';
+
+    if (booksRemaining <= 0 && !(Number(goalEval.targetPages) > 0 && (Number(goalEval.pagesCount) || 0) < Number(goalEval.targetPages))) {
+      pagesPerDay = Math.max(1, Math.round((Number(goalEval.pagesCount) || 0) / dayOfYear));
+      dailyText = `Ritmo atual: ~${pagesPerDay} ${pagesPerDay === 1 ? 'página/dia' : 'páginas/dia'}`;
+      dailyHint = `${dayOfYear} de ${totalDays} dias de ${year}`;
+    } else {
+      let remainingPages = 0;
+      if (Number(goalEval.targetPages) > 0) {
+        remainingPages = Math.max(0, Number(goalEval.targetPages) - (Number(goalEval.pagesCount) || 0));
+      } else {
+        const pendingMand = (mandatoryBooks || []).filter(b => b.status !== 'read').slice(0, booksRemaining);
+        const mandPages = pendingMand.reduce((s, b) => s + (Number(b.pages) > 0 ? Number(b.pages) : avgPagesPerBook), 0);
+        const otherRemaining = Math.max(0, booksRemaining - pendingMand.length);
+        remainingPages = mandPages + otherRemaining * avgPagesPerBook;
+      }
+      pagesPerDay = Math.max(1, Math.ceil(remainingPages / daysRemaining));
+      dailyText = `Para bater a meta, leia ~${pagesPerDay} ${pagesPerDay === 1 ? 'página/dia' : 'páginas/dia'}`;
+      dailyHint = `Base: ~${avgPagesPerBook} págs./livro até 31 Dez (${daysRemaining} ${daysRemaining === 1 ? 'dia restante' : 'dias restantes'})`;
+    }
+
+    return {
+      dayOfYear,
+      totalDays,
+      daysRemaining,
+      avgPagesPerBook,
+      pagesPerDay,
+      paceTone,
+      paceText,
+      dailyText,
+      dailyHint
+    };
+  }
+
+  function buildTbrQueue(activeBooks, prefs, mandatoryBooks) {
+    const bookById = new Map(activeBooks.map(b => [b.id, b]));
+    const seen = new Set();
+    const items = [];
+
+    const pinnedIds = Array.isArray(prefs && prefs.tbrQueueIds) ? prefs.tbrQueueIds : [];
+    pinnedIds.forEach(id => {
+      const b = bookById.get(id);
+      if (b && !seen.has(b.id)) {
+        seen.add(b.id);
+        items.push({ book: b, source: 'pinned' });
+      }
+    });
+
+    const raffledIds = Array.isArray(prefs && prefs.recentRaffleIds) ? prefs.recentRaffleIds : [];
+    raffledIds.forEach(id => {
+      const b = bookById.get(id);
+      if (b && b.status !== 'read' && !seen.has(b.id)) {
+        seen.add(b.id);
+        items.push({ book: b, source: 'raffled' });
+      }
+    });
+
+    // Se houver menos de 3 livros na fila, completa discretamente (até 4) com obrigatórios/não lidos do acervo
+    if (items.length < 3) {
+      const pendingMand = (mandatoryBooks || []).filter(b => b.status !== 'read' && !seen.has(b.id));
+      pendingMand.forEach(b => {
+        if (items.length < 4 && !seen.has(b.id)) {
+          seen.add(b.id);
+          items.push({ book: b, source: 'suggested' });
+        }
+      });
+    }
+
+    if (items.length < 3) {
+      const unreadOwned = activeBooks
+        .filter(b => M.isOwned(b) && b.status === 'unread' && !seen.has(b.id))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      unreadOwned.forEach(b => {
+        if (items.length < 4 && !seen.has(b.id)) {
+          seen.add(b.id);
+          items.push({ book: b, source: 'suggested' });
+        }
+      });
+    }
+
+    return items.slice(0, 5);
+  }
+
+  function buildFavoritesStrip(activeBooks, prefs) {
+    const favBooks = activeBooks.filter(b => b.favorite);
+    const totalFavs = favBooks.length;
+    if (totalFavs === 0) return { totalFavs: 0, items: [] };
+
+    const recentIds = Array.isArray(prefs && prefs.recentFavoriteIds) ? prefs.recentFavoriteIds : [];
+    const recentPos = new Map(recentIds.map((id, idx) => [id, idx]));
+
+    const sortedDefault = [...favBooks].sort((a, b) => {
+      const pa = recentPos.has(a.id) ? recentPos.get(a.id) : 99999;
+      const pb = recentPos.has(b.id) ? recentPos.get(b.id) : 99999;
+      if (pa !== pb) return pa - pb;
+      const da = a.readDate || a.createdAt || '';
+      const db = b.readDate || b.createdAt || '';
+      if (da !== db) return String(db).localeCompare(String(da));
+      return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+    });
+
+    if (Array.isArray(favShuffledIds) && favShuffledIds.length > 0) {
+      const favMap = new Map(favBooks.map(b => [b.id, b]));
+      const ordered = favShuffledIds.map(id => favMap.get(id)).filter(Boolean);
+      const inSet = new Set(ordered.map(b => b.id));
+      sortedDefault.forEach(b => {
+        if (!inSet.has(b.id)) ordered.push(b);
+      });
+      return { totalFavs, items: ordered.slice(0, 6) };
+    }
+
+    return { totalFavs, items: sortedDefault.slice(0, 6) };
+  }
+
+  function shuffleFavorites(favBooks) {
+    const ids = favBooks.map(b => b.id);
+    if (ids.length <= 1) {
+      favShuffledIds = ids;
+      return;
+    }
+    const prevFirst = Array.isArray(favShuffledIds) && favShuffledIds.length > 0
+      ? favShuffledIds[0]
+      : ids[0];
+    const arr = [...ids];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      if (arr[0] !== prevFirst) break;
+    }
+    favShuffledIds = arr;
   }
 
   function render(container, state, actions) {
@@ -80,7 +256,7 @@ window.LibApp.ViewOverview = (function () {
     const wishCount = activeBooks.filter(b => b.status === 'wishlist').length;
     const somedayCount = activeBooks.filter(b => b.status === 'someday').length;
 
-    // Meta Principal do Ano + Leituras Obrigatórias
+    // Meta Principal do Ano + Projeção + Leituras Obrigatórias
     const ModalAG = window.LibApp.ModalAnnualGoal;
     const VC = window.LibApp.ViewChallenges;
     const primaryGoal = ModalAG ? ModalAG.resolvePrimaryAnnualGoal(state.goals) : null;
@@ -98,10 +274,32 @@ window.LibApp.ViewOverview = (function () {
       ? Math.round((mandatoryDoneCount / mandatoryBooks.length) * 100)
       : 0;
 
-    // Recentes concluídos no ano (usando data da leitura individual mais recente)
+    const projection = primaryGoal && goalEval
+      ? computeAnnualProjection(goalEval, activeBooks, mandatoryBooks, curYear)
+      : null;
+
+    // Fila Imediata (TBR) + Favoritos + Recentes
+    const pinnedSet = new Set(Array.isArray(state.prefs && state.prefs.tbrQueueIds) ? state.prefs.tbrQueueIds : []);
+    const tbrItems = buildTbrQueue(activeBooks, state.prefs, mandatoryBooks);
+    const favStrip = buildFavoritesStrip(activeBooks, state.prefs);
+
     const recentReads = [...readThisYear]
       .sort((a, b) => String(b._latestReadDate || b.readDate || '').localeCompare(String(a._latestReadDate || a.readDate || '')))
       .slice(0, 6);
+
+    const tbrCandidates = activeBooks
+      .filter(b => {
+        if (!tbrPickerQuery.trim()) return true;
+        const q = tbrPickerQuery.trim().toLowerCase();
+        return (b.title || '').toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        const pa = pinnedSet.has(a.id) ? 0 : (a.status !== 'read' ? 1 : 2);
+        const pb = pinnedSet.has(b.id) ? 0 : (b.status !== 'read' ? 1 : 2);
+        if (pa !== pb) return pa - pb;
+        return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+      })
+      .slice(0, 14);
 
     const annualGoalHtml = primaryGoal && goalEval ? `
       <section class="annual-goal-hero" id="annual-goal-hero" aria-label="Meta de leitura de ${curYear}">
@@ -146,6 +344,21 @@ window.LibApp.ViewOverview = (function () {
             <span>${M.escapeHtml(goalEval.daysLabel)}</span>
           </div>
         </div>
+
+        <!-- Projeção Automática da Meta Anual -->
+        ${projection ? `
+          <div class="annual-goal-projection" id="annual-goal-projection" aria-label="Projeção do ritmo anual">
+            <div class="projection-item projection-pace is-${projection.paceTone}">
+              <span class="projection-icon">${icon('trendingUp', 14)}</span>
+              <span>${M.escapeHtml(projection.paceText)}</span>
+            </div>
+            <div class="projection-divider" aria-hidden="true"></div>
+            <div class="projection-item projection-daily" title="${M.escapeHtml(projection.dailyHint)}">
+              <span class="projection-icon">${icon('bookOpen', 14)}</span>
+              <span>${M.escapeHtml(projection.dailyText)}</span>
+            </div>
+          </div>
+        ` : ''}
 
         <!-- Leituras Obrigatórias do Ano -->
         <div class="annual-mandatory-section">
@@ -241,7 +454,7 @@ window.LibApp.ViewOverview = (function () {
         </div>
       </div>
 
-      <!-- 1. Destaque: Meta do Ano + Leituras Obrigatórias -->
+      <!-- 1. Destaque: Meta do Ano + Projeção + Leituras Obrigatórias -->
       ${annualGoalHtml}
 
       <!-- 2. Índices Gerais do Acervo Completo -->
@@ -283,7 +496,145 @@ window.LibApp.ViewOverview = (function () {
         </div>
       </section>
 
-      <!-- 3. Resumo Rápido por Acervo (Atalhos para cada aba dedicada) -->
+      <!-- 3. Próximas Leituras / Fila Imediata (TBR) -->
+      <section class="overview-strip-section" id="overview-tbr-section" aria-label="Próximas leituras e fila imediata">
+        <div class="overview-recent-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 class="overview-section-title">Próximas Leituras</h2>
+            <span class="split-pill">Fila Imediata • TBR</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-overview-toggle-tbr-picker">
+              ${icon('pin', 12)} ${tbrPickerOpen ? 'Fechar seleção' : 'Fixar livro'}
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-overview-tbr-raffle">
+              ${icon('shuffle', 12)} Sortear
+            </button>
+          </div>
+        </div>
+
+        ${tbrPickerOpen ? `
+          <div class="tbr-picker-panel" id="overview-tbr-picker">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+              <div class="search-input-wrap" style="flex:1">
+                <span class="search-icon">${icon('search', 14)}</span>
+                <input type="search" class="form-input" id="tbr-picker-search" placeholder="Buscar livro para fixar ou desafixar na Fila Imediata..." value="${M.escapeHtml(tbrPickerQuery)}" />
+              </div>
+            </div>
+            ${tbrCandidates.length === 0 ? `
+              <div class="table-meta" style="padding:8px 2px">Nenhum livro encontrado.</div>
+            ` : `
+              <div class="tbr-picker-chips">
+                ${tbrCandidates.map(b => {
+                  const isPinned = pinnedSet.has(b.id);
+                  return `
+                    <button type="button" class="toggle-chip ${isPinned ? 'active' : ''}" data-tbr-toggle="${b.id}" title="${isPinned ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}">
+                      ${icon(isPinned ? 'check' : 'pin', 11)}
+                      <span>${M.escapeHtml(b.title)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        ` : ''}
+
+        ${tbrItems.length === 0 ? `
+          <div class="overview-strip-empty">
+            <span>Nenhum livro na Fila Imediata ainda. Fixe suas próximas leituras ou use <strong>Sortear Leitura</strong>.</span>
+          </div>
+        ` : `
+          <div class="overview-tbr-grid">
+            ${tbrItems.map(({ book: b, source }) => {
+              const bg = b.spineColor || '#2a211b';
+              const fg = M.getContrastText(bg);
+              const sourceLabel = source === 'pinned'
+                ? 'Fixado'
+                : (source === 'raffled' ? 'Sorteado' : 'Sugerido');
+              return `
+                <article class="read-cover-card overview-tbr-card" data-open-book="${b.id}">
+                  <div class="read-card-cover ${b.coverUrl ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg};color:${fg}">
+                    ${b.coverUrl
+                      ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="Capa de ${M.escapeHtml(b.title)}" loading="lazy" />`
+                      : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 22)}</span>`}
+                  </div>
+                  <div class="read-card-meta">
+                    <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
+                    <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
+                    <div class="overview-card-foot">
+                      <span class="overview-source-tag is-${source}">${sourceLabel}</span>
+                      <div style="display:flex;align-items:center;gap:2px">
+                        <button type="button" class="overview-mini-icon-btn ${source === 'pinned' ? 'is-active' : ''}" data-tbr-toggle="${b.id}" title="${source === 'pinned' ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}" aria-label="${source === 'pinned' ? 'Desafixar da Fila Imediata' : 'Fixar na Fila Imediata'}">
+                          ${icon(source === 'pinned' ? 'x' : 'pin', 12)}
+                        </button>
+                        ${source === 'raffled' ? `
+                          <button type="button" class="overview-mini-icon-btn" data-tbr-dismiss="${b.id}" title="Remover dos sorteados recentes" aria-label="Remover dos sorteados recentes">
+                            ${icon('x', 12)}
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+
+      <!-- 4. Visão Rápida de Favoritos -->
+      <section class="overview-strip-section" id="overview-favorites-section" aria-label="Seus livros favoritos">
+        <div class="overview-recent-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 class="overview-section-title">Seus Favoritos</h2>
+            <span class="split-pill tabular">${favStrip.totalFavs} ${favStrip.totalFavs === 1 ? 'favoritado' : 'favoritados'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${favStrip.totalFavs > 1 ? `
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-overview-shuffle-favs" title="Rotacionar os favoritos exibidos">
+                ${icon('shuffle', 12)} Embaralhar
+              </button>
+            ` : ''}
+            ${favStrip.totalFavs > 0 ? `
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-overview-all-favs">
+                Ver todos ${icon('arrowRight', 13)}
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        ${favStrip.totalFavs === 0 ? `
+          <div class="overview-strip-empty">
+            <span>Nenhum favorito marcado ainda. Clique no coração na ficha de qualquer livro para destacá-lo aqui.</span>
+          </div>
+        ` : `
+          <div class="overview-fav-grid">
+            ${favStrip.items.map(b => {
+              const bg = b.spineColor || '#2a211b';
+              const fg = M.getContrastText(bg);
+              return `
+                <article class="read-cover-card overview-fav-card" data-open-book="${b.id}">
+                  <div class="read-card-cover ${b.coverUrl ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg};color:${fg}">
+                    ${b.coverUrl
+                      ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="Capa de ${M.escapeHtml(b.title)}" loading="lazy" />`
+                      : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 22)}</span>`}
+                  </div>
+                  <div class="read-card-meta">
+                    <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
+                    <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
+                    <div class="overview-card-foot">
+                      <span class="overview-fav-seal" title="Favoritado">${icon('heartFilled', 12)}</span>
+                      ${renderGoldStarsMini(b.rating)}
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+
+      <!-- 5. Resumo Rápido por Acervo (Atalhos para cada aba dedicada) -->
       <section class="overview-collections-grid" aria-label="Resumo por acervo">
         <button type="button" class="overview-collection-card" data-overview-go="home">
           <div class="overview-col-head">
@@ -334,7 +685,7 @@ window.LibApp.ViewOverview = (function () {
         </button>
       </section>
 
-      <!-- 4. Últimas Leituras do Ano -->
+      <!-- 6. Últimas Leituras do Ano -->
       ${recentReads.length > 0 ? `
         <section class="overview-recent-section" aria-label="Últimas leituras de ${curYear}">
           <div class="overview-recent-head">
@@ -377,7 +728,9 @@ window.LibApp.ViewOverview = (function () {
     const btnAdd = container.querySelector('#overview-add-book');
     if (btnAdd) btnAdd.addEventListener('click', () => actions.openAddBook());
     const btnRaffle = container.querySelector('#overview-go-raffle');
-    if (btnRaffle) btnRaffle.addEventListener('click', () => actions.openRaffleJarModal());
+    if (btnRaffle) btnRaffle.addEventListener('click', () => actions.openRaffleModal());
+    const btnTbrRaffle = container.querySelector('#btn-overview-tbr-raffle');
+    if (btnTbrRaffle) btnTbrRaffle.addEventListener('click', () => actions.openRaffleModal());
 
     const openGoalSetup = focusMandatory => actions.openAnnualGoalModal({ focusMandatory });
     ['#btn-overview-setup-goal', '#btn-overview-edit-goal'].forEach(sel => {
@@ -388,6 +741,62 @@ window.LibApp.ViewOverview = (function () {
       const el = container.querySelector(sel);
       if (el) el.addEventListener('click', () => openGoalSetup(true));
     });
+
+    const toggleTbrPickerBtn = container.querySelector('#btn-overview-toggle-tbr-picker');
+    if (toggleTbrPickerBtn) {
+      toggleTbrPickerBtn.addEventListener('click', () => {
+        tbrPickerOpen = !tbrPickerOpen;
+        render(container, state, actions);
+        if (tbrPickerOpen) {
+          const inp = container.querySelector('#tbr-picker-search');
+          if (inp) inp.focus();
+        }
+      });
+    }
+
+    const tbrSearchInp = container.querySelector('#tbr-picker-search');
+    if (tbrSearchInp) {
+      tbrSearchInp.addEventListener('input', () => {
+        tbrPickerQuery = tbrSearchInp.value;
+        const pos = tbrSearchInp.selectionStart || tbrPickerQuery.length;
+        render(container, state, actions);
+        const nextInp = container.querySelector('#tbr-picker-search');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(pos, pos); } catch { /* ignore */ }
+        }
+      });
+    }
+
+    container.querySelectorAll('[data-tbr-toggle]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (actions.toggleTbrBook) actions.toggleTbrBook(btn.dataset.tbrToggle, false);
+      });
+    });
+
+    container.querySelectorAll('[data-tbr-dismiss]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (actions.dismissRaffledTbr) actions.dismissRaffledTbr(btn.dataset.tbrDismiss);
+      });
+    });
+
+    const shuffleFavsBtn = container.querySelector('#btn-overview-shuffle-favs');
+    if (shuffleFavsBtn) {
+      shuffleFavsBtn.addEventListener('click', () => {
+        shuffleFavorites(activeBooks.filter(b => b.favorite));
+        render(container, state, actions);
+      });
+    }
+
+    const allFavsBtn = container.querySelector('#btn-overview-all-favs');
+    if (allFavsBtn) {
+      allFavsBtn.addEventListener('click', () => {
+        if (actions.openCatalogFavorites) actions.openCatalogFavorites();
+        else actions.navigate('catalog');
+      });
+    }
 
     container.querySelectorAll('[data-overview-go]').forEach(btn => {
       btn.addEventListener('click', () => actions.navigate(btn.dataset.overviewGo));
@@ -402,11 +811,11 @@ window.LibApp.ViewOverview = (function () {
 
     container.querySelectorAll('[data-open-book]').forEach(el => {
       el.addEventListener('click', e => {
-        if (e.target.closest('[data-quick-read-mandatory]')) return;
+        if (e.target.closest('[data-quick-read-mandatory]') || e.target.closest('[data-tbr-toggle]') || e.target.closest('[data-tbr-dismiss]')) return;
         actions.openBookDetail(el.dataset.openBook);
       });
     });
   }
 
-  return { render };
+  return { render, computeAnnualProjection };
 })();

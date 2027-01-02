@@ -209,7 +209,10 @@ window.LibApp.Storage = (function () {
     catalogViewMode: 'table',  // 'table' | 'grid'
     statsSpace: 'both',        // 'physical' | 'digital' | 'both'
     staleMonths: 12,           // 6 | 12 | 24
-    mapColors: {}
+    mapColors: {},
+    tbrQueueIds: [],           // Livros fixados na Fila Imediata (TBR)
+    recentRaffleIds: [],       // Livros sorteados recentemente no Pote de Leitura
+    recentFavoriteIds: []      // Ordem dos livros marcados como favoritos mais recentemente
   };
 
   // Migração única: remove automaticamente os dados de demonstração antigos que ficaram salvos no navegador

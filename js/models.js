@@ -96,6 +96,13 @@ window.LibApp.Models = (function () {
     { id: 'discontinued_br', label: 'Interrompida pela editora no Brasil', color: '#881337' }
   ];
 
+  const SERIES_READING_STATUSES = [
+    { id: 'not_started', label: 'Não iniciada' },
+    { id: 'in_progress', label: 'Em andamento' },
+    { id: 'completed', label: 'Finalizada' },
+    { id: 'abandoned', label: 'Abandonada' }
+  ];
+
   const WISHLIST_PRIORITIES = [
     { id: 'this_month', label: 'Comprar neste mês', color: '#881337' },
     { id: 'this_semester', label: 'Neste semestre', color: '#b45309' },
@@ -295,6 +302,27 @@ window.LibApp.Models = (function () {
 
   function getSeriesReleaseMeta(statusId) {
     return SERIES_RELEASE_STATUSES.find(s => s.id === statusId) || SERIES_RELEASE_STATUSES[0];
+  }
+
+  function normalizeSeriesReadingStatus(statusId) {
+    const clean = String(statusId || '').trim();
+    return SERIES_READING_STATUSES.some(s => s.id === clean) ? clean : '';
+  }
+
+  function resolveSeriesReadingStatus(meta, readCount, totalDenominator) {
+    const m = meta || {};
+    const explicit = normalizeSeriesReadingStatus(m.readingStatus);
+    if (explicit) return explicit;
+    if (m.abandoned) return 'abandoned';
+    const read = Number(readCount) || 0;
+    const total = Number(totalDenominator) || 0;
+    if (read <= 0) return 'not_started';
+    if (total > 0 && read >= total) return 'completed';
+    return 'in_progress';
+  }
+
+  function getSeriesReadingStatusMeta(statusId) {
+    return SERIES_READING_STATUSES.find(s => s.id === statusId) || SERIES_READING_STATUSES[0];
   }
 
   function isFormer() {
@@ -846,6 +874,8 @@ window.LibApp.Models = (function () {
       const extrasCount = entry.books.filter(b => Boolean(b.isSeriesExtra) || (b.volumeNumber && !Number.isInteger(Number(b.volumeNumber)))).length;
       const totalDenominator = Math.max(expectedTotal, entry.books.length);
       const missingCount = Math.max(0, expectedTotal - ownedMainCount);
+      const readingStatus = resolveSeriesReadingStatus(meta, readTotalCount, totalDenominator);
+      const isAbandoned = readingStatus === 'abandoned';
 
       result.push({
         ...entry,
@@ -858,7 +888,8 @@ window.LibApp.Models = (function () {
         missingCount,
         releaseStatus: meta.releaseStatus || 'completed',
         nextVolumeYear: meta.nextVolumeYear || '',
-        abandoned: Boolean(meta.abandoned),
+        readingStatus,
+        abandoned: isAbandoned,
         ownedPct: expectedTotal > 0 ? Math.min(100, Math.round((ownedMainCount / expectedTotal) * 100)) : 0,
         readPct: totalDenominator > 0 ? Math.min(100, Math.round((readTotalCount / totalDenominator) * 100)) : 0,
         slots
@@ -1372,6 +1403,7 @@ window.LibApp.Models = (function () {
     ARRIVAL_CONDITIONS,
     SERIES_TYPES,
     SERIES_RELEASE_STATUSES,
+    SERIES_READING_STATUSES,
     WISHLIST_PRIORITIES,
     SOMEDAY_PRIORITIES,
     GOAL_DURATION_TYPES,
@@ -1397,6 +1429,9 @@ window.LibApp.Models = (function () {
     getValidAcquisitionSourcesForFormats,
     getArrivalConditionMeta,
     getSeriesReleaseMeta,
+    normalizeSeriesReadingStatus,
+    resolveSeriesReadingStatus,
+    getSeriesReadingStatusMeta,
     isFormer,
     isOwned,
     hasFormatGroup,

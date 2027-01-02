@@ -978,6 +978,9 @@ window.LibApp.App = (function () {
       Object.keys(nextMetaMap).forEach(k => {
         if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
       });
+      const explicitReadingStatus = M.normalizeSeriesReadingStatus(seriesData.readingStatus)
+        || M.normalizeSeriesReadingStatus(prevMeta.readingStatus)
+        || (prevMeta.abandoned ? 'abandoned' : 'not_started');
       nextMetaMap[canonKey] = {
         ...prevMeta,
         displayName: cleanName,
@@ -988,7 +991,8 @@ window.LibApp.App = (function () {
         universe: String(seriesData.universe || prevMeta.universe || '').trim(),
         releaseStatus: seriesData.releaseStatus || prevMeta.releaseStatus || 'completed',
         nextVolumeYear: String(seriesData.nextVolumeYear || '').trim(),
-        abandoned: Boolean(prevMeta.abandoned),
+        readingStatus: explicitReadingStatus,
+        abandoned: explicitReadingStatus === 'abandoned',
         createdManually: true
       };
       state.seriesMeta = nextMetaMap;
@@ -1289,15 +1293,39 @@ window.LibApp.App = (function () {
       }
     },
 
-    toggleSeriesAbandoned(seriesKey) {
+    setSeriesReadingStatus(seriesKey, nextStatus) {
       const canonKey = M.normalizeSeriesKey(seriesKey);
+      const validStatus = M.normalizeSeriesReadingStatus(nextStatus);
+      if (!canonKey || !validStatus) return false;
       const current = M.getSeriesMetaForKey(state.seriesMeta, canonKey);
-      const nextAbandoned = !Boolean(current.abandoned);
       const nextMetaMap = { ...state.seriesMeta };
       Object.keys(nextMetaMap).forEach(k => {
         if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
       });
-      nextMetaMap[canonKey] = { ...current, abandoned: nextAbandoned };
+      nextMetaMap[canonKey] = {
+        ...current,
+        readingStatus: validStatus,
+        abandoned: validStatus === 'abandoned'
+      };
+      state.seriesMeta = nextMetaMap;
+      Storage.saveSeriesMeta(state.seriesMeta);
+      renderActiveView();
+      const label = M.getSeriesReadingStatusMeta(validStatus).label;
+      showToast(`Status da saga atualizado para "${label}".`);
+      return true;
+    },
+
+    toggleSeriesAbandoned(seriesKey) {
+      const canonKey = M.normalizeSeriesKey(seriesKey);
+      const current = M.getSeriesMetaForKey(state.seriesMeta, canonKey);
+      const wasAbandoned = current.readingStatus === 'abandoned' || Boolean(current.abandoned);
+      const nextAbandoned = !wasAbandoned;
+      const nextStatus = nextAbandoned ? 'abandoned' : 'in_progress';
+      const nextMetaMap = { ...state.seriesMeta };
+      Object.keys(nextMetaMap).forEach(k => {
+        if (k !== canonKey && M.normalizeSeriesKey(k) === canonKey) delete nextMetaMap[k];
+      });
+      nextMetaMap[canonKey] = { ...current, readingStatus: nextStatus, abandoned: nextAbandoned };
       state.seriesMeta = nextMetaMap;
       Storage.saveSeriesMeta(state.seriesMeta);
       renderActiveView();
@@ -1378,11 +1406,15 @@ window.LibApp.App = (function () {
         const nk = M.normalizeSeriesKey(k);
         if (nk === srcKey || (nk === dstKey && k !== dstKey)) delete nextMetaMap[k];
       });
+      const mergedReadingStatus = M.normalizeSeriesReadingStatus(dstMeta.readingStatus)
+        || M.normalizeSeriesReadingStatus(srcMeta.readingStatus)
+        || '';
       nextMetaMap[dstKey] = {
         ...srcMeta,
         ...dstMeta,
         displayName: dstGroup.name,
         type: dstGroup.type,
+        ...(mergedReadingStatus ? { readingStatus: mergedReadingStatus, abandoned: mergedReadingStatus === 'abandoned' } : {}),
         readingPartners: mergedPartners,
         readingMode: mergedPartners.length > 0 ? 'shared' : (dstMeta.readingMode || 'individual')
       };
@@ -1443,6 +1475,14 @@ window.LibApp.App = (function () {
         if (nk === oldKey || (nk === targetKey && k !== targetKey)) delete nextMetaMap[k];
       });
       const mergedEntry = { ...prevOldMeta, ...prevTargetMeta, ...metaPatch };
+      const validStatus = M.normalizeSeriesReadingStatus(metaPatch.readingStatus);
+      if (validStatus) {
+        mergedEntry.readingStatus = validStatus;
+        mergedEntry.abandoned = validStatus === 'abandoned';
+      } else if (metaPatch.abandoned !== undefined) {
+        mergedEntry.abandoned = Boolean(metaPatch.abandoned);
+        if (mergedEntry.abandoned) mergedEntry.readingStatus = 'abandoned';
+      }
       if (renamedName) mergedEntry.displayName = renamedName;
       delete mergedEntry.newName;
       nextMetaMap[targetKey] = mergedEntry;

@@ -125,3 +125,40 @@ test('Models.getRainbowSortScore integra tons escuros em suas famílias de cor e
   // Preto puro isolado no final
   assert.ok(black > blue);
 });
+
+test('Models.groupSeries e resolveSeriesReadingStatus suportam exatamente 4 status de saga', () => {
+  const M = loadModels();
+  assert.deepEqual(
+    M.SERIES_READING_STATUSES.map(s => s.id),
+    ['not_started', 'in_progress', 'completed', 'abandoned']
+  );
+
+  const books = [
+    M.normalizeBook({ id: 'a1', title: 'S1 Vol 1', status: 'unread', seriesType: 'duology', seriesName: 'Alpha', volumeNumber: 1 }),
+    M.normalizeBook({ id: 'b1', title: 'S2 Vol 1', status: 'read', seriesType: 'duology', seriesName: 'Beta', volumeNumber: 1 }),
+    M.normalizeBook({ id: 'b2', title: 'S2 Vol 2', status: 'unread', seriesType: 'duology', seriesName: 'Beta', volumeNumber: 2 }),
+    M.normalizeBook({ id: 'c1', title: 'S3 Vol 1', status: 'read', seriesType: 'duology', seriesName: 'Gamma', volumeNumber: 1 }),
+    M.normalizeBook({ id: 'c2', title: 'S3 Vol 2', status: 'read', seriesType: 'duology', seriesName: 'Gamma', volumeNumber: 2 }),
+    M.normalizeBook({ id: 'd1', title: 'S4 Vol 1', status: 'read', seriesType: 'trilogy', seriesName: 'Delta', volumeNumber: 1 })
+  ];
+
+  const meta = {
+    delta: { abandoned: true },
+    alpha: { readingStatus: 'in_progress' }
+  };
+
+  const groups = M.groupSeries(books, meta, 'reading');
+  const byName = Object.fromEntries(groups.map(g => [g.name, g]));
+
+  // Explícito prevalece sobre derivado
+  assert.equal(byName.Alpha.readingStatus, 'in_progress');
+  assert.equal(byName.Alpha.abandoned, false);
+  // Derivado por progresso
+  assert.equal(byName.Beta.readingStatus, 'in_progress');
+  assert.equal(byName.Gamma.readingStatus, 'completed');
+  // Legado abandoned=true vira 'abandoned'
+  assert.equal(byName.Delta.readingStatus, 'abandoned');
+  assert.equal(byName.Delta.abandoned, true);
+  // Sem livros lidos sem meta explícita vira 'not_started'
+  assert.equal(M.resolveSeriesReadingStatus({}, 0, 3), 'not_started');
+});

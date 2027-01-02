@@ -795,10 +795,25 @@ create policy "custom_shelves_owner_delete" on public.custom_shelves for delete 
       });
     });
 
-    // 7. library_extras
+    // 7. library_extras (inclui series_meta com readingStatus normalizado)
+    const normalizedSeriesMeta = {};
+    Object.entries(d.seriesMeta || {}).forEach(([k, val]) => {
+      if (!val || typeof val !== 'object') return;
+      const entry = { ...val };
+      const validSt = window.LibApp.Models && window.LibApp.Models.normalizeSeriesReadingStatus
+        ? window.LibApp.Models.normalizeSeriesReadingStatus(entry.readingStatus)
+        : (['not_started', 'in_progress', 'completed', 'abandoned'].includes(entry.readingStatus) ? entry.readingStatus : '');
+      if (validSt) {
+        entry.readingStatus = validSt;
+        entry.abandoned = validSt === 'abandoned';
+      } else if (entry.abandoned) {
+        entry.readingStatus = 'abandoned';
+      }
+      normalizedSeriesMeta[k] = entry;
+    });
     const extrasRow = {
       user_id: userId,
-      series_meta: d.seriesMeta || {},
+      series_meta: normalizedSeriesMeta,
       collections: Array.isArray(d.collections) ? d.collections : [],
       upcoming_releases: Array.isArray(d.upcoming) ? d.upcoming : [],
       reading_partners: Array.isArray(d.readingPartners) ? d.readingPartners : [],

@@ -94,11 +94,18 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
     M.normalizeCustomShelf({ id: 'sh_vac', name: 'Para ler nas férias', description: 'Leituras leves', bookIds: ['bk_full'], sortOrder: 0, createdAt: '2026-01-01T00:00:00.000Z' }, 0)
   ];
 
-  const rows = Sync.buildRelationalRows({ data: { books: [fullBook], customShelves } }, 'user-123');
+  const seriesMeta = {
+    stormlight: { displayName: 'Stormlight', readingStatus: 'in_progress', abandoned: false },
+    legacyab: { displayName: 'Legacy', abandoned: true }
+  };
+
+  const rows = Sync.buildRelationalRows({ data: { books: [fullBook], customShelves, seriesMeta } }, 'user-123');
   assert.equal(rows.bookRows.length, 1);
   assert.equal(rows.loanRows.length, 1);
   assert.equal(rows.readingSessionRows.length, 2);
   assert.equal(rows.customShelfRows.length, 1);
+  assert.equal(rows.extrasRow.series_meta.stormlight.readingStatus, 'in_progress');
+  assert.equal(rows.extrasRow.series_meta.legacyab.readingStatus, 'abandoned');
 
   const assembled = Sync.assembleSnapshotFromTables({
     books: rows.bookRows,
@@ -117,6 +124,8 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
   assert.equal(assembled.data.customShelves.length, 1);
   assert.equal(assembled.data.customShelves[0].name, 'Para ler nas férias');
   assert.deepEqual(Array.from(assembled.data.customShelves[0].bookIds), ['bk_full']);
+  assert.equal(assembled.data.seriesMeta.stormlight.readingStatus, 'in_progress');
+  assert.equal(assembled.data.seriesMeta.legacyab.readingStatus, 'abandoned');
 });
 
 test('SupabaseSync mantém compatibilidade retroativa com registros legados da nuvem', () => {

@@ -211,7 +211,9 @@ create trigger trg_bingo_boards_updated_at
   for each row execute function public.set_updated_at();
 
 -- ============================================================
--- 7. METADADOS EXTRAS (sagas, coleções, lançamentos, parceiros e preferências)
+-- 7. METADADOS EXTRAS (sagas/séries incl. readingStatus, coleções, lançamentos, parceiros e preferências)
+--    Cada entrada em series_meta (jsonb) armazena o status da saga em "readingStatus":
+--    'not_started' (Não iniciada) | 'in_progress' (Em andamento) | 'completed' (Finalizada) | 'abandoned' (Abandonada)
 -- ============================================================
 create table if not exists public.library_extras (
   user_id uuid primary key references auth.users(id) on delete cascade,

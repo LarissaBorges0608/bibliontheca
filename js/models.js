@@ -384,13 +384,16 @@ window.LibApp.Models = (function () {
 
   function getRainbowSortScore(hex) {
     const { h, s, l } = hexToHsl(hex);
-    if (s < 16 || l > 88) {
-      if (l > 75) return 400 + (100 - l);
-      return 500 + (100 - l);
-    }
-    if (l < 15) return 550 + (100 - l);
-    const adjustedH = h >= 352 ? h - 352 : h + 8;
-    return adjustedH + (100 - l) * 0.01;
+    // 1. Brancos, cremes e tons muito claros agrupados no início
+    if (l >= 80 && s < 42) return -100 + (100 - l);
+    if (s < 14 && l > 60) return -80 + (100 - l);
+    // 2. Apenas preto e cinzas puros no final
+    if (s < 12 && l <= 60) return 420 + (100 - l);
+    // 3. Cores (incluindo tons escuros como verde-musgo, mogno e azul-marinho)
+    //    integradas na própria família de cor em degradê suave claro → escuro
+    const adjustedH = h >= 345 ? h - 345 : h + 15;
+    const bucket = Math.floor(adjustedH / 22);
+    return bucket * 25 + (100 - l) * 0.22;
   }
 
   function getColorFamily(hex) {

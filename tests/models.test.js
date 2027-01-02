@@ -107,3 +107,21 @@ test('Models.findPotentialDuplicates detecta títulos equivalentes sem acento e 
   assert.equal(M.findPotentialDuplicates('a memoria da agua', books).length, 1);
   assert.equal(M.findPotentialDuplicates('A Memória da Água', books, 'a').length, 0);
 });
+
+test('Models.getRainbowSortScore integra tons escuros em suas famílias de cor e agrupa claros/pretos puros', () => {
+  const M = loadModels();
+  const white = M.getRainbowSortScore('#dcd8d4');
+  const red = M.getRainbowSortScore('#a61b1b');
+  const greenLight = M.getRainbowSortScore('#14b876');
+  const greenDark = M.getRainbowSortScore('#12301b');
+  const blue = M.getRainbowSortScore('#1d4ed8');
+  const black = M.getRainbowSortScore('#1b1915');
+
+  // Claros antes das cores vivas
+  assert.ok(white < red);
+  // Verde-escuro integrado nos verdes (antes do azul e bem antes do preto puro)
+  assert.ok(greenDark > red && greenDark < blue);
+  assert.ok(greenLight < blue);
+  // Preto puro isolado no final
+  assert.ok(black > blue);
+});

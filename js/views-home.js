@@ -87,6 +87,28 @@ window.LibApp.ViewHome = (function () {
     return Math.max(28, Math.min(74, Math.round(20 + pages * 0.072)));
   }
 
+  function renderMinimalSeals(book, opts) {
+    const o = opts || {};
+    const seals = [];
+    if (o.includeFavToggle) {
+      const attr = o.favAttr || 'data-toggle-fav-id';
+      seals.push(`
+        <button type="button" class="read-meta-fav-btn ${book.favorite ? 'active' : ''}" ${attr}="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}" aria-label="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
+          ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
+        </button>
+      `);
+    } else if (book.favorite) {
+      seals.push(`<span class="minimal-seal-icon is-fav" title="Favoritado">${icon('heartFilled', 12)}</span>`);
+    }
+    if (book.autographed) {
+      seals.push(`<span class="minimal-seal-icon is-autograph" title="Exemplar autografado">${icon('feather', 12)}</span>`);
+    }
+    if (Number(book.rating) >= 5) {
+      seals.push(`<span class="minimal-seal-icon is-five-star" title="Avaliação 5 estrelas">${icon('starFilled', 11)}</span>`);
+    }
+    return seals.length > 0 ? `<span class="minimal-seals-group">${seals.join('')}</span>` : '';
+  }
+
   function renderSpineBook(book, realProportion) {
     const bg = book.spineColor || '#92400e';
     const fg = M.getContrastText(bg);
@@ -104,9 +126,11 @@ window.LibApp.ViewHome = (function () {
            draggable="true"
            data-book-id="${book.id}"
            style="background:${bg}; color:${fg}; width:${width}px; height:${height}px;"
-           title="${M.escapeHtml(book.title)} — ${M.escapeHtml(book.author)} (${statusMeta.shortLabel}${book.pages ? ` • ${book.pages} págs.` : ''})">
+           title="${M.escapeHtml(book.title)} — ${M.escapeHtml(book.author)} (${statusMeta.shortLabel}${book.pages ? ` • ${book.pages} págs.` : ''}${book.autographed ? ' • Autografado' : ''})">
         <div class="spine-top-marks">
-          ${book.favorite ? `<span style="color:#e2bd4a;filter:drop-shadow(0 1px 1px rgba(0,0,0,0.45))" title="Favoritado da estante">${icon('heartFilled', 11)}</span>` : ''}
+          ${book.favorite ? `<span class="spine-seal-gold" title="Favoritado">${icon('heartFilled', 11)}</span>` : ''}
+          ${book.autographed ? `<span class="spine-seal-gold" title="Autografado">${icon('feather', 10)}</span>` : ''}
+          ${Number(book.rating) >= 5 ? `<span class="spine-seal-gold" title="5 estrelas">${icon('starFilled', 9)}</span>` : ''}
           <span class="spine-status-dot" style="background:${statusMeta.color}" title="${statusMeta.shortLabel}"></span>
         </div>
         <div class="spine-title-wrap">
@@ -121,35 +145,32 @@ window.LibApp.ViewHome = (function () {
   }
 
   function renderCoverBook(book) {
-    const bg = book.spineColor || '#4f46e5';
+    const bg = book.spineColor || '#2a211b';
     const fg = M.getContrastText(bg);
     const statusMeta = M.getStatusMeta(book.status);
     const hasImg = Boolean(book.coverUrl);
 
     return `
-      <div class="book-cover-item book-draggable"
-           draggable="true"
-           data-book-id="${book.id}"
-           style="background:${bg}; color:${fg};"
-           title="${M.escapeHtml(book.title)} — ${M.escapeHtml(book.author)}">
-        ${hasImg ? `<img class="book-cover-img" src="${M.escapeHtml(book.coverUrl)}" alt="Capa de ${M.escapeHtml(book.title)}" loading="lazy" />` : '<div class="cover-frame"></div>'}
-        <div class="book-cover-art ${hasImg ? 'has-img' : ''}">
-          <div class="cover-top-row">
-            <span class="cover-status-pill" style="border-left:3px solid ${statusMeta.color}">${statusMeta.shortLabel}</span>
-            <button type="button" class="cover-fav-btn ${book.favorite ? 'active' : ''}" data-toggle-fav-id="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-              ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
-            </button>
-          </div>
-          <div class="cover-title-block">
-            ${book.seriesName ? `<div class="cover-series-tag">${M.escapeHtml(book.seriesName)}${book.volumeNumber ? ` #${book.volumeNumber}` : ''}</div>` : ''}
-            <div class="cover-title">${M.escapeHtml(book.title)}</div>
-            <div class="cover-author">${M.escapeHtml(book.author)}</div>
-          </div>
-          <div class="cover-bottom-formats">
-            ${getFormatMicroBadges(book, false)}
+      <article class="book-cover-card book-draggable"
+               draggable="true"
+               data-book-id="${book.id}"
+               title="${M.escapeHtml(book.title)} — ${M.escapeHtml(book.author)}">
+        <div class="shelf-cover-frame ${hasImg ? 'has-cover-img' : 'is-placeholder-cover'}" style="background:${bg}; color:${fg};">
+          ${hasImg
+            ? `<img src="${M.escapeHtml(book.coverUrl)}" alt="Capa de ${M.escapeHtml(book.title)}" loading="lazy" />`
+            : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 24)}</span>`}
+        </div>
+        <div class="shelf-cover-meta">
+          <div class="shelf-cover-title" title="${M.escapeHtml(book.title)}">${M.escapeHtml(book.title)}</div>
+          <div class="shelf-cover-author" title="${M.escapeHtml(book.author)}">${M.escapeHtml(book.author || '')}</div>
+          <div class="shelf-cover-seals-row">
+            <span class="shelf-status-indicator" title="${statusMeta.shortLabel}">
+              <span class="spine-status-dot" style="background:${statusMeta.color}"></span>
+            </span>
+            ${renderMinimalSeals(book, { includeFavToggle: true, favAttr: 'data-toggle-fav-id' })}
           </div>
         </div>
-      </div>
+      </article>
     `;
   }
 
@@ -314,9 +335,7 @@ window.LibApp.ViewHome = (function () {
             ${book.audioNarrator ? `<div class="audio-narrator-line" title="Narrador: ${M.escapeHtml(book.audioNarrator)}">Narração: ${M.escapeHtml(book.audioNarrator)}</div>` : ''}
             <div class="read-card-rating-row">
               ${renderCleanGoldStars(book.rating)}
-              <button type="button" class="read-meta-fav-btn ${book.favorite ? 'active' : ''}" data-toggle-fav-id="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-                ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
-              </button>
+              ${renderMinimalSeals(book, { includeFavToggle: true, favAttr: 'data-toggle-fav-id' })}
             </div>
             <div class="kindle-format-tag-row">
               <span class="kindle-format-tag">${M.escapeHtml(platformTag)}</span>
@@ -352,9 +371,7 @@ window.LibApp.ViewHome = (function () {
             <div class="kindle-card-author" title="${M.escapeHtml(book.author)}">${M.escapeHtml(book.author)}</div>
             <div class="read-card-rating-row">
               ${renderCleanGoldStars(book.rating)}
-              <button type="button" class="read-meta-fav-btn ${book.favorite ? 'active' : ''}" data-toggle-fav-id="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-                ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
-              </button>
+              ${renderMinimalSeals(book, { includeFavToggle: true, favAttr: 'data-toggle-fav-id' })}
             </div>
             <div class="kindle-format-tag-row">
               <span class="kindle-format-tag">Digital • Kindle</span>
@@ -379,9 +396,7 @@ window.LibApp.ViewHome = (function () {
             <div class="read-card-author" title="${M.escapeHtml(book.author)}">${M.escapeHtml(book.author)}</div>
             <div class="read-card-rating-row">
               ${renderCleanGoldStars(book.rating)}
-              <button type="button" class="read-meta-fav-btn ${book.favorite ? 'active' : ''}" data-toggle-fav-id="${book.id}" title="${book.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-                ${icon(book.favorite ? 'heartFilled' : 'heart', 13)}
-              </button>
+              ${renderMinimalSeals(book, { includeFavToggle: true, favAttr: 'data-toggle-fav-id' })}
             </div>
             <div class="kindle-format-tag-row">
               <span class="kindle-format-tag">Digital • eBook</span>
@@ -972,9 +987,7 @@ window.LibApp.ViewHome = (function () {
                   <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
                   <div class="read-card-rating-row">
                     ${renderCleanGoldStars(b.rating)}
-                    <button type="button" class="read-meta-fav-btn ${b.favorite ? 'active' : ''}" data-read-toggle-fav="${b.id}" title="${b.favorite ? 'Remover dos favoritados' : 'Marcar como favoritado'}">
-                      ${icon(b.favorite ? 'heartFilled' : 'heart', 13)}
-                    </button>
+                    ${renderMinimalSeals(b, { includeFavToggle: true, favAttr: 'data-read-toggle-fav' })}
                   </div>
                   ${readDateLabel ? `<div class="read-card-date">${M.escapeHtml(readDateLabel)}</div>` : ''}
                 </div>

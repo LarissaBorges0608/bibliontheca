@@ -47,14 +47,19 @@ window.LibApp.ModalBook = (function () {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="badge badge-${book.status}">${statusMeta.label}</span>
           ${book.favorite ? `<span class="badge badge-favorite">${icon('heartFilled', 12)} Favoritado</span>` : ''}
+          ${book.autographed ? `<span class="badge badge-autographed">${icon('feather', 12)} Autografado</span>` : ''}
           ${sharedBadgeText ? `<span class="badge badge-shared" title="Leitura conjunta: ${M.escapeHtml((book.readingPartners || []).join(', '))}">${icon('users', 12)} ${M.escapeHtml(sharedBadgeText)}</span>` : ''}
           ${book.specialEdition ? `<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${icon('sparkles', 12)} Edição Especial</span>` : ''}
           ${book.forDeclutter && M.isOwned(book) ? `<span class="badge badge-declutter">${icon('tag', 12)} Para Desapego${book.declutterPrice ? ` • ${M.formatCurrencyBRL(book.declutterPrice)}` : ''}${book.declutterReservedTrade ? ' • Reservado p/ Troca' : ''}</span>` : ''}
         </div>
-        <div style="display:flex;align-items:center;gap:6px">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <button type="button" class="btn btn-xs tbr-pin-btn ${isPinnedTbr ? 'active' : ''}" id="detail-toggle-tbr" title="${isPinnedTbr ? 'Remover da Fila Imediata (TBR)' : 'Fixar na Fila Imediata (Próximas Leituras)'}">
             ${icon('pin', 13)}
             <span>${isPinnedTbr ? 'Na Fila' : 'Fixar TBR'}</span>
+          </button>
+          <button type="button" class="btn btn-xs tbr-pin-btn ${book.autographed ? 'active' : ''}" id="detail-toggle-autographed" title="${book.autographed ? 'Remover marcação de autografado' : 'Marcar exemplar como autografado'}">
+            ${icon('feather', 13)}
+            <span>${book.autographed ? 'Autografado' : 'Autógrafo'}</span>
           </button>
           <button type="button" class="btn btn-xs fav-toggle-btn ${book.favorite ? 'active' : ''}" id="detail-toggle-fav" title="${book.favorite ? 'Remover dos favoritos' : 'Marcar como favoritado (independente das estrelas)'}">
             ${icon(book.favorite ? 'heartFilled' : 'heart', 14)}
@@ -444,6 +449,12 @@ window.LibApp.ModalBook = (function () {
     if (detailTbrBtn && actions.toggleTbrBook) {
       detailTbrBtn.addEventListener('click', () => {
         actions.toggleTbrBook(book.id, true);
+      });
+    }
+    const detailAutographBtn = dialogEl.querySelector('#detail-toggle-autographed');
+    if (detailAutographBtn) {
+      detailAutographBtn.addEventListener('click', () => {
+        actions.updateBook(book.id, { autographed: !book.autographed }, true);
       });
     }
 
@@ -958,10 +969,16 @@ window.LibApp.ModalBook = (function () {
               </div>
 
               <div class="form-group" style="justify-content:flex-end">
-                <label class="format-check-pill fav-pill-check">
-                  <input type="checkbox" name="favorite" ${data.favorite ? 'checked' : ''} />
-                  ${icon('heartFilled', 15)} Favoritado
-                </label>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  <label class="format-check-pill fav-pill-check">
+                    <input type="checkbox" name="favorite" ${data.favorite ? 'checked' : ''} />
+                    ${icon('heartFilled', 15)} Favoritado
+                  </label>
+                  <label class="format-check-pill autograph-pill-check">
+                    <input type="checkbox" name="autographed" ${data.autographed ? 'checked' : ''} />
+                    ${icon('feather', 15)} Autografado
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -2032,6 +2049,7 @@ window.LibApp.ModalBook = (function () {
         purchaseLocation: data.purchaseLocation || '',
         specialEdition: Boolean(data.specialEdition),
         favorite: fd.get('favorite') === 'on',
+        autographed: fd.get('autographed') === 'on',
         rating: currentRating,
         loanedTo: status === 'loaned' ? fd.get('loanedTo') : '',
         loanedDate: status === 'loaned' ? fd.get('loanedDate') : '',

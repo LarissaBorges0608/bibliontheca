@@ -74,6 +74,7 @@ test('SupabaseSync preserva todos os campos do livro na ida e volta (buildRelati
     readingPartners: ['Clube Cosmere'],
     specialEdition: true,
     favorite: true,
+    autographed: true,
     rating: 4.5,
     loanedTo: 'Carlos',
     loanedDate: '2025-02-01',

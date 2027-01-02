@@ -398,7 +398,6 @@ window.LibApp.ViewOverview = (function () {
                       ${b.coverUrl
                         ? `<img src="${M.escapeHtml(b.coverUrl)}" alt="Capa de ${M.escapeHtml(b.title)}" loading="lazy" />`
                         : `<span class="read-placeholder-icon" aria-hidden="true">${icon('bookOpen', 18)}</span>`}
-                      ${isDone ? `<span class="annual-mandatory-seal" title="Concluído">${icon('check', 11)}</span>` : ''}
                     </div>
                     <div class="annual-mandatory-info">
                       <div class="annual-mandatory-book-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</div>
@@ -623,7 +622,11 @@ window.LibApp.ViewOverview = (function () {
                     <h3 class="read-card-title" title="${M.escapeHtml(b.title)}">${M.escapeHtml(b.title)}</h3>
                     <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
                     <div class="overview-card-foot">
-                      <span class="overview-fav-seal" title="Favoritado">${icon('heartFilled', 12)}</span>
+                      <span class="minimal-seals-group">
+                        <span class="overview-fav-seal" title="Favoritado">${icon('heartFilled', 12)}</span>
+                        ${b.autographed ? `<span class="minimal-seal-icon is-autograph" title="Exemplar autografado">${icon('feather', 11)}</span>` : ''}
+                        ${Number(b.rating) >= 5 ? `<span class="minimal-seal-icon is-five-star" title="5 estrelas">${icon('starFilled', 10)}</span>` : ''}
+                      </span>
                       ${renderGoldStarsMini(b.rating)}
                     </div>
                   </div>
@@ -713,7 +716,11 @@ window.LibApp.ViewOverview = (function () {
                     <div class="read-card-author" title="${M.escapeHtml(b.author)}">${M.escapeHtml(b.author)}</div>
                     <div class="read-card-rating-row">
                       ${renderGoldStarsMini(b._latestRating || b.rating)}
-                      ${(b._latestReadDate || b.readDate) ? `<span class="table-meta" style="font-size:0.72rem">${M.escapeHtml(formatReadDateShort(b._latestReadDate || b.readDate))}</span>` : ''}
+                      <span class="minimal-seals-group">
+                        ${b.favorite ? `<span class="minimal-seal-icon is-fav" title="Favoritado">${icon('heartFilled', 11)}</span>` : ''}
+                        ${b.autographed ? `<span class="minimal-seal-icon is-autograph" title="Exemplar autografado">${icon('feather', 11)}</span>` : ''}
+                        ${(b._latestReadDate || b.readDate) ? `<span class="table-meta" style="font-size:0.72rem">${M.escapeHtml(formatReadDateShort(b._latestReadDate || b.readDate))}</span>` : ''}
+                      </span>
                     </div>
                   </div>
                 </article>

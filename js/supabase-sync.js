@@ -522,6 +522,7 @@ create policy "custom_shelves_owner_delete" on public.custom_shelves for delete 
       tradeDetails: b.tradeDetails || '',
       arrivalCondition: b.arrivalCondition || b.acquisitionCondition || '',
       purchaseLocation: b.purchaseLocation || '',
+      autographed: Boolean(b.autographed),
       readingSessions: Array.isArray(b.readingSessions) ? b.readingSessions : [],
       createdAt: b.createdAt || ''
     };

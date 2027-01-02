@@ -12,7 +12,32 @@ window.LibApp.ViewStats = (function () {
   const DA = C.DARK_ACADEMIA_PALETTE;
 
   let timelineMode = 'year'; // 'year' | 'month'
+  let towerMode = 'read_year'; // 'read_year' | 'unread'
   let statsMapCountryCode = null;
+
+  function calcBookThicknessCm(pages) {
+    const p = Number(pages) > 0 ? Number(pages) : 260;
+    return Number((p * 0.006 + 0.3).toFixed(2));
+  }
+
+  function formatTowerHeight(cm) {
+    const val = Number(cm) || 0;
+    if (val >= 100) {
+      const mStr = (val / 100).toFixed(2).replace('.', ',');
+      return `${val.toFixed(1).replace('.', ',')} cm (${mStr} m)`;
+    }
+    return `${val.toFixed(1).replace('.', ',')} cm`;
+  }
+
+  function getTowerHeightComparison(cm, isUnread) {
+    if (cm <= 0) return isUnread ? 'Sua fila de leitura está em dia!' : 'Conclua livros neste ano para começar a empilhar sua torre.';
+    if (cm < 12) return 'Uma charmosa pilha de cabeceira.';
+    if (cm < 30) return 'Já alcança a altura de uma garrafa de vinho.';
+    if (cm < 55) return 'Quase a altura de um banquinho de biblioteca.';
+    if (cm < 90) return 'Equivalente à altura de uma escrivaninha de leitura!';
+    if (cm < 150) return 'Uma torre digna de biblioteca particular!';
+    return 'Uma coluna monumental maior que uma estante inteira!';
+  }
 
   function countBy(list, getter) {
     const map = new Map();
@@ -187,6 +212,39 @@ window.LibApp.ViewStats = (function () {
       color: idx % 2 === 0 ? '#c9a227' : '#3f6212'
     }));
 
+    // 10b. Pilha de Leitura (Torre de Livros) — Lidos no ano atual vs Não Lidos
+    const curYear = new Date().getFullYear();
+    const curYearStr = String(curYear);
+    const towerReadYearItems = allReadingEntries
+      .filter(entry => {
+        const end = String(entry.endDate || '').trim();
+        return end === curYearStr || end.startsWith(`${curYearStr}-`);
+      })
+      .sort((a, b) => String(b.endDate || '').localeCompare(String(a.endDate || '')))
+      .map(entry => ({
+        book: entry.book,
+        endDate: entry.endDate,
+        pages: Number(entry.book.pages) || 0,
+        cm: calcBookThicknessCm(entry.book.pages)
+      }));
+    const towerUnreadItems = [...unreadBooks]
+      .sort((a, b) => (Number(b.pages) || 0) - (Number(a.pages) || 0))
+      .map(b => ({
+        book: b,
+        endDate: '',
+        pages: Number(b.pages) || 0,
+        cm: calcBookThicknessCm(b.pages)
+      }));
+    const towerItems = towerMode === 'unread' ? towerUnreadItems : towerReadYearItems;
+    const towerTotalCm = Number(towerItems.reduce((sum, it) => sum + it.cm, 0).toFixed(1));
+    const towerTotalPages = towerItems.reduce((sum, it) => sum + it.pages, 0);
+    const towerCmShort = `${towerTotalCm.toFixed(1).replace('.', ',')} cm`;
+    const towerPhrase = towerMode === 'unread'
+      ? `Você tem <strong>${towerCmShort}</strong> de livros aguardando leitura`
+      : `Você leu <strong>${towerCmShort}</strong> de livros em ${curYear}`;
+    const towerDisplayItems = towerItems.slice(0, 36);
+    const towerHiddenCount = Math.max(0, towerItems.length - towerDisplayItems.length);
+
     // 11. Progresso de completude das sagas no escopo selecionado
     const seriesGroups = M.groupSeries(owned, state.seriesMeta, 'reading');
     const seriesCompleteness = seriesGroups.map((s, idx) => ({
@@ -314,6 +372,74 @@ window.LibApp.ViewStats = (function () {
 
         <!-- Gráficos -->
         <section class="charts-grid">
+          <!-- Pilha de Leitura (Torre Física de Livros) -->
+          <article class="chart-card da-card full-span" id="reading-tower-card">
+            <div class="chart-header">
+              <div>
+                <h2 class="chart-title da-title">Pilha de Leitura (Torre de Livros)</h2>
+                <div class="chart-subtitle da-detail">Espessura realista proporcional às páginas (~0,006 cm/pág. + 0,3 cm de capa)</div>
+              </div>
+              <div class="segmented-group da-seg" role="group" aria-label="Alternar pilha de leitura">
+                <button type="button" class="seg-btn ${towerMode === 'read_year' ? 'active' : ''}" data-tower-mode="read_year">
+                  Lidos em ${curYear} (${towerReadYearItems.length})
+                </button>
+                <button type="button" class="seg-btn ${towerMode === 'unread' ? 'active' : ''}" data-tower-mode="unread">
+                  Não Lidos (${towerUnreadItems.length})
+                </button>
+              </div>
+            </div>
+
+            <div class="reading-tower-layout">
+              <div class="reading-tower-stage" aria-label="Torre visual de livros empilhados">
+                ${towerItems.length === 0 ? `
+                  <div class="reading-tower-empty">
+                    ${icon('layers', 28)}
+                    <p>${towerMode === 'unread' ? 'Nenhum livro não lido neste recorte.' : `Nenhum livro concluído com data de ${curYear} ainda.`}</p>
+                  </div>
+                ` : `
+                  <div class="reading-tower-stack">
+                    ${towerHiddenCount > 0 ? `<div class="tower-more-pill">+ ${towerHiddenCount} livro${towerHiddenCount === 1 ? '' : 's'} na pilha</div>` : ''}
+                    ${towerDisplayItems.map((it, idx) => {
+                      const b = it.book;
+                      const bg = b.spineColor || '#4a3a2c';
+                      const fg = M.getContrastText(bg);
+                      const effPages = it.pages > 0 ? it.pages : 260;
+                      const scaleFactor = towerDisplayItems.length > 18 ? 0.72 : 1;
+                      const slabH = Math.max(16, Math.min(44, Math.round((12 + effPages * 0.042) * scaleFactor)));
+                      const hash = (b.title || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+                      const widthPct = 78 + ((hash + idx * 7) % 21);
+                      const shiftPx = ((hash + idx * 13) % 13) - 6;
+                      const cmTxt = `${it.cm.toFixed(1).replace('.', ',')} cm`;
+                      const tip = `<strong>${M.escapeHtml(b.title)}</strong><br>${M.escapeHtml(b.author || '')}<br>${it.pages ? `${it.pages} págs.` : 'Págs. não inf.'} • ~${cmTxt}`;
+                      return `
+                        <button type="button"
+                                class="tower-book-slab"
+                                data-open-book="${b.id}"
+                                data-tip="${tip}"
+                                style="background:${bg};color:${fg};height:${slabH}px;width:${widthPct}%;transform:translateX(${shiftPx}px)">
+                          <span class="tower-slab-title">${M.escapeHtml(b.title)}</span>
+                          <span class="tower-slab-meta tabular">${it.pages ? `${it.pages}p` : cmTxt}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="reading-tower-base" aria-hidden="true"></div>
+                `}
+              </div>
+
+              <div class="reading-tower-metrics">
+                <div class="tower-eyebrow">${towerMode === 'unread' ? 'Pilha Pendente' : `Altura Lida em ${curYear}`}</div>
+                <div class="tower-height-big tabular">${M.escapeHtml(formatTowerHeight(towerTotalCm))}</div>
+                <p class="tower-fun-phrase">${towerPhrase}</p>
+                <p class="tower-comparison">${M.escapeHtml(getTowerHeightComparison(towerTotalCm, towerMode === 'unread'))}</p>
+                <div class="tower-stats-pills">
+                  <span class="tower-stat-pill tabular">${icon('book', 13)} ${towerItems.length} ${towerItems.length === 1 ? 'volume' : 'volumes'}</span>
+                  <span class="tower-stat-pill tabular">${icon('bookOpen', 13)} ${towerTotalPages.toLocaleString('pt-BR')} páginas</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
           <article class="chart-card da-card">
             <div class="chart-header">
               <h2 class="chart-title da-title">Status do Acervo</h2>
@@ -467,6 +593,13 @@ window.LibApp.ViewStats = (function () {
       });
     });
 
+    container.querySelectorAll('[data-tower-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        towerMode = btn.dataset.towerMode;
+        render(container, state, actions);
+      });
+    });
+
     container.querySelectorAll('[data-open-book]').forEach(el => {
       el.addEventListener('click', () => actions.openBookDetail(el.dataset.openBook));
     });
@@ -490,5 +623,5 @@ window.LibApp.ViewStats = (function () {
     }
   }
 
-  return { render };
+  return { render, calcBookThicknessCm };
 })();

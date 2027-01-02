@@ -1329,6 +1329,7 @@ window.LibApp.Models = (function () {
         : (typeof raw.readingPartners === 'string' ? raw.readingPartners.split(',').map(p => p.trim()).filter(Boolean) : []),
       specialEdition: Boolean(raw.specialEdition),
       favorite: Boolean(raw.favorite),
+      autographed: Boolean(raw.autographed),
       rating: raw.rating ? Math.round(Math.min(5, Math.max(0, Number(raw.rating))) * 2) / 2 : 0,
       loanedTo: (raw.loanedTo || '').trim(),
       loanedDate: raw.loanedDate || '',

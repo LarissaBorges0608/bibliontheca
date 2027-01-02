@@ -129,7 +129,7 @@ test('Models.getRainbowSortScore integra tons escuros em suas famílias de cor e
 test('Models.groupSeries e resolveSeriesReadingStatus suportam exatamente 4 status de saga', () => {
   const M = loadModels();
   assert.deepEqual(
-    M.SERIES_READING_STATUSES.map(s => s.id),
+    [...M.SERIES_READING_STATUSES.map(s => s.id)],
     ['not_started', 'in_progress', 'completed', 'abandoned']
   );
 

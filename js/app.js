@@ -88,7 +88,7 @@ window.LibApp.App = (function () {
     const catalogBadge = document.getElementById('badge-catalog');
     const wishBadge = document.getElementById('badge-wishlist');
     const somedayBadge = document.getElementById('badge-someday');
-    const upBadge = document.getElementById('badge-upcoming');
+    const shelvesBadge = document.getElementById('badge-shelves');
     const seriesBadge = document.getElementById('badge-series');
     const authorsBadge = document.getElementById('badge-authors');
     const chgBadge = document.getElementById('badge-challenges');
@@ -99,7 +99,7 @@ window.LibApp.App = (function () {
     if (catalogBadge) catalogBadge.textContent = state.books.filter(b => !M.isFormer(b)).length;
     if (wishBadge) wishBadge.textContent = state.books.filter(b => b.status === 'wishlist').length;
     if (somedayBadge) somedayBadge.textContent = state.books.filter(b => b.status === 'someday').length;
-    if (upBadge) upBadge.textContent = (state.upcomingReleases || []).length;
+    if (shelvesBadge) shelvesBadge.textContent = (state.customShelves || []).length;
     if (seriesBadge) seriesBadge.textContent = M.groupSeries(state.books, state.seriesMeta, 'reading').length;
     if (authorsBadge) authorsBadge.textContent = M.getRegisteredAuthors(state.books, state.authorsMeta).length;
     if (chgBadge) {
@@ -181,8 +181,9 @@ window.LibApp.App = (function () {
       case 'someday':
         window.LibApp.ViewTools.renderSomeday(main, state, actions);
         break;
+      case 'shelves':
       case 'upcoming':
-        window.LibApp.ViewTools.renderUpcoming(main, state, actions);
+        window.LibApp.ViewShelves.render(main, state, actions);
         break;
       case 'raffle':
         window.LibApp.ViewTools.renderRaffle(main, state, actions);
@@ -2748,7 +2749,8 @@ window.LibApp.App = (function () {
 
     window.addEventListener('resize', () => {
       const needsShelfRelayout = state.activeTab === 'home' ||
-        (state.activeTab === 'read' && state.prefs.readViewMode === 'spine');
+        (state.activeTab === 'read' && state.prefs.readViewMode === 'spine') ||
+        (state.activeTab === 'shelves' && state.prefs.customShelvesViewMode === 'spine');
       if (!needsShelfRelayout) return;
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => renderActiveView(), 160);

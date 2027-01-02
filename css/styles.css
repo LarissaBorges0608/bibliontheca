@@ -7994,3 +7994,88 @@ h1, h2, h3 {
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(201, 162, 39, 0.25);
 }
+
+/* ============================================================
+   ABA ESTANTES PERSONALIZADAS (VISUALIZAÇÃO EM CAPAS & LOMBADAS)
+   ============================================================ */
+.custom-shelf-create-panel {
+  margin-bottom: 18px;
+  border-color: rgba(197, 160, 89, 0.45);
+}
+
+.custom-shelves-empty {
+  padding: 36px 22px;
+}
+
+.custom-shelf-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.custom-shelves-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 200px;
+}
+
+.custom-shelves-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.custom-shelf-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.custom-shelf-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.custom-shelf-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.24rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.custom-shelf-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.custom-shelf-inline-edit {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.3fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .custom-shelf-inline-edit {
+    grid-template-columns: 1fr;
+  }
+}
+
+.custom-shelf-cabinet {
+  margin-top: 4px;
+}

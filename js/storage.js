@@ -207,6 +207,7 @@ window.LibApp.Storage = (function () {
     readOnlyFavorites: false,
     catalogSpace: 'all',       // 'physical' | 'digital' | 'all'
     catalogViewMode: 'table',  // 'table' | 'grid'
+    customShelvesViewMode: 'cover', // 'cover' | 'spine'
     statsSpace: 'both',        // 'physical' | 'digital' | 'both'
     staleMonths: 12,           // 6 | 12 | 24
     mapColors: {},

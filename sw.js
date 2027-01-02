@@ -1,7 +1,7 @@
 /* ============================================================
    BIBLIONTHECA — Service Worker (Suporte Offline + Instalação Android PWA)
    ============================================================ */
-const CACHE_NAME = 'bibliontheca-pwa-v20270102h';
+const CACHE_NAME = 'bibliontheca-pwa-v20270102i';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ const CORE_ASSETS = [
   './vendor/countries-110m.js',
   './vendor/supabase.min.js',
   './js/icons.js?v=20270102c',
-  './js/models.js?v=20270102h',
+  './js/models.js?v=20270102i',
   './js/challenges-bank.js?v=20261228b',
   './js/mock-data.js?v=20261228b',
   './js/supabase-config.js?v=20270102a',

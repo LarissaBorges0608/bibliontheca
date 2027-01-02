@@ -388,7 +388,7 @@ window.LibApp.Models = (function () {
     if (l >= 80 && s < 42) return -100 + (100 - l);
     if (s < 14 && l > 60) return -80 + (100 - l);
     // 2. Apenas preto e cinzas puros no final
-    if (s < 12 && l <= 60) return 420 + (100 - l);
+    if ((s < 14 && l <= 60) || (l < 12 && s < 18)) return 420 + (100 - l);
     // 3. Cores (incluindo tons escuros como verde-musgo, mogno e azul-marinho)
     //    integradas na própria família de cor em degradê suave claro → escuro
     const adjustedH = h >= 345 ? h - 345 : h + 15;
